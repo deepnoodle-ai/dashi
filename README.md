@@ -70,7 +70,8 @@ conversations.
 - Amazon Bedrock's OpenAI-compatible Responses endpoint, with a Bedrock API
   key or AWS SigV4 (a separate module:
   `go get github.com/deepnoodle-ai/dashi/providers/bedrock`)
-- Configured destinations: DeepInfra, Mistral, OpenRouter, Meta, and Ollama
+- Meta conversations and Muse Image images (`providers/meta/images`)
+- Configured destinations: DeepInfra, Mistral, OpenRouter, and Ollama
 
 ## Status
 
