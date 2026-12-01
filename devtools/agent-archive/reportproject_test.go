@@ -23,8 +23,8 @@ func TestProjects(t *testing.T) {
 		{Dir: home},
 		{Dir: ""},
 		{Dir: "/srv/other"},
-		{Dir: home + "/.codex/worktrees/1a2b/tool"},                                           // one match
-		{Dir: home + "/.codex/worktrees/1a2b/tool/sub"},                                       // one match, subfolder
+		{Dir: home + "/.codex/worktrees/1a2b/tool"},     // one match
+		{Dir: home + "/.codex/worktrees/1a2b/tool/sub"}, // one match, subfolder
 		{Dir: home + "/.codex/worktrees/3c4d/dive", Remotes: remote("github.com/b/dive")},     // several, one remote
 		{Dir: home + "/.codex/worktrees/5e6f/dive"},                                           // several, no remote
 		{Dir: home + "/.codex/worktrees/7a8b/dive", Remotes: remote("github.com/c/dive")},     // several, no shared remote
