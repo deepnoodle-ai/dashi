@@ -41,9 +41,9 @@ type Config struct {
 	Provider string
 
 	// APIKey defaults to MODEL_API_KEY, then META_API_KEY, read only when
-	// Provider is "meta". With no key for the public endpoint, New and
-	// PrepareImage still succeed and SendImage fails before dispatch with an
-	// error wrapping llm.ErrNoAPIKey.
+	// Provider is "meta" and Endpoint is DefaultEndpoint. With no key for the
+	// public endpoint, New and PrepareImage still succeed and SendImage fails
+	// before dispatch with an error wrapping llm.ErrNoAPIKey.
 	APIKey string
 
 	// Endpoint defaults to DefaultEndpoint.
@@ -91,9 +91,10 @@ func New(config Config) (*Client, error) {
 	if strings.TrimSpace(config.Provider) != config.Provider {
 		return nil, errors.New("images: invalid provider identity")
 	}
-	// Meta keys are read only for the meta destination, so a client for
-	// another provider never sends them elsewhere.
-	if config.APIKey == "" && config.Provider == "meta" {
+	// Meta keys are read only for the public meta destination, so a client
+	// for another provider or custom endpoint never sends them elsewhere.
+	if config.APIKey == "" && config.Provider == "meta" &&
+		config.Endpoint == DefaultEndpoint {
 		config.APIKey = os.Getenv("MODEL_API_KEY")
 		if config.APIKey == "" {
 			config.APIKey = os.Getenv("META_API_KEY")

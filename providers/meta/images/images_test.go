@@ -82,6 +82,13 @@ func TestNewReadsMetaKeysOnlyForMeta(t *testing.T) {
 	if gateway.apiKey != "" {
 		t.Fatal("another destination read the Meta key")
 	}
+	customMeta, err := New(Config{Provider: "meta", Endpoint: "https://gateway.example/v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if customMeta.apiKey != "" {
+		t.Fatal("custom endpoint named meta read the Meta key")
+	}
 	t.Setenv("MODEL_API_KEY", "")
 	t.Setenv("META_API_KEY", "")
 	client, _ = New(Config{})
