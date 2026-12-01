@@ -157,7 +157,8 @@ func formatMIME(format string) (string, error) {
 }
 
 // looksLikeSVG checks that SVG output is UTF-8 text with an svg element.
-// Content sniffing calls SVG text/xml, so it cannot confirm the format.
+// Content sniffing calls SVG text/xml, so it cannot confirm the format. It
+// does not sanitize the SVG; hosts must treat returned bytes as untrusted.
 func looksLikeSVG(data []byte) bool {
 	return utf8.Valid(data) && bytes.Contains(data, []byte("<svg"))
 }

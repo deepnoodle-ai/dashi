@@ -36,6 +36,10 @@ type Options struct {
 
 // SVGOptions selects how OpenAI authors SVG output. The image model in the
 // request still renders the reference image the SVG is drawn from.
+//
+// SVG output is returned unchanged as image/svg+xml and is not sanitized.
+// Because SVG can carry scripts and active markup, hosts must sanitize or
+// isolate returned SVG bytes instead of rendering them inline.
 type SVGOptions struct {
 	// Model names the model that writes the SVG, such as gpt-5.5.
 	Model string `json:"model"`
