@@ -81,9 +81,9 @@ four pages**. Prefer concise explanations of concepts, decisions, and tradeoffs.
 ## Modules and releases
 
 Dashi is five Go modules: the root, `mcp`, `providers/bedrock`,
-`providers/google/gemini`, and `cmd/dashi`. A committed `go.work` ties them together for local work. All of
-them need Go 1.27, because the root's `decide/` packages use the Decide
-library, which needs it.
+`providers/google/gemini`, and `cmd/dashi`. A committed `go.work` ties them
+together for local work. All of them need Go 1.27, because the root's
+`decide/` packages use the Decide library, which needs it.
 
 - `devtools/` holds untagged tools for working on Dashi, such as
   `devtools/agent-archive`. Each has its own `go.mod` and `go.work`, is not

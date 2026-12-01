@@ -249,7 +249,7 @@ func (p *Client) Prepare(
 			return llm.Request{}, wire.unsupported("reasoning token budget; use a reasoning effort")
 		}
 		switch s.Effort {
-		case "none", "minimal", "low", "medium", "high", "xhigh":
+		case "none", "minimal", "low", "medium", "high", "xhigh", "max":
 		default:
 			return llm.Request{}, wire.unsupported("reasoning effort %q", s.Effort)
 		}
@@ -429,6 +429,7 @@ var apiLimits = llm.Capabilities{
 		"medium",
 		"high",
 		"xhigh",
+		"max",
 	},
 	MaxTemperature: 2,
 }

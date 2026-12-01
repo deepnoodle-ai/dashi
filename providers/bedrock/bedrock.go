@@ -11,7 +11,8 @@
 // Version 4 for the service "bedrock", using Config.Credentials or the AWS
 // SDK's default credential chain (environment, shared files, SSO, and
 // instance roles). The identity needs bedrock:InvokeModel on the inference
-// profile. Credentials are retrieved at the first Send, not in New.
+// profile and on the account's default project. Credentials are retrieved
+// at the first Send, not in New.
 //
 // # Models and Regions
 //

@@ -69,17 +69,6 @@ func TestPrepareClampsToNearestSupportedValue(t *testing.T) {
 				},
 			},
 			{
-				name:     "effort above Responses levels",
-				provider: "openai",
-				settings: llm.Settings{
-					Reasoning: &llm.ReasoningSettings{Effort: "max"},
-				},
-				field: llm.SettingReasoning,
-				want: llm.Settings{
-					Reasoning: &llm.ReasoningSettings{Effort: "xhigh"},
-				},
-			},
-			{
 				name:     "temperature above Messages range",
 				provider: "anthropic",
 				settings: llm.Settings{Temperature: new(1.5)},
