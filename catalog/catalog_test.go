@@ -18,6 +18,7 @@ func TestEmbeddedFilesParseAndValidate(t *testing.T) {
 	}
 	want := []string{
 		"anthropic",
+		"bedrock",
 		"google",
 		"grok",
 		"meta",
@@ -151,7 +152,7 @@ func TestDefaultModelIsCurrentEntry(t *testing.T) {
 }
 
 func TestSmallModelIsCurrentEntry(t *testing.T) {
-	for _, name := range []string{"anthropic", "google", "grok", "meta", "mistral", "openai"} {
+	for _, name := range []string{"anthropic", "bedrock", "google", "grok", "meta", "mistral", "openai"} {
 		model, ok := Small(name)
 		if !ok {
 			t.Fatalf("%s has no small model", name)

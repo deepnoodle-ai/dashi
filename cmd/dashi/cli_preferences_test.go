@@ -43,7 +43,7 @@ func TestModelChoicesShowFeaturedModelsOfReadyDestinations(t *testing.T) {
 	if last.provider != "" || last.label != "All models…" {
 		t.Fatalf("last row=%+v", last)
 	}
-	if len(menu.setup) != 1 || !strings.HasPrefix(menu.setup[0], "Set GEMINI_API_KEY (google), ") || !strings.HasSuffix(menu.setup[0], ", or OPENAI_API_KEY (openai) to add more models") {
+	if len(menu.setup) != 1 || !strings.HasPrefix(menu.setup[0], "Set AWS_BEARER_TOKEN_BEDROCK (bedrock), GEMINI_API_KEY (google), ") || !strings.HasSuffix(menu.setup[0], ", or OPENAI_API_KEY (openai) to add more models") {
 		t.Fatalf("setup=%v", menu.setup)
 	}
 	for _, line := range menu.setup {

@@ -103,15 +103,19 @@ func New(config Config) (*Client, error) {
 	if config.APIKey == "" && config.Provider == "openai" {
 		config.APIKey = os.Getenv("OPENAI_API_KEY")
 	}
+	// No key sends no Authorization header, so a custom client's transport
+	// can authenticate the request itself, as a request signer does.
+	headers := http.Header{}
+	if config.APIKey != "" {
+		headers.Set("Authorization", "Bearer "+config.APIKey)
+	}
 	client, err := providerhttp.NewClient(
 		config.Provider,
 		API,
 		config.Endpoint,
 		config.APIKey,
 		config.Client,
-		http.Header{
-			"Authorization": {"Bearer " + config.APIKey},
-		},
+		headers,
 		config.Models,
 		config.CapabilityPolicy,
 		config.Timeouts,

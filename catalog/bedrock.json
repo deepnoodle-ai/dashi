@@ -1,0 +1,97 @@
+{
+  "provider": "bedrock",
+  "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html",
+  "default": "global.amazon.ergo-1.0",
+  "small": "global.amazon.ergo-1.0",
+  "priced_service_tiers": ["", "auto", "default", "flex"],
+  "destinations": [
+    {
+      "api": "openai.responses",
+      "endpoint": "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses"
+    },
+    {
+      "api": "openai.responses",
+      "endpoint": "https://bedrock-runtime.us-east-2.amazonaws.com/openai/v1/responses"
+    },
+    {
+      "api": "openai.responses",
+      "endpoint": "https://bedrock-runtime.us-west-1.amazonaws.com/openai/v1/responses"
+    },
+    {
+      "api": "openai.responses",
+      "endpoint": "https://bedrock-runtime.us-west-2.amazonaws.com/openai/v1/responses"
+    }
+  ],
+  "models": [
+    {
+      "model": "global.amazon.ergo-1.0",
+      "apis": [
+        "openai.responses"
+      ],
+      "note": "Global cross-Region inference profile, served from most commercial Regions; the catalog documents the four US endpoints. Always reasons: effort none returns 400, and reasoning uses the output limit, so AWS advises at least 8,192 output tokens. The card states a 1M window; 1,048,568 is the value AWS's own harness configurations use. Text in, text out. Cache writes last 30 minutes. Flex and Batch bill at the Standard rate. Built-in server-side tools such as web search are not supported on the OpenAI-compatible endpoint. The bare ID amazon.ergo-1.0 is rejected because in-Region inference is not supported. Documented 2026-12-01: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html.",
+      "qualified_at": "2026-12-01",
+      "capabilities": {
+        "features": {
+          "text": "supported",
+          "reasoning_effort": "supported",
+          "max_tokens": "supported"
+        },
+        "max_output_tokens": 131072,
+        "context_window": 1048568,
+        "reasoning_efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "pricing": {
+        "currency": "USD",
+        "updated_at": "2026-12-01",
+        "reference": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html",
+        "base": {
+          "input": "1",
+          "output": "3",
+          "cache_read": "0.03",
+          "cache_write": "1.25"
+        }
+      }
+    },
+    {
+      "model": "us.amazon.ergo-1.0",
+      "apis": [
+        "openai.responses"
+      ],
+      "note": "US cross-Region inference profile, served from us-east-1, us-east-2, us-west-1, and us-west-2; priced 10% above the global profile. Always reasons: effort none returns 400, and reasoning uses the output limit, so AWS advises at least 8,192 output tokens. The card states a 1M window; 1,048,568 is the value AWS's own harness configurations use. Text in, text out. Cache writes last 30 minutes. Flex and Batch bill at the Standard rate. Built-in server-side tools such as web search are not supported on the OpenAI-compatible endpoint. Documented 2026-12-01: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html.",
+      "qualified_at": "2026-12-01",
+      "capabilities": {
+        "features": {
+          "text": "supported",
+          "reasoning_effort": "supported",
+          "max_tokens": "supported"
+        },
+        "max_output_tokens": 131072,
+        "context_window": 1048568,
+        "reasoning_efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "pricing": {
+        "currency": "USD",
+        "updated_at": "2026-12-01",
+        "reference": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html",
+        "base": {
+          "input": "1.1",
+          "output": "3.3",
+          "cache_read": "0.033",
+          "cache_write": "1.375"
+        }
+      }
+    }
+  ]
+}

@@ -143,7 +143,7 @@ func TestModelPickerOpensTheCompleteList(t *testing.T) {
 	if !ok || choice.provider != "anthropic" || choice.model != "claude-haiku-4-5-20251001" {
 		t.Fatalf("choice=%+v ok=%t", choice, ok)
 	}
-	if len(ui.shown) != 2 || len(ui.shown[1]) <= len(ui.shown[0]) || !strings.Contains(ui.footers[0], "Set GEMINI_API_KEY") || ui.footers[1] != "" {
+	if len(ui.shown) != 2 || len(ui.shown[1]) <= len(ui.shown[0]) || !strings.Contains(ui.footers[0], "Set AWS_BEARER_TOKEN_BEDROCK (bedrock), GEMINI_API_KEY") || ui.footers[1] != "" {
 		t.Fatalf("shown=%v footers=%q", ui.shown, ui.footers)
 	}
 }
@@ -157,7 +157,7 @@ func TestModelPickerWithoutTerminalPrintsNotes(t *testing.T) {
 		t.Fatal("a UI without a picker chose a model")
 	}
 	text := ui.text()
-	if !strings.Contains(text, "claude-opus-4-8 — 1M · current") || !strings.Contains(text, "Set GEMINI_API_KEY (google), ") || strings.Contains(text, "claude-opus-4-5-20251101") {
+	if !strings.Contains(text, "claude-opus-4-8 — 1M · current") || !strings.Contains(text, "Set AWS_BEARER_TOKEN_BEDROCK (bedrock), GEMINI_API_KEY (google), ") || strings.Contains(text, "claude-opus-4-5-20251101") {
 		t.Fatalf("text=%s", text)
 	}
 }

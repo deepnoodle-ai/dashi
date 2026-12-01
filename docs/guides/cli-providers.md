@@ -67,6 +67,7 @@ Built-in names and credential variables are:
 | `mistral` | `MISTRAL_API_KEY` |
 | `deepinfra` | `DEEP_INFRA_API_KEY`, `DEEPINFRA_API_KEY`, `DEEPINFRA_TOKEN` |
 | `meta` | `MODEL_API_KEY`, `META_API_KEY` |
+| `bedrock` | `AWS_BEARER_TOKEN_BEDROCK`, else AWS credentials (SigV4) |
 | `openrouter` | `OPENROUTER_API_KEY` |
 | `ollama` | optional `OLLAMA_API_KEY` |
 

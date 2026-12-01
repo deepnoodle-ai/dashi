@@ -80,7 +80,15 @@ const (
 		"build-with-claude/task-budgets"
 	openAIReasoningGuide = "https://developers.openai.com/api/docs/guides/" +
 		"reasoning#reasoning-effort"
+	bedrockErgoCard = "https://docs.aws.amazon.com/bedrock/latest/userguide/" +
+		"model-card-amazon-ergo-1-0.html"
+	bedrockErgoCodingTools = "https://docs.aws.amazon.com/bedrock/latest/" +
+		"userguide/model-card-amazon-ergo-1-0-coding-tools.html"
 )
+
+// bedrockErgo lists both Ergo 1.0 inference profiles, which the card
+// documents together.
+var bedrockErgo = []string{"global.amazon.ergo-1.0", "us.amazon.ergo-1.0"}
 
 var (
 	claudeAll = []string{
@@ -405,6 +413,16 @@ var claimSources = []claimSource{
 		feature: llm.FeatureReasoningEffort,
 		support: llm.SupportSupported,
 		efforts: []string{"none", "low", "medium", "high", "xhigh"},
+	},
+	{
+		// The card's example comment lists "low | medium | high | xhigh |
+		// max ("none" returns 400)"; the coding tools page adds that the
+		// model "always reasons".
+		url:     bedrockErgoCard,
+		models:  bedrockErgo,
+		feature: llm.FeatureReasoningEffort,
+		support: llm.SupportSupported,
+		efforts: []string{"low", "medium", "high", "xhigh", "max"},
 	},
 	{
 		// "none": "Not supported by Muse Spark: returns HTTP 400"; "max":
@@ -739,7 +757,9 @@ func openAIModelPage(model string) string {
 // generateContent, and max_tokens on Mistral's chat completions.
 var maxTokensReference = map[string]string{
 	"anthropic": "https://platform.claude.com/docs/en/api/messages",
-	"google":    "https://ai.google.dev/api/generate-content",
+	// The coding tools page advises a max_output_tokens of at least 8,192.
+	"bedrock": bedrockErgoCodingTools,
+	"google":  "https://ai.google.dev/api/generate-content",
 	"grok": "https://docs.x.ai/developers/rest-api-reference/" +
 		"inference/responses",
 	"meta":    "https://dev.meta.ai/docs/protocols/responses",
@@ -754,6 +774,12 @@ var maxTokensReference = map[string]string{
 // page states "No text output limit". Meta states one only for Muse Ember;
 // its protocol pages refer only to "the model's configured maximum".
 var outputLimitSources = []outputLimitSource{
+	{
+		// "Max output tokens: 128K tokens (131,072)".
+		url:    bedrockErgoCard,
+		models: bedrockErgo,
+		limit:  131_072,
+	},
 	{
 		// The "At a glance" table's "Max output" row.
 		url:    "https://dev.meta.ai/docs/muse-ember",
@@ -887,6 +913,13 @@ const mistralModels = "https://api.mistral.ai/v1/models"
 // the per-model OpenAI, Google, Anthropic, and xAI pages, which the tables
 // below cover.
 var contextWindowSources = []contextWindowSource{
+	{
+		// The card states "Context window: 1M tokens"; the coding tools
+		// page's harness configurations set 1,048,568, the value used.
+		url:    bedrockErgoCodingTools,
+		models: bedrockErgo,
+		window: 1_048_568,
+	},
 	{
 		// The page's model details table lists both IDs under Versions and
 		// states one "Input token limit" for them.
@@ -1783,6 +1816,8 @@ var emittedMeters = map[string][]string{
 		llm.MeterWebSearch,
 	},
 	"mistral": nil,
+	// The Bedrock client defines no provider tools.
+	"bedrock": nil,
 }
 
 func TestEveryRequestPriceNamesTheProviderPageThatStatesIt(t *testing.T) {

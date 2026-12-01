@@ -281,6 +281,32 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 			total: "0.022",
 		},
 		{
+			// 1000×1 + 500×3 + 10000×0.03 + 2000×1.25 = 5300. One rate
+			// applies at any prompt length.
+			provider: "bedrock",
+			model:    "global.amazon.ergo-1.0",
+			usage: llm.Usage{
+				InputTokens:              1000,
+				OutputTokens:             500,
+				CacheReadInputTokens:     10_000,
+				CacheCreationInputTokens: 2000,
+			},
+			total: "0.0053",
+		},
+		{
+			// 1000×1.1 + 500×3.3 + 10000×0.033 + 2000×1.375 = 5830: the US
+			// profile costs 10% more than the global one.
+			provider: "bedrock",
+			model:    "us.amazon.ergo-1.0",
+			usage: llm.Usage{
+				InputTokens:              1000,
+				OutputTokens:             500,
+				CacheReadInputTokens:     10_000,
+				CacheCreationInputTokens: 2000,
+			},
+			total: "0.00583",
+		},
+		{
 			// 1000×3 + 500×15 + 10000×0.15 = 12000, plus one search request
 			// at 0.014. One rate applies at any prompt length.
 			provider: "google",

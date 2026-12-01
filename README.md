@@ -67,6 +67,9 @@ conversations.
 - Google Gemini API and Vertex (a separate module:
   `go get github.com/deepnoodle-ai/dashi/providers/google/gemini`)
 - xAI (Grok) conversations, images, and video
+- Amazon Bedrock's OpenAI-compatible Responses endpoint, with a Bedrock API
+  key or AWS SigV4 (a separate module:
+  `go get github.com/deepnoodle-ai/dashi/providers/bedrock`)
 - Configured destinations: DeepInfra, Mistral, OpenRouter, Meta, and Ollama
 
 ## Status

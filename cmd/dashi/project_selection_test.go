@@ -108,7 +108,9 @@ func TestRequiredCredentialsGateAllAdapters(t *testing.T) {
 			d.Definition.Models = []string{"fixture/model"}
 			d.Definition.DefaultModel = "fixture/model"
 		}
-		if id == "ollama" {
+		// Ollama needs no key. Bedrock signs with AWS credentials instead, and
+		// reports missing ones at Send, before dispatch.
+		if id == "ollama" || id == "bedrock" {
 			continue
 		}
 		t.Run(id, func(t *testing.T) {
