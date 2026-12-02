@@ -423,3 +423,26 @@ named servers, and a search without a query loaded all 40 tools of a
 40-tool namespace. The fixture
 `providers/openai/responses/testdata/tool-search-namespace.json` is a raw
 probe response from that run.
+
+## Meta tool search
+
+`providers/live_tool_search_test.go` runs `TestLiveMetaToolSearch` on `muse-ember-1.0`:
+
+```sh
+DASHI_LIVE_TEST=1 go test -tags live ./providers -run TestLiveMetaToolSearch -v
+```
+
+On 2026-12-02 it passed in four calls. The model sent a `tool_search_call`
+(`paths: [""]`), the `tool_search_output` loaded all six deferred tools,
+it called `get_weather`, and the second call read 4,596 cached tokens. A
+second Turn on the same history replayed the search items (no omission,
+no 400) and called the tool again. Raw probes the same day: tool search
+with a `json_schema` `text.format` and with reasoning effort `none` each
+returned 400, as Meta documents. Meta accepts only tool choice `auto`, so
+there is no `any` check. The recorded response is
+`providers/meta/testdata/tool-search.json`.
+
+xAI documents `tool_search` and `defer_loading` in its API reference only,
+with no model list. A raw call on `grok-4.3` returned 403: "The
+tool_search tool and defer_loading are only available for alpha users".
+Grok stays on Dashi's search.

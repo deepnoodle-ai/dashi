@@ -19,6 +19,7 @@ import (
 	"github.com/deepnoodle-ai/dashi"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/providers/anthropic/messages"
+	"github.com/deepnoodle-ai/dashi/providers/meta"
 	"github.com/deepnoodle-ai/dashi/providers/openai/responses"
 	"github.com/deepnoodle-ai/dashi/tool"
 )
@@ -226,6 +227,61 @@ func liveInputTokens(t *testing.T, client llm.Client, model string, tools []tool
 	}
 	u := result.Usage
 	return u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens
+}
+
+// Meta tool search qualification (docs/design/tool-search.md). Run with:
+// DASHI_LIVE_TEST=1 META_API_KEY=... go test -tags live ./providers \
+// -run TestLiveMetaToolSearch -v
+// muse-ember-1.0, a few small paid calls: a turn that searches, loads, and
+// calls a deferred tool, then a second Turn on the same history, which
+// replays the search items. Meta accepts only tool choice auto, so there
+// is no any call.
+func TestLiveMetaToolSearch(t *testing.T) {
+	if os.Getenv("DASHI_LIVE_TEST") != "1" {
+		t.Skip("set DASHI_LIVE_TEST=1 to make paid provider calls")
+	}
+	const model = "muse-ember-1.0"
+	client := liveClient(t, "META", func(key string) (llm.Client, error) {
+		return meta.New(meta.Config{APIKey: key, Client: recordingClient(t)})
+	})
+	runner := dashi.Runner{Client: client, Tools: liveSearchTools(t)}
+	out, err := runner.Run(t.Context(), dashi.Turn{}, dashi.Start{
+		Agent: dashi.Agent{Model: model, Instructions: liveShopSystem},
+		Input: []llm.Message{llm.UserMessage(llm.Text("What is the weather in Paris right now?"))},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Stop.Kind != dashi.StopCompleted {
+		t.Fatalf("stop = %+v", out.Stop)
+	}
+	starts, ran := liveToolSearchReport(t, out)
+	if !slices.Contains(ran, "get_weather") {
+		t.Fatalf("get_weather was not called: %v", ran)
+	}
+	last := starts[len(starts)-1]
+	if last.ToolSearch != dashi.ToolSearchModeProvider || !slices.Contains(last.LoadedTools, "get_weather") {
+		t.Fatalf("last call: mode %q loaded %q", last.ToolSearch, last.LoadedTools)
+	}
+	history, err := dashi.TurnMessages(out.Turn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := runner.Run(t.Context(), dashi.Turn{}, dashi.Start{
+		Agent:   dashi.Agent{Model: model, Instructions: liveShopSystem},
+		History: history,
+		Input:   []llm.Message{llm.UserMessage(llm.Text("And in Rome?"))},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.Stop.Kind != dashi.StopCompleted {
+		t.Fatalf("second turn stop = %+v", next.Stop)
+	}
+	starts, _ = liveToolSearchReport(t, next)
+	if omitted := omissions(next.Turn); omitted != 0 || !slices.Contains(starts[0].LoadedTools, "get_weather") {
+		t.Fatalf("second turn: omissions %d loaded %v", omitted, starts[0].LoadedTools)
+	}
 }
 
 // liveToolSearchReport logs each model call and returns, per call, the
