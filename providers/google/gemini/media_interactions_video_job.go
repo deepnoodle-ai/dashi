@@ -69,20 +69,20 @@ func (p *InteractionsVideoJobClient) SubmitVideo(
 	if request.Origin() != p.client.origin(in.Model) ||
 		request.ContentType() != "application/json" {
 		return media.Submission{
-				State: media.SubmissionRejected,
-			}, p.client.failure(
-				media.ErrorInvalidRequest,
-				"prepared URI video request belongs to another destination",
-			)
+			State: media.SubmissionRejected,
+		}, p.client.failure(
+			media.ErrorInvalidRequest,
+			"prepared URI video request belongs to another destination",
+		)
 	}
 	if delivery, err := preparedVideoDelivery(request.Body()); err != nil ||
 		delivery != "uri" {
 		return media.Submission{
-				State: media.SubmissionRejected,
-			}, p.client.failure(
-				media.ErrorInvalidRequest,
-				"prepared video request is not a URI Interactions job",
-			)
+			State: media.SubmissionRejected,
+		}, p.client.failure(
+			media.ErrorInvalidRequest,
+			"prepared video request is not a URI Interactions job",
+		)
 	}
 	raw, err := p.client.do(ctx, request.Body())
 	if err != nil {
@@ -99,12 +99,12 @@ func (p *InteractionsVideoJobClient) SubmitVideo(
 	var response interactionResponse
 	if err := json.Unmarshal(raw, &response); err != nil {
 		return media.Submission{
-				State: media.SubmissionUnknown,
-			}, p.client.failure(
-				media.ErrorProtocol,
-				"decode Interactions URI response: %w",
-				err,
-			)
+			State: media.SubmissionUnknown,
+		}, p.client.failure(
+			media.ErrorProtocol,
+			"decode Interactions URI response: %w",
+			err,
+		)
 	}
 	submission := media.Submission{
 		State:      media.SubmissionUnknown,

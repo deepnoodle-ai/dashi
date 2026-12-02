@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Amazon Bedrock with Ergo 1.0** (`providers/bedrock`, a new module, and the
+  CLI's `bedrock`): Responses via a Bedrock API key or AWS SigV4, with
+  `global.amazon.ergo-1.0` and `us.amazon.ergo-1.0` in the catalog.
+
+### Fixed
+
+- **`max` effort reaches the Responses API** for models that list it, such as
+  `gpt-6.2-sol` and `muse-ember-1.0`, instead of adjusting to `xhigh`.
+
 ## [0.23.0] - 2026-11-19
 
 ### Added

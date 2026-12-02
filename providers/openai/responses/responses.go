@@ -103,15 +103,19 @@ func New(config Config) (*Client, error) {
 	if config.APIKey == "" && config.Provider == "openai" {
 		config.APIKey = os.Getenv("OPENAI_API_KEY")
 	}
+	// No key sends no Authorization header, so a custom client's transport
+	// can authenticate the request itself, as a request signer does.
+	headers := http.Header{}
+	if config.APIKey != "" {
+		headers.Set("Authorization", "Bearer "+config.APIKey)
+	}
 	client, err := providerhttp.NewClient(
 		config.Provider,
 		API,
 		config.Endpoint,
 		config.APIKey,
 		config.Client,
-		http.Header{
-			"Authorization": {"Bearer " + config.APIKey},
-		},
+		headers,
 		config.Models,
 		config.CapabilityPolicy,
 		config.Timeouts,
@@ -194,6 +198,15 @@ func (p *Client) Prepare(
 	if !p.sendsCacheLifetime(r.Model) {
 		limits = uncachedLimits
 	}
+	// The API's own ladder stops at xhigh. "max" is sent only to a model
+	// whose evidence lists it; any other model adjusts to xhigh.
+	if info, ok := p.client.ModelInfo(r.Model); ok &&
+		slices.Contains(info.Capabilities.ReasoningEfforts, "max") {
+		limits.ReasoningEfforts = append(
+			slices.Clone(limits.ReasoningEfforts),
+			"max",
+		)
+	}
 	// These public compatible APIs have no qualified summary opt-in mapping.
 	// Custom Responses routes retain the documented protocol with unknown
 	// support unless the application supplies exact destination evidence.
@@ -245,7 +258,7 @@ func (p *Client) Prepare(
 			return llm.Request{}, wire.unsupported("reasoning token budget; use a reasoning effort")
 		}
 		switch s.Effort {
-		case "none", "minimal", "low", "medium", "high", "xhigh":
+		case "none", "minimal", "low", "medium", "high", "xhigh", "max":
 		default:
 			return llm.Request{}, wire.unsupported("reasoning effort %q", s.Effort)
 		}

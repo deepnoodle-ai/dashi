@@ -42,6 +42,10 @@ other.
 - `providers/google/gemini`: Gemini API and Vertex GenerateContent via Google's
   Go SDK. This is a separate module; add it with
   `go get github.com/deepnoodle-ai/dashi/providers/google/gemini`.
+- `providers/bedrock`: Amazon Bedrock's OpenAI-compatible Responses endpoint,
+  authenticated with a Bedrock API key or AWS SigV4 through the AWS SDK. This
+  is a separate module; add it with
+  `go get github.com/deepnoodle-ai/dashi/providers/bedrock`.
 - `mcp`: Tools from local and remote MCP servers as a `tool.Toolset`, with
   approval for project servers. This is a separate module; add it with
   `go get github.com/deepnoodle-ai/dashi/mcp`. See [MCP](mcp.md).
@@ -67,8 +71,10 @@ and `dashitest` also import `session`, whose recorder capabilities they
 implement and check. Session storage remains an optional future adapter.
 
 The Google adapter depends on `google.golang.org/genai` and gRPC, so it is its
-own module and the root module does not require them. The other providers use
-only the standard library and stay in the root module.
+own module and the root module does not require them. The Bedrock adapter is
+its own module for the same reason: it depends on the AWS SDK for credentials
+and signing. The other providers use only the standard library and stay in the
+root module.
 
 ## Media and speech status
 

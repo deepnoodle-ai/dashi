@@ -9,6 +9,7 @@ import (
 	"github.com/deepnoodle-ai/dashi/catalog"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/providers/anthropic/messages"
+	"github.com/deepnoodle-ai/dashi/providers/bedrock"
 	"github.com/deepnoodle-ai/dashi/providers/deepinfra"
 	"github.com/deepnoodle-ai/dashi/providers/google/gemini"
 	"github.com/deepnoodle-ai/dashi/providers/grok"
@@ -40,6 +41,8 @@ func builtinDestinations() map[string]configuredDestination {
 		{"deepinfra", completions.API, deepinfra.DefaultEndpoint, []string{"DEEP_INFRA_API_KEY", "DEEPINFRA_API_KEY", "DEEPINFRA_TOKEN"}, nil},
 		{"meta", responses.API, meta.DefaultEndpoint, []string{"MODEL_API_KEY", "META_API_KEY"},
 			[]string{"muse-spark-1.3", "muse-wonder-1.0", "muse-ember-1.0"}},
+		{"bedrock", responses.API, bedrock.DefaultEndpoint, []string{"AWS_BEARER_TOKEN_BEDROCK"},
+			[]string{"global.amazon.ergo-1.0"}},
 		{"openrouter", completions.API, openrouter.DefaultEndpoint, []string{"OPENROUTER_API_KEY"}, nil},
 		{"ollama", messages.API, "http://127.0.0.1:11434/v1/messages", []string{"OLLAMA_API_KEY"}, nil},
 	} {
@@ -78,7 +81,7 @@ func mergeDestinations(files ...preferenceFile) (map[string]configuredDestinatio
 	return registry, nil
 }
 func detectedSelection(registry, user map[string]configuredDestination, lookup func(string) (string, bool)) selectionTier {
-	for _, id := range []string{"anthropic", "google", "openai", "grok", "mistral", "deepinfra", "meta"} {
+	for _, id := range []string{"anthropic", "google", "openai", "grok", "mistral", "deepinfra", "meta", "bedrock"} {
 		d := registry[id]
 		if len(d.Definition.Models) == 0 || !d.trustedBy(user) {
 			continue
@@ -105,7 +108,9 @@ func newDestinationClient(d configuredDestination, lookup func(string) (string, 
 	if len(names) == 0 && d.Definition.CredentialEnv != "" {
 		names = []string{d.Definition.CredentialEnv}
 	}
-	if key == "" && len(names) != 0 && !(d.ID == "ollama" && len(d.BuiltinAliases) != 0) {
+	// Ollama needs no key, and Bedrock signs with AWS credentials without one.
+	keyOptional := (d.ID == "ollama" || d.ID == "bedrock") && len(d.BuiltinAliases) != 0
+	if key == "" && len(names) != 0 && !keyOptional {
 		return nil, fmt.Errorf("destination %q needs a credential in %s", d.ID, strings.Join(names, " or "))
 	}
 	transport := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -116,6 +121,15 @@ func newDestinationClient(d configuredDestination, lookup func(string) (string, 
 			client, err = grok.New(grok.Config{APIKey: key, Endpoint: d.Definition.Endpoint, Client: transport})
 		case "mistral":
 			client, err = mistral.New(mistral.Config{APIKey: key, Endpoint: d.Definition.Endpoint, Client: transport})
+		case "bedrock":
+			// No custom client, so missing AWS credentials fail before dispatch.
+			// The built-in endpoint is left empty, so the AWS SDK's region
+			// (AWS_REGION or the profile) picks it.
+			endpoint := d.Definition.Endpoint
+			if endpoint == bedrock.DefaultEndpoint {
+				endpoint = ""
+			}
+			client, err = bedrock.New(bedrock.Config{APIKey: key, Endpoint: endpoint})
 		case "meta":
 			client, err = meta.New(meta.Config{APIKey: key, Endpoint: d.Definition.Endpoint, Client: transport})
 		case "deepinfra":

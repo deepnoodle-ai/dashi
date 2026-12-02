@@ -186,11 +186,11 @@ func (p *MediaClient) SubmitVideo(
 	if prepared.Origin() != p.videoOrigin(in.Model) ||
 		prepared.ContentType() != "application/json" {
 		return media.Submission{
-				State: media.SubmissionRejected,
-			}, p.failure(
-				media.ErrorInvalidRequest,
-				"prepared video request belongs to another destination",
-			)
+			State: media.SubmissionRejected,
+		}, p.failure(
+			media.ErrorInvalidRequest,
+			"prepared video request belongs to another destination",
+		)
 	}
 	raw, err := p.do(
 		ctx,
@@ -217,12 +217,12 @@ func (p *MediaClient) SubmitVideo(
 	}
 	if err := json.Unmarshal(raw, &response); err != nil || response.Name == "" {
 		return media.Submission{
-				State: media.SubmissionUnknown,
-			}, p.failure(
-				media.ErrorProtocol,
-				"Veo accepted response has no operation name: %v",
-				err,
-			)
+			State: media.SubmissionUnknown,
+		}, p.failure(
+			media.ErrorProtocol,
+			"Veo accepted response has no operation name: %v",
+			err,
+		)
 	}
 	if _, err := p.operationURL(in.Model, response.Name); err != nil {
 		return media.Submission{State: media.SubmissionUnknown}, err

@@ -38,6 +38,7 @@ VERSION_RE = re.compile(r"^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
 # a stale entry here is a broken release.
 SUB_MODULES = (
     "mcp",
+    "providers/bedrock",
     "providers/google/gemini",
     "cmd/dashi",
 )

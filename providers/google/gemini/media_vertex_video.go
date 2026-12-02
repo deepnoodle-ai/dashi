@@ -406,11 +406,11 @@ func (p *VertexVideoJobClient) SubmitVideo(
 	if prepared.Origin() != p.origin(in.Model) ||
 		prepared.ContentType() != "application/json" {
 		return media.Submission{
-				State: media.SubmissionRejected,
-			}, p.failure(
-				media.ErrorInvalidRequest,
-				"prepared video request belongs to another destination",
-			)
+			State: media.SubmissionRejected,
+		}, p.failure(
+			media.ErrorInvalidRequest,
+			"prepared video request belongs to another destination",
+		)
 	}
 	header, err := p.header(ctx)
 	if err != nil {
