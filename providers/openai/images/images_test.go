@@ -733,3 +733,25 @@ func TestNewRejectsModelWithoutImageCapabilities(t *testing.T) {
 		t.Fatal("model without image capabilities accepted")
 	}
 }
+
+func TestNewReadsOpenAIKeyOnlyForDefaultEndpoint(t *testing.T) {
+	t.Setenv("OPENAI_API_KEY", "openai-secret")
+	client, err := New(Config{})
+	if err != nil || client.apiKey != "openai-secret" {
+		t.Fatalf("default openai key = %q, %v", client.apiKey, err)
+	}
+	gateway, err := New(Config{Provider: "gateway", Endpoint: "https://gateway.example/v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gateway.apiKey != "" {
+		t.Fatal("another destination read OPENAI_API_KEY")
+	}
+	customOpenAI, err := New(Config{Provider: "openai", Endpoint: "https://gateway.example/v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if customOpenAI.apiKey != "" {
+		t.Fatal("custom endpoint named openai read OPENAI_API_KEY")
+	}
+}
