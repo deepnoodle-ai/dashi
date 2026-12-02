@@ -18,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Markup-guided editing on GPT Image 2.5 and 2.6** through
   `images.Options.Markup`, a transparent PNG over the first image.
 - **GIF frame controls** `images.Options.FrameCount` and `FrameDurationMS`.
+- **End-user safety identifiers** for abuse detection: OpenAI
+  `images.Options.SafetyIdentifier`, and `gemini.VertexVideoOptions` with
+  `PrepareVideoWithOptions`, sent as the Veo `safety_identifier` label.
 
 ### Changed
 

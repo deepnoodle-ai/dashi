@@ -3,6 +3,7 @@ package images
 import (
 	"errors"
 	"fmt"
+	"unicode/utf8"
 
 	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/media"
@@ -32,6 +33,10 @@ type Options struct {
 	// show where and how to edit it. It must match that image's size, is
 	// for edits only, and cannot be combined with a mask.
 	Markup *content.Block `json:"markup,omitempty"`
+	// SafetyIdentifier is a stable end-user ID OpenAI uses for abuse
+	// detection, at most 128 characters. Hash it before sending, such as a
+	// hash of the user's email or account ID.
+	SafetyIdentifier string `json:"safety_identifier,omitempty"`
 }
 
 // SVGOptions selects how OpenAI authors SVG output. The image model in the
@@ -129,6 +134,12 @@ func (o Options) fields(input media.ImageInput) (map[string]any, error) {
 			return nil, errors.New("images: output compression requires JPEG or WebP output")
 		}
 		fields["output_compression"] = *o.OutputCompression
+	}
+	if o.SafetyIdentifier != "" {
+		if utf8.RuneCountInString(o.SafetyIdentifier) > 128 {
+			return nil, errors.New("images: safety identifier exceeds 128 characters")
+		}
+		fields["safety_identifier"] = o.SafetyIdentifier
 	}
 	if err := o.gifFields(input, fields); err != nil {
 		return nil, err

@@ -272,6 +272,7 @@ func encodeMultipart(fields map[string]any, refs []content.Block,
 		"complexity",
 		"frame_count",
 		"frame_duration_ms",
+		"safety_identifier",
 	} {
 		if value, ok := fields[key]; ok {
 			keys = append(keys, key)

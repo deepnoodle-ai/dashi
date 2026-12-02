@@ -494,6 +494,7 @@ func TestClientPreparesOpenAIOptions(t *testing.T) {
 		Background:        "transparent",
 		Moderation:        "low",
 		OutputCompression: &zero,
+		SafetyIdentifier:  "user-hash-1",
 	}
 	request, err := client.PrepareImageWithOptions(
 		t.Context(),
@@ -510,7 +511,8 @@ func TestClientPreparesOpenAIOptions(t *testing.T) {
 	}
 	if body["size"] != "1536x864" || body["quality"] != "max" ||
 		body["background"] != "transparent" || body["moderation"] != "low" ||
-		body["output_format"] != "webp" || body["output_compression"] != float64(0) {
+		body["output_format"] != "webp" || body["output_compression"] != float64(0) ||
+		body["safety_identifier"] != "user-hash-1" {
 		t.Fatalf("options not fully encoded: %#v", body)
 	}
 	var saved Options
@@ -543,7 +545,11 @@ func TestClientPreparesEditOptionsAsMultipart(t *testing.T) {
 	request, err := client.PrepareImageWithOptions(
 		t.Context(),
 		input,
-		Options{InputFidelity: "high", Background: "opaque"},
+		Options{
+			InputFidelity:    "high",
+			Background:       "opaque",
+			SafetyIdentifier: "user-hash-1",
+		},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -572,6 +578,7 @@ func TestClientPreparesEditOptionsAsMultipart(t *testing.T) {
 		fields[part.FormName()] = string(data)
 	}
 	if fields["input_fidelity"] != "high" || fields["background"] != "opaque" ||
+		fields["safety_identifier"] != "user-hash-1" ||
 		!bytes.Equal([]byte(fields["image"]), tinyPNG) {
 		t.Fatalf("multipart options or image were lost: %#v", fields)
 	}
@@ -628,6 +635,11 @@ func TestClientRejectsRetiredModelsAndInvalidOptions(t *testing.T) {
 			"GPT Image 2 fixed fidelity",
 			edit,
 			Options{InputFidelity: "low"},
+		},
+		{
+			"long safety identifier",
+			imageInput(media.ImageGenerate),
+			Options{SafetyIdentifier: strings.Repeat("a", 129)},
 		},
 	}
 	for _, tc := range cases {

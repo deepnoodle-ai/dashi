@@ -252,6 +252,25 @@ func (p *VertexVideoJobClient) PrepareVideo(
 	ctx context.Context,
 	in media.VideoInput,
 ) (media.VideoRequest, error) {
+	return p.PrepareVideoWithOptions(ctx, in, VertexVideoOptions{})
+}
+
+// VertexVideoOptions holds per-request Vertex Veo controls.
+type VertexVideoOptions struct {
+	// SafetyIdentifier is a stable end-user ID Google uses for abuse
+	// detection, sent as the safety_identifier request label. Hash it before
+	// sending. Vertex accepts 1 to 63 lowercase letters, digits, underscores,
+	// or hyphens, so truncate a lowercase hex hash to 63 characters.
+	SafetyIdentifier string `json:"safety_identifier,omitempty"`
+}
+
+// PrepareVideoWithOptions is PrepareVideo with Vertex-specific controls. The
+// options and exact wire body are captured in the request.
+func (p *VertexVideoJobClient) PrepareVideoWithOptions(
+	ctx context.Context,
+	in media.VideoInput,
+	options VertexVideoOptions,
+) (media.VideoRequest, error) {
 	if err := ctx.Err(); err != nil {
 		return media.VideoRequest{}, err
 	}
@@ -404,10 +423,27 @@ func (p *VertexVideoJobClient) PrepareVideo(
 	if in.Settings.Resolution != "" {
 		parameters["resolution"] = in.Settings.Resolution
 	}
-	body, err := json.Marshal(map[string]any{
+	wire := map[string]any{
 		"instances":  []any{instance},
 		"parameters": parameters,
-	})
+	}
+	var providerOptions json.RawMessage
+	if options.SafetyIdentifier != "" {
+		if !validSafetyLabel(options.SafetyIdentifier) {
+			return media.VideoRequest{}, p.failure(
+				media.ErrorInvalidRequest,
+				"Vertex safety identifier must be 1 to 63 lowercase letters, digits, underscores, or hyphens",
+			)
+		}
+		wire["labels"] = map[string]string{
+			"safety_identifier": options.SafetyIdentifier,
+		}
+		providerOptions, err = json.Marshal(options)
+		if err != nil {
+			return media.VideoRequest{}, err
+		}
+	}
+	body, err := json.Marshal(wire)
 	if err != nil {
 		return media.VideoRequest{}, err
 	}
@@ -417,11 +453,27 @@ func (p *VertexVideoJobClient) PrepareVideo(
 		Effective:        in.Settings,
 		Body:             body,
 		ContentType:      "application/json",
+		ProviderOptions:  providerOptions,
 		Adjustments:      p.adjustments(),
 		ModelInfo:        info,
 		CapabilityPolicy: p.config.CapabilityPolicy,
 		Unverified:       unverified,
 	})
+}
+
+// validSafetyLabel applies Vertex's rule for the safety_identifier label
+// (https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/abuse-monitoring#pass-safety-identifier,
+// read 2026-12-01).
+func validSafetyLabel(value string) bool {
+	if len(value) < 1 || len(value) > 63 {
+		return false
+	}
+	for _, c := range value {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' && c != '-' {
+			return false
+		}
+	}
+	return true
 }
 
 // checkVideoInputs applies Veo's rules for combining inputs, from the
