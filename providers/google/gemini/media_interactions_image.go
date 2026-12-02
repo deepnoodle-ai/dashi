@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/media"
 )
 
@@ -93,7 +94,15 @@ func (p *InteractionsMediaClient) PrepareImage(
 	}
 	input := make([]any, 0, len(in.Prompt)+len(in.ReferenceImages))
 	for _, block := range in.Prompt {
-		part, err := p.inputPart(block)
+		var part any
+		if block.Kind == content.KindVideo {
+			if err := checkImageVideo(in.Model, block); err != nil {
+				return media.ImageRequest{}, p.failure(media.ErrorUnsupported, "%w", err)
+			}
+			part, err = p.videoPart(block)
+		} else {
+			part, err = p.inputPart(block)
+		}
 		if err != nil {
 			return media.ImageRequest{}, err
 		}

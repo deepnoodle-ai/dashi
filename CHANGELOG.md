@@ -21,6 +21,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **End-user safety identifiers** for abuse detection: OpenAI
   `images.Options.SafetyIdentifier`, and `gemini.VertexVideoOptions` with
   `PrepareVideoWithOptions`, sent as the Veo `safety_identifier` label.
+- **Video-to-image on Gemini Nano Banana 2.1, 3.1 Flash Image, and 3.1 Flash
+  Lite Image**: a video prompt block, as a Files API URI or a public YouTube
+  URL, on GenerateContent and Interactions.
 
 ### Changed
 

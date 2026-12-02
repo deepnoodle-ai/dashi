@@ -1,6 +1,7 @@
 package gemini
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -62,6 +63,40 @@ func TestInteractionsImageErrorIncludesModelText(t *testing.T) {
 	_, err = p.SendImage(t.Context(), request)
 	if err == nil || !strings.Contains(err.Error(), "no image") ||
 		!strings.Contains(err.Error(), "I can't draw that.") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestInteractionsImageVideoPrompt(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+	p := newInteractionsFixture(t, server)
+	youTube := "https://youtu.be/UTdfxFyOQTI"
+	input := media.ImageInput{
+		Model:     "gemini-3.1-flash-image",
+		Operation: media.ImageGenerate,
+		Prompt: []content.Block{
+			content.VideoBlock(content.Source{URL: youTube, MIMEType: "video/mp4"}),
+			content.TextBlock("A poster of this scene"),
+		},
+	}
+	request, err := p.PrepareImage(t.Context(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Input []map[string]string `json:"input"`
+	}
+	if err := json.Unmarshal(request.Body(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if part := body.Input[0]; part["type"] != "video" || part["uri"] != youTube ||
+		part["mime_type"] != "video/mp4" {
+		t.Fatalf("body = %s", request.Body())
+	}
+	input.Model = "gemini-2.5-flash-image"
+	if _, err := p.PrepareImage(t.Context(), input); err == nil ||
+		!strings.Contains(err.Error(), "does not take video input") {
 		t.Fatalf("error = %v", err)
 	}
 }
