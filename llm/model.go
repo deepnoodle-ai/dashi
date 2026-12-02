@@ -319,6 +319,11 @@ func requestedFeatures(r Input) []Feature {
 			if definition.ProviderTool != nil {
 				add(ProviderToolFeature(definition.ProviderTool.Type))
 			}
+			// A deferred tool on the wire asks for the provider's own
+			// tool search. Adapters that cannot defer clear the flag first.
+			if definition.DeferLoading {
+				add(FeatureToolSearch)
+			}
 		}
 	}
 	if r.Settings.ToolChoice != nil {

@@ -18,7 +18,9 @@ import (
 
 	"github.com/deepnoodle-ai/dashi/catalog"
 	"github.com/deepnoodle-ai/dashi/content"
+	"github.com/deepnoodle-ai/dashi/internal/providercontent"
 	"github.com/deepnoodle-ai/dashi/llm"
+	"github.com/deepnoodle-ai/dashi/tool"
 )
 
 // Client executes at most one HTTP request and owns configured model knowledge.
@@ -49,6 +51,10 @@ type Client struct {
 	// KeepHTML encodes request bodies without escaping <, >, and &, so
 	// replayed provider JSON keeps its original bytes.
 	KeepHTML bool
+	// CanDefer reports whether this API can send a tool deferred for the
+	// provider's own tool search. Nil means it can defer none: every
+	// deferred tool goes in full and DeferLoadingIgnoredTools names it.
+	CanDefer func(tool.Definition) bool
 	scope    string
 	models   map[string]llm.ModelInfo
 	policy   llm.CapabilityPolicy
@@ -175,13 +181,30 @@ func (c Client) Fit(
 	return fitted, adjustments, nil
 }
 
+// FitDeferLoading clears tool.Definition.DeferLoading on the tools this
+// destination cannot send deferred, by CanDefer and the model's support for
+// llm.FeatureToolSearch (see providercontent.FitDeferLoading). Adapters
+// with provider tool search call it before encoding; Prepare applies it
+// again, so an adapter without one never requests the feature.
+func (c Client) FitDeferLoading(effective llm.Input) llm.Input {
+	info, _ := c.ModelInfo(effective.Model)
+	return providercontent.FitDeferLoading(
+		effective,
+		info.Capabilities.Features[llm.FeatureToolSearch],
+		c.CanDefer,
+	)
+}
+
 // Prepare checks effective capabilities and snapshots the single wire body.
+// Tools requested deferred that effective sends in full are listed in
+// DeferLoadingIgnoredTools.
 func (c Client) Prepare(
 	requested, effective llm.Input,
 	body map[string]any,
 	adjustments []llm.Adjustment,
 	changes []llm.ContentChange,
 ) (llm.Request, error) {
+	effective = c.FitDeferLoading(effective)
 	info, known := c.ModelInfo(requested.Model)
 	unverified, err := info.Capabilities.Check(effective, c.policy)
 	if err != nil {
@@ -214,6 +237,10 @@ func (c Client) Prepare(
 		ModelInfo:        snapshot,
 		CapabilityPolicy: c.policy,
 		Unverified:       unverified,
+		DeferLoadingIgnoredTools: providercontent.DeferLoadingIgnored(
+			requested,
+			effective,
+		),
 	})
 }
 
