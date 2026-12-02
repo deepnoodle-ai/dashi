@@ -79,6 +79,9 @@ type toolSearchPair struct {
 // order, so the model keeps the tools it found. When that leaves no
 // deferred tool, the adapter offers no search tool, so every pair drops.
 //
+// toolsets names the servers of the request's deferred provider toolsets
+// (see missingTool).
+//
 // It returns the positions to drop, the request's tools, and, without the
 // omission policy, the search calls that loaded a tool the request does
 // not offer, with that tool's name: the provider would reject them, so
@@ -87,6 +90,7 @@ func toolSearchReplay(
 	input llm.Input,
 	origin content.Origin,
 	searchTool string,
+	toolsets []string,
 ) (map[providerToolPosition]bool, []tool.Definition, map[providerToolPosition]string) {
 	pairs := toolSearchPairs(input.Messages, origin)
 	omit := input.ContentPolicy.ForeignProviderToolActivity == llm.ProviderToolOmit
@@ -96,7 +100,7 @@ func toolSearchReplay(
 		missing := map[providerToolPosition]string{}
 		covered := map[string]bool{}
 		for _, pair := range pairs {
-			absent := missingTool(input, pair.loaded)
+			absent := missingTool(input, origin, toolsets, pair.loaded)
 			if omit && (!offered || pair.name != searchTool || absent != "") {
 				drop[pair.use], drop[pair.result] = true, true
 				continue
@@ -155,22 +159,40 @@ func toolSearchPairs(messages []llm.Message, origin content.Origin) []toolSearch
 
 // missingTool returns the first name in loaded that input does not offer,
 // or "" when it offers all. A deferred provider-run toolset (such as
-// Anthropic's MCP connector) loads tools Dashi cannot list, so it is taken
-// to hold any name except those in input.LoadedFunctionTools, which the
-// caller knows are function tools.
-func missingTool(input llm.Input, loaded []string) string {
-	toolset := slices.ContainsFunc(input.Tools, func(d tool.Definition) bool {
-		return d.DeferLoading && d.ProviderTool != nil
-	})
+// Anthropic's MCP connector) loads tools Dashi cannot list, so a name it
+// does not offer counts as held only when the history shows a tool use of
+// that name from origin by one of toolsets, the servers of the request's
+// deferred toolsets. Any other name counts as a function tool the request
+// does not offer, so the search drops rather than risk the provider's
+// rejection of a reference it cannot resolve.
+func missingTool(input llm.Input, origin content.Origin, toolsets []string, loaded []string) string {
 	for _, name := range loaded {
 		if slices.ContainsFunc(input.Tools, func(d tool.Definition) bool { return d.Name == name }) {
 			continue
 		}
-		if !toolset || slices.Contains(input.LoadedFunctionTools, name) {
+		if !toolsetUsed(input.Messages, origin, toolsets, name) {
 			return name
 		}
 	}
 	return ""
+}
+
+// toolsetUsed reports whether messages hold a provider tool use of name
+// from origin that one of the servers in toolsets ran.
+func toolsetUsed(messages []llm.Message, origin content.Origin, toolsets []string, name string) bool {
+	if len(toolsets) == 0 {
+		return false
+	}
+	for _, m := range messages {
+		for _, c := range m.Content {
+			u := c.ProviderToolUse
+			if u != nil && u.Origin == origin && u.Name == name &&
+				u.ServerName != "" && slices.Contains(toolsets, u.ServerName) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // loadedInFull returns tools with each deferred tool named in loaded and

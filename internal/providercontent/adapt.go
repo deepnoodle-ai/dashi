@@ -29,6 +29,12 @@ type AdaptOptions struct {
 	// empty when the request offers none. It selects which replayed search
 	// pairs from this destination are kept (see toolSearchReplay).
 	ToolSearchTool string
+
+	// DeferredToolsets names the servers of the request's deferred
+	// provider-run toolsets, such as Anthropic's MCP connector. A replayed
+	// search that loaded a tool the request does not list is kept only when
+	// the history shows one of these servers ran that tool.
+	DeferredToolsets []string
 }
 
 // Adapt returns owned messages and decisions at original input positions.
@@ -53,7 +59,7 @@ func Adapt(
 	if input.ContentPolicy.ForeignProviderToolActivity == llm.ProviderToolOmit {
 		omittableProviderTool = completedForeignProviderTool(input, origin)
 	}
-	droppedSearch, tools, missingSearchTool := toolSearchReplay(input, origin, capability.ToolSearchTool)
+	droppedSearch, tools, missingSearchTool := toolSearchReplay(input, origin, capability.ToolSearchTool, capability.DeferredToolsets)
 	out := input
 	out.Tools = tools
 	out.Messages = make([]llm.Message, 0, len(input.Messages))

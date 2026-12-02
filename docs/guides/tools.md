@@ -97,7 +97,9 @@ The search shows as provider tool activity, and its result's
 so the cached prompt survives a load. A replayed search is kept only when
 the call offers the search tool and every tool it loaded; otherwise it is
 dropped with an `omit_provider_tool_activity` change, and its loaded tools
-go in full. Agent turns always drop; a direct `llm` caller needs
+go in full. Beside a deferred MCP connector, a loaded tool the call does
+not list keeps the search only when the history shows that connector ran
+it. Agent turns always drop; a direct `llm` caller needs
 `ProviderToolOmit`, or Prepare fails on a search that loaded a tool the
 request does not offer. A gateway without tool search lists
 `llm.FeatureToolSearch` in `messages.Config.Unsupported`. `messages.NewMCPTool` with `DeferLoading` defers the server's

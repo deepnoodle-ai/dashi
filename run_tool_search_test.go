@@ -409,15 +409,8 @@ func TestProviderModeOffersLoadedFromProviderResult(t *testing.T) {
 	if got := modelStarts(out.Turn)[1].LoadedTools; !slices.Equal(got, []string{"send_email", "crm_lookup"}) {
 		t.Fatalf("loaded %q", got)
 	}
-	// crm_lookup is not a runner tool (an MCP connector's, say), so only
-	// send_email is a known function tool.
-	if !slices.Equal(in.LoadedFunctionTools, []string{"send_email"}) {
-		t.Fatalf("loaded function tools %q", in.LoadedFunctionTools)
-	}
-
 	// A hook hides send_email after the search loaded it: it is no longer
-	// offered but is still named a function tool, so the adapter drops the
-	// search even beside a deferred connector.
+	// offered or sent in full, so the adapter drops the search.
 	hide := dashi.Hooks{BeforeModel: []dashi.ModelHook{{
 		Name: "hide",
 		Func: func(_ context.Context, plan dashi.ModelPlan) (dashi.ModelDecision, error) {
@@ -430,9 +423,8 @@ func TestProviderModeOffersLoadedFromProviderResult(t *testing.T) {
 	client = searchClient{dashitest.NewClient(search, dashitest.Reply("done")), true}
 	runSearch(t, client, searchTools(t, runs), hide, llm.Settings{})
 	in = client.Inputs()[1]
-	if slices.Contains(toolNames(in.Tools), "send_email") || len(in.OfferedLoadedTools) != 0 ||
-		!slices.Equal(in.LoadedFunctionTools, []string{"send_email"}) {
-		t.Fatalf("hidden: wire %q offered %q functions %q", toolNames(in.Tools), in.OfferedLoadedTools, in.LoadedFunctionTools)
+	if slices.Contains(toolNames(in.Tools), "send_email") || len(in.OfferedLoadedTools) != 0 {
+		t.Fatalf("hidden: wire %q offered %q", toolNames(in.Tools), in.OfferedLoadedTools)
 	}
 }
 

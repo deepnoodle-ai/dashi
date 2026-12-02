@@ -386,9 +386,9 @@ func TestToolSearchReplayKeepsOrDropsSearchBlocks(t *testing.T) {
 		t.Fatalf("all loaded: tools %s", got)
 	}
 
-	// A deferred MCP connector may hold names Dashi cannot list, but not a
-	// loaded tool the caller names a function tool: refund_order is hidden,
-	// so the pair drops even beside the connector.
+	// A deferred MCP connector may hold names Dashi cannot list, but the
+	// history does not show it ran refund_order, so the pair drops even
+	// beside the connector.
 	mcp, err := NewMCPTool(MCPToolOptions{Provider: "fixture", Name: "crm", URL: "https://crm.test/mcp"})
 	if err != nil {
 		t.Fatal(err)
@@ -397,18 +397,7 @@ func TestToolSearchReplayKeepsOrDropsSearchBlocks(t *testing.T) {
 	withMCP := append(slices.Clone(hidden), mcp.Definition)
 	dropped("connector", llm.Input{
 		Tools: withMCP, OfferedLoadedTools: []string{"get_weather", "list_coupons", "get_stock", "track_order"},
-		LoadedFunctionTools: loaded,
 	}, "")
-	// A loaded name the caller does not know as a function tool may be
-	// the connector's, so the pair is kept.
-	req, _ = prepareSearch(t, client, llm.Input{
-		Messages: history, Tools: withMCP, ContentPolicy: omit,
-		OfferedLoadedTools:  []string{"get_weather", "list_coupons", "get_stock", "track_order"},
-		LoadedFunctionTools: []string{"get_weather", "list_coupons", "get_stock", "track_order"},
-	})
-	if n := len(req.Snapshot().ContentChanges); n != 0 || !bytes.Contains(req.Body(), []byte("srvtoolu_")) {
-		t.Fatalf("connector name: changes %d", n)
-	}
 
 	// Without the omission policy the blocks are sent as they are while
 	// every loaded tool is offered.
@@ -450,5 +439,88 @@ func TestToolSearchRegexFixtureDecodes(t *testing.T) {
 	})
 	if len(req.Snapshot().ContentChanges) != 0 {
 		t.Fatalf("changes %+v", req.Snapshot().ContentChanges)
+	}
+}
+
+// connectorHistory is a two-Turn history: turn 1 runs a provider search
+// that loads loaded and, when server is set, a call to the first loaded
+// tool that server's MCP connector ran; turn 2 asks again.
+func connectorHistory(t *testing.T, client *Client, server string, loaded ...string) []llm.Message {
+	t.Helper()
+	var refs []string
+	for _, name := range loaded {
+		refs = append(refs, `{"type":"tool_reference","tool_name":"`+name+`"}`)
+	}
+	blocks := []string{
+		`{"type":"server_tool_use","id":"srvtoolu_1","name":"tool_search_tool_bm25","input":{"query":"x"}}`,
+		`{"type":"tool_search_tool_result","tool_use_id":"srvtoolu_1","content":{"type":"tool_search_tool_search_result","tool_references":[` +
+			strings.Join(refs, ",") + `]}}`,
+	}
+	if server != "" {
+		blocks = append(blocks,
+			`{"type":"mcp_tool_use","id":"mcptoolu_1","name":"`+loaded[0]+`","server_name":"`+server+`","input":{}}`,
+			`{"type":"mcp_tool_result","tool_use_id":"mcptoolu_1","is_error":false,"content":[{"type":"text","text":"ok"}]}`,
+		)
+	}
+	blocks = append(blocks, `{"type":"text","text":"Done."}`)
+	raw := `{"id":"msg_1","type":"message","role":"assistant","model":"fixture","stop_reason":"end_turn","content":[` +
+		strings.Join(blocks, ",") + `],"usage":{"input_tokens":1,"output_tokens":1}}`
+	result, err := codec{origin: client.client.Origin("fixture")}.decode([]byte(raw), llm.ModelRef{Provider: "fixture", Model: "fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return []llm.Message{
+		llm.UserMessage(llm.Text("first")),
+		result.Message,
+		llm.UserMessage(llm.Text("second")),
+	}
+}
+
+func TestToolSearchReplayBesideDeferredConnector(t *testing.T) {
+	omit := llm.ContentPolicy{ForeignProviderToolActivity: llm.ProviderToolOmit}
+	client := searchClient(t, llm.SupportSupported, Config{})
+	connector := func(server string) tool.Definition {
+		mcp, err := NewMCPTool(MCPToolOptions{Provider: "fixture", Name: server, URL: "https://" + server + ".test/mcp"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		mcp.Definition.DeferLoading = true
+		return mcp.Definition
+	}
+	omitted := func(req llm.Request) int {
+		n := 0
+		for _, c := range req.Snapshot().ContentChanges {
+			if c.Action == llm.ContentChangeOmitProviderToolActivity {
+				n++
+			}
+		}
+		return n
+	}
+	// Turn 1 loaded the function tool send_email; turn 2 offers a deferred
+	// connector and no send_email. Nothing shows the connector holds
+	// send_email, so the search pair drops.
+	tools := append(searchTools("get_weather"), connector("crm"))
+	req, _ := prepareSearch(t, client, llm.Input{
+		Messages: connectorHistory(t, client, "", "send_email"), Tools: tools, ContentPolicy: omit,
+	})
+	if n := omitted(req); n != 2 || bytes.Contains(req.Body(), []byte("srvtoolu_")) {
+		t.Fatalf("function tool: omitted %d body %s", n, req.Body())
+	}
+	// The search loaded only crm_lookup, which the crm connector ran: the
+	// connector still holds it, so the pair is kept.
+	req, _ = prepareSearch(t, client, llm.Input{
+		Messages: connectorHistory(t, client, "crm", "crm_lookup"), Tools: tools, ContentPolicy: omit,
+	})
+	if n := omitted(req); n != 0 || !bytes.Contains(req.Body(), []byte("srvtoolu_")) {
+		t.Fatalf("connector tool: omitted %d body %s", n, req.Body())
+	}
+	// Another server's deferred connector does not hold crm_lookup, so
+	// the search drops.
+	req, _ = prepareSearch(t, client, llm.Input{
+		Messages: connectorHistory(t, client, "crm", "crm_lookup"), ContentPolicy: omit,
+		Tools: append(searchTools("get_weather"), connector("billing")),
+	})
+	if bytes.Contains(req.Body(), []byte("srvtoolu_")) {
+		t.Fatalf("other connector: body %s", req.Body())
 	}
 }

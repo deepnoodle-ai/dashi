@@ -124,9 +124,9 @@ block loaded; otherwise it is dropped with an
 `omit_provider_tool_activity` change (R-4, non-`auto` calls, Meta
 conflicts). Each name in `Input.OfferedLoadedTools` that no kept block
 loaded is sent in full (flag cleared), after the other tools in load
-order. A deferred MCP connector counts as holding any name except those
-in `Input.LoadedFunctionTools` (loaded tools the runner knows are function
-tools). Without `ProviderToolOmit`, a pair that loaded a tool the request
+order. A loaded name the request does not list counts as held by a
+deferred MCP connector only when the history shows that connector ran it;
+any other such name counts as a function tool, so the pair drops. Without `ProviderToolOmit`, a pair that loaded a tool the request
 does not offer fails Prepare. Handoff, compaction, and hiding fall back
 to this. Dashi-mode providers need no adapter change: they never see a
 deferred tool.

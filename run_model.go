@@ -63,9 +63,6 @@ func (r *runtime) modelPurpose(s *replayState, purpose ModelPurpose, plan *Conte
 		return r.stop(StopFailed, err.Error()), false
 	}
 	defs := []tool.Definition{}
-	// functionTools names the runner's function tools before Agent.Tools
-	// selects and hooks hide, for llm.Input.LoadedFunctionTools.
-	var functionTools []string
 	if purpose == "" && !finalReplyOnly && !r.agent.NoTools {
 		// Without a toolset the selection still runs, so a named tool
 		// warns that it is not offered.
@@ -75,11 +72,6 @@ func (r *runtime) modelPurpose(s *replayState, purpose ModelPurpose, plan *Conte
 			tools, e = r.runner.Tools.Tools(r.toolsContext(r.ctx))
 			if e != nil {
 				return r.failureOrContext(e), false
-			}
-		}
-		for _, t := range tools {
-			if t.Definition.ProviderTool == nil {
-				functionTools = append(functionTools, t.Definition.Name)
 			}
 		}
 		tools = r.selectTools(s, tools)
@@ -212,7 +204,7 @@ func (r *runtime) modelPurpose(s *replayState, purpose ModelPurpose, plan *Conte
 	loaded := loadedToolsAt(s, r.history)
 	var search toolSearchPlan
 	if purpose == "" {
-		search = r.applyToolSearch(&input, defs, loaded, knownFunctionTools(s, functionTools))
+		search = r.applyToolSearch(&input, defs, loaded)
 		defs = search.offered
 		budgetWarnings = append(budgetWarnings, search.warnings...)
 	}

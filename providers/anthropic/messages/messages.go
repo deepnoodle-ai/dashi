@@ -243,13 +243,20 @@ func (p *Client) Prepare(
 	info, _ := p.ModelInfo(r.Model)
 	r = providercontent.FitDeferLoading(r, info.Capabilities.Features[llm.FeatureToolSearch], canDefer)
 	var searchTool string
+	var toolsets []string
 	if slices.ContainsFunc(r.Tools, deferred) {
 		searchTool = p.toolSearch[1]
+	}
+	for _, d := range r.Tools {
+		if d.DeferLoading && d.ProviderTool != nil && d.ProviderTool.Type == MCPToolsetType {
+			// NewMCPTool names the connector "mcp:" plus its server name.
+			toolsets = append(toolsets, strings.TrimPrefix(d.Name, "mcp:"))
+		}
 	}
 	r, changes, err := providercontent.Adapt(
 		r,
 		wire.origin,
-		providercontent.AdaptOptions{ToolSearchTool: searchTool},
+		providercontent.AdaptOptions{ToolSearchTool: searchTool, DeferredToolsets: toolsets},
 	)
 	if err != nil {
 		return llm.Request{}, err

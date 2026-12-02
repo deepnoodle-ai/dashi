@@ -512,14 +512,6 @@ type Input struct {
 	// them. Agent turns leave it empty in Dashi mode and on calls whose tool
 	// choice is not auto, which send loaded tools in full themselves.
 	OfferedLoadedTools []string `json:"offered_loaded_tools,omitempty"`
-
-	// LoadedFunctionTools names the loaded tools the caller knows are
-	// function tools (not run by the provider), offered or not. An adapter
-	// with the provider's own tool search drops a replayed search that
-	// loaded one of them when Tools does not hold it, even when a deferred
-	// provider toolset such as an MCP connector could hold other names.
-	// Agent turns fill it in provider mode.
-	LoadedFunctionTools []string `json:"loaded_function_tools,omitempty"`
 }
 
 // Validate checks provider-independent rules. Provider-specific limits are
@@ -562,9 +554,6 @@ func (r Input) Validate() error {
 		}
 	}
 	if err := validToolNames(r.OfferedLoadedTools); err != nil {
-		return err
-	}
-	if err := validToolNames(r.LoadedFunctionTools); err != nil {
 		return err
 	}
 	names := map[string]bool{}
