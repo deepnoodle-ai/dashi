@@ -158,12 +158,15 @@ Keep each namespace under 10 tools, as OpenAI advises: a search without a
 query loads the whole namespace (live: all 40 tools of a 40-tool server).
 Split a large MCP server as [MCP](mcp.md#many-servers) shows.
 
-Meta uses the same Responses wire, items, and replay rule. Meta rejects
-tool search with reasoning effort `none`, so such a call sends deferred
-tools in full with a `defer_loading_ignored` warning (no catalog Muse model
-accepts `none`; this applies to models you describe yourself). Meta's
-JSON-schema limit needs no rule: agent turns get structured output through
-`dashi_submit_output`, and the Meta client refuses `llm.Input.OutputSchema`. xAI limits its tool search to
+Meta uses the same Responses wire, items, and replay rule. The model chooses
+how many tools a search loads: in live tests, `muse-ember-1.0` loaded every
+deferred tool on its first search, so Ember keeps the cache prefix but saves
+few tokens per call (see `docs/dev/live-tests.md`). Meta rejects tool search
+with reasoning effort `none`, so such a call sends deferred tools in full with
+a `defer_loading_ignored` warning (no catalog Muse model accepts `none`; this
+applies to models you describe yourself). Meta's JSON-schema limit needs no
+rule: agent turns get structured output through `dashi_submit_output`, and the
+Meta client refuses `llm.Input.OutputSchema`. xAI limits its tool search to
 alpha users (a 403 for others), so Grok runs Dashi's search.
 
 `dashi_search_tools` (`dashi.SearchToolsTool`) lists every deferred
