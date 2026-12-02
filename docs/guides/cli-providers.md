@@ -106,8 +106,14 @@ dashi --provider team --model acme/code-v1
 ```
 
 Supported `api` values are `anthropic.messages`, `openai.responses`,
-`openai.completions`, and `google.generate_content`. Supply the full request
-endpoint; Gemini needs `{model}:generateContent` in its path. `default_model`
+`openai.completions`, `google.generate_content`, and `google.interactions`.
+Supply the full request endpoint; Gemini needs `{model}:generateContent` in its
+path, and Gemini Interactions an endpoint ending in `/interactions`. The
+built-in `google` destination stays on `google.generate_content`; to use
+Interactions, register it under another name, for example `gemini-interactions`
+with endpoint `https://generativelanguage.googleapis.com/v1beta/interactions`
+and `credential_env` `GEMINI_API_KEY`. That public endpoint keeps the catalog's
+model facts. `default_model`
 must appear in the nonempty `models` list. Empty `credential_env` means keyless;
 custom names use only their named variable. Inline keys and command-based
 credential sources are rejected. Custom endpoints do not inherit native catalog

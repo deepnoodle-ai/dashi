@@ -12,8 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   tools; models load them with the `dashi_search_tools` tool. `ModelFact`
   records `LoadedTools` and `ToolSearch`, and the history carries the set.
 - **Gemini chat on the Interactions API**: `gemini.NewInteractions`, a stateless
-  `llm.Client` (`google.interactions`) with streaming, tools, signed replay,
-  citations, and Spend. Gemini tool calls can now move to another destination.
+  `llm.Client` on the Gemini API, Vertex AI, and CLI settings, with streaming,
+  tools, signed replay, and Spend. Gemini tool calls can move to other clients.
 
 ### Fixed
 

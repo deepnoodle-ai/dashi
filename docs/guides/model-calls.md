@@ -153,8 +153,14 @@ step sent back as Google returned it. Interactions has no temperature or
 reasoning token budget, so temperature is omitted and a budget becomes a
 thinking level, each recorded as an adjustment. Native `OutputSchema` is
 refused, as on generateContent. The default endpoint is the beta (`/v1beta`)
-route, which tool retrieval needs; set `Endpoint` for `/v1`. It takes an API key;
-Vertex AI support comes later.
+route, which tool retrieval needs; set `Endpoint` for `/v1`.
+
+On Vertex AI, set `Vertex: true` with `Project` (or `GOOGLE_CLOUD_PROJECT`).
+The client sends an Application Default Credentials token, as `gemini.New`
+does, and takes no API key. Vertex runs Interactions only in the `global`,
+`us`, and `eu` locations, so any other `Location` fails `NewInteractions`.
+History from the API-key route is foreign on Vertex, and the reverse, so its
+reasoning needs `ReasoningOmit` there, as with any other provider.
 
 ## Clients and keys
 

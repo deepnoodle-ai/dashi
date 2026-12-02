@@ -60,7 +60,7 @@ func (d configuredDestination) validate() error {
 		return errors.New("invalid destination identity")
 	}
 	switch d.Definition.API {
-	case "anthropic.messages", "openai.responses", "openai.completions", "google.generate_content":
+	case "anthropic.messages", "openai.responses", "openai.completions", "google.generate_content", "google.interactions":
 	default:
 		return fail("api")
 	}
@@ -108,6 +108,9 @@ func (d configuredDestination) endpoint() (*url.URL, error) {
 	}
 	if d.Definition.API == "google.generate_content" && !strings.Contains(u.Path, "{model}:generateContent") {
 		return nil, errors.New("Gemini endpoint needs its model template")
+	}
+	if d.Definition.API == "google.interactions" && !strings.HasSuffix(u.Path, "/interactions") {
+		return nil, errors.New("Gemini Interactions endpoint must end in /interactions")
 	}
 	return u, nil
 }
