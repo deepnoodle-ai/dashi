@@ -193,15 +193,16 @@ Dashi warns `defer_loading_ignored`. The call never fails.
 
 Required for this track: the core concept and records, the Dashi search
 for every provider, Anthropic Messages, and OpenAI Responses. Grok, Meta,
-and Gemini Interactions provider search are later stacked parts. Each may
-slip to a follow-up issue without blocking the track; until then those
+and Gemini Interactions provider search are later stacked parts (#421,
+#422). Each may move out without blocking the track; until then those
 destinations use Dashi search.
 
 Not in scope:
 
-- Follow-up issues: tool search in the CLI (`cmd/dashi`); OpenAI
-  namespaces (if the live check shows no saving); inline `tool_reference`
-  results for Dashi search on Messages-format destinations (Ollama).
+- Follow-up issues: tool search in the CLI (`cmd/dashi`, #418); OpenAI
+  namespaces (if the live check shows no saving, #419); inline
+  `tool_reference` results for Dashi search on Messages-format
+  destinations (Ollama, #420).
 - Automatic deferral above a tool count; a custom search function;
   OpenAI's client-run search; removing a loaded tool from the loaded set.
 - OpenRouter's `deferred_tools` protocol, Anthropic on Bedrock and
