@@ -23,10 +23,12 @@ mechanics. Wire shapes come from provider docs read 2026-12-02.
 
 `ModelFact.LoadedTools` (PRD R-1) may name a tool this call does not
 offer (hidden, unselected, or no longer deferred), with no wire effect.
-`ModelFact.Tools` keeps its meaning: every tool offered, deferred ones
-with the flag set (in Dashi mode also those not sent), plus
-`dashi_search_tools` in Dashi mode, minus tools a non-`auto` call
-dropped. `ToolSearch` is empty when the call offered no deferred tool.
+`ModelFact.Tools` keeps its meaning: every tool offered (dispatch binds
+calls to these), not the wire list. Deferred tools keep the flag, in
+Dashi mode also those not sent; `dashi_search_tools` is last in Dashi mode
+while a deferred tool is not loaded; the provider's search tool is not in
+it; tools a non-`auto` call dropped stay in it. `ToolSearch` is empty
+when the call offered no deferred tool.
 
 ## Building one call's tool list
 

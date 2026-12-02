@@ -181,7 +181,19 @@ type ModelFact struct {
 	ModelInfo            *llm.ModelInfo       `json:"model_info,omitempty"`
 	CapabilityPolicy     llm.CapabilityPolicy `json:"capability_policy"`
 	Unverified           []llm.Feature        `json:"unverified,omitempty"`
-	Tools                []tool.Definition    `json:"tools,omitempty"`
+	// Tools holds the tools this call offered: the toolset after
+	// Agent.Tools selection and BeforeModel hides. A model call to any of
+	// them runs. It is not always the list sent to the provider:
+	//   - With no deferred tool, it is the list sent.
+	//   - In ToolSearchModeProvider, deferred tools keep the flag. The
+	//     provider's search tool, which the adapter adds, is not in it.
+	//   - In ToolSearchModeDashi, deferred tools keep the flag, also those
+	//     not sent because they are not loaded. Deferred provider tools have
+	//     the flag cleared. SearchToolsTool is last when a deferred tool is
+	//     not loaded.
+	//   - On a call whose tool choice is not auto, it also holds the
+	//     deferred tools that were dropped, and never SearchToolsTool.
+	Tools []tool.Definition `json:"tools,omitempty"`
 	// Hidden names the tools BeforeModel hooks removed from this call. A
 	// call to one of them finishes as not available, by this record.
 	Hidden []string `json:"hidden,omitempty"`
