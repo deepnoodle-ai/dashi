@@ -100,7 +100,13 @@ func (wire interactionsCodec) readStream(
 				return build(), providerhttp.Protocol(wire.origin.Provider, err)
 			}
 			delete(interaction, "steps")
-			maps.Copy(envelope, interaction)
+			// A null field keeps the value an earlier event set, such as
+			// the usage from a status_update or the model from created.
+			for key, value := range interaction {
+				if value != nil {
+					envelope[key] = value
+				}
+			}
 			if e.EventType == "interaction.completed" {
 				completed = true
 				if value, ok := interaction["usage"]; ok && value != nil {

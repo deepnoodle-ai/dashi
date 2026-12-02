@@ -322,17 +322,18 @@ func TestInteractionsBadUsageKeepsSearchMeters(t *testing.T) {
 	}
 }
 
-// A null usage on interaction.completed keeps the last status_update usage.
+// Null fields on interaction.completed keep the values earlier events set:
+// the status_update usage, live and in the result, and the created model.
 func TestInteractionsNullUsageKeepsLiveUsage(t *testing.T) {
 	stream := "data: " + strings.Join([]string{
 		`{"event_type":"interaction.created","interaction":{"id":"r1","object":"interaction","model":"m"}}`,
 		`{"event_type":"step.start","index":0,"step":{"type":"model_output","content":[{"type":"text","text":"Hello"}]}}`,
 		`{"event_type":"step.stop","index":0}`,
 		`{"event_type":"interaction.status_update","status":"in_progress","usage":{"total_input_tokens":3,"total_output_tokens":2}}`,
-		`{"event_type":"interaction.completed","interaction":{"id":"r1","object":"interaction","model":"m","status":"completed","usage":null}}`,
+		`{"event_type":"interaction.completed","interaction":{"id":"r1","object":"interaction","model":null,"status":"completed","usage":null}}`,
 	}, "\n\ndata: ") + "\n\n"
 	_, client := newInteractionsServer(t, 200, stream)
-	_, deltas, err := interactionsCall(t, client, hello("m", true))
+	result, deltas, err := interactionsCall(t, client, hello("m", true))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,6 +345,12 @@ func TestInteractionsNullUsageKeepsLiveUsage(t *testing.T) {
 	}
 	if last == nil || last.OutputTokens != 2 {
 		t.Fatalf("last usage delta = %+v, want the status_update usage", last)
+	}
+	if u := result.Usage; u == nil || u.InputTokens != 3 || u.OutputTokens != 2 {
+		t.Fatalf("result usage = %+v, want the status_update usage", u)
+	}
+	if result.Served.Model != "m" {
+		t.Fatalf("served model = %q, want m", result.Served.Model)
 	}
 }
 
