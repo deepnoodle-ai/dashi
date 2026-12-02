@@ -354,3 +354,28 @@ cached tokens. A call with tool choice `any` and the search in history sent
 the loaded tools in full, dropped the search, and got a tool call (no 400).
 Regex: a pattern search loaded `get_rate`, which the model called. The
 recorded responses are `providers/anthropic/messages/testdata/tool-search-*.json`.
+
+## OpenAI tool search
+
+The same file runs `TestLiveOpenAIToolSearch` on `gpt-6-luna`, the cheapest
+model with tool search:
+
+```sh
+DASHI_LIVE_TEST=1 go test -tags live ./providers -run TestLiveOpenAIToolSearch -v
+```
+
+On 2026-12-02 it passed in six calls. Turn: the model sent a
+`tool_search_call`, the `tool_search_output` loaded `get_weather`, it called
+the tool, and the second call read 4,269 cached tokens (input 3). Saving,
+30 tools with the same names and descriptions, input tokens with all
+deferred versus all in full:
+
+| Tools | In full | Deferred | Saved |
+|---|---|---|---|
+| Short (two parameters) | 1,323 | 1,325 | -2 |
+| Large (twelve described parameters) | 9,723 | 1,325 | 8,398 |
+
+Flat deferral saves nothing for short tools: OpenAI still shows each name
+and description and holds back only the parameters. Issue #419
+(namespaces, which hide descriptions too) stays open. The recorded
+response is `providers/openai/responses/testdata/tool-search.json`.
