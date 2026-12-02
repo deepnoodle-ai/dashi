@@ -81,9 +81,12 @@ func (p *MediaClient) PrepareImage(
 	}
 	parts := make([]any, 0, len(in.Prompt)+len(in.ReferenceImages))
 	for _, b := range in.Prompt {
-		part, err := p.imagePart(b)
+		var part any
+		var err error
 		if b.Kind == content.KindVideo {
 			part, err = p.imageVideoPart(in.Model, b)
+		} else {
+			part, err = p.imagePart(b)
 		}
 		if err != nil {
 			return media.ImageRequest{}, err
