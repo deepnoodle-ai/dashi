@@ -6,37 +6,31 @@ Spec: [`docs/design/tool-search.md`](../design/tool-search.md)
 
 ## Problem
 
-An agent may have hundreds of tools: internal APIs, or several MCP
-servers. Dashi sends every full tool definition on every model call. That
-costs input tokens, fills the context window, and makes tool choice
-worse as the list grows. The workarounds (`BeforeModel` with `Hide`, or a
-custom `tool.Toolset`) reset the whole prompt cache when the offered
-tools change. Five providers offer their own tool search, each with its
-own wire format; without Dashi support a developer picks one or gives up
-the savings.
+An agent may have hundreds of tools, often from several MCP servers.
+Dashi sends every full definition on every model call: that costs input
+tokens, fills the context window, and makes tool choice worse. The
+workarounds (`Hide`, a custom `tool.Toolset`) reset the prompt cache.
+Five providers offer their own tool search, each with its own wire
+format.
 
 ## Context
 
-- Provider tool search: Anthropic Messages (stable), OpenAI, Grok, and
-  Meta Responses, and Gemini Interactions (preview). No provider charges
-  for it; loaded definitions bill as input tokens, and each provider adds
-  them after the cached prefix, so the cache survives. Other Dashi
-  destinations have none. Details: discovery notes.
-- Dashi decodes Anthropic's search result block as unknown content, so
-  such a history cannot move to another provider.
-- Pydantic AI has the model we want: one flag, the provider's search
-  where it exists, a local search tool elsewhere. Other libraries' issue
-  trackers show what to avoid: loaded tools lost after compaction or
-  resume; one bad search block failing every later request; edited
-  replays; tools re-sorted on load; a call to a tool that is not loaded
-  ending the run.
+- Provider search (Anthropic Messages; OpenAI, Grok, and Meta
+  Responses; Gemini Interactions in preview) is free; loaded definitions
+  bill as input after the cached prefix, so the cache survives.
+- Dashi decodes Anthropic's search result as unknown content, which
+  blocks handoff.
+- Pydantic AI has the model we want: one flag, provider search where it
+  exists, a local search tool elsewhere. Other libraries' issues show
+  what to avoid: loaded tools lost after compaction or resume, bad
+  search blocks failing later requests, edited replays, re-sorted tools,
+  and calls to tools that are not loaded ending the run.
 
 ## Users and job
 
-**Primary:** a Go developer with many tools or MCP servers. Job: keep
-the model accurate and the prompt small and cacheable, on any provider,
-without provider-specific code. **Secondary:** a host that stores,
-replays, and bills turns.
+**Primary:** a Go developer with many tools. Job: keep the model
+accurate and the prompt small and cacheable, on any provider.
+**Secondary:** a host that stores, replays, and bills turns.
 
 ## Concepts
 
@@ -47,14 +41,11 @@ replays, and bills turns.
 - **Tool search:** the model looks for deferred tools and loads the ones
   it needs. The provider runs it where it can; Dashi runs it elsewhere.
 - **Loaded tool:** a deferred tool whose full definition the model has
-  received. It stays loaded for the rest of the conversation: the history
-  carries the loaded set from one Turn to the next.
+  received. It stays loaded for the rest of the conversation.
 
 ## API
 
 ```go
-crm := tool.List{getCustomer, listOrders, refund /* ... 107 more */}
-mcpTools, _ := mcp.Open(ctx, servers, mcp.Options{})
 runner := dashi.Runner{
 	Client: client,
 	Tools: tool.Join(
@@ -65,7 +56,7 @@ runner := dashi.Runner{
 }
 // One tool: weather.Definition.DeferLoading = true
 
-// Optional Anthropic tuning on the client; the zero value is BM25.
+// Optional Anthropic tuning; the zero value is BM25.
 client, _ := messages.New(messages.Config{
 	ToolSearchVariant: messages.ToolSearchVariantRegex,
 })
@@ -78,24 +69,16 @@ tool search; a call without one sends the same bytes as today.
 
 | Destination | `ModelFact.ToolSearch` |
 |---|---|
-| Anthropic Messages, models the catalog marks | `provider` (BM25 by default) |
-| OpenAI Responses, models the catalog marks | `provider` |
-| Grok and Meta Responses | `provider` in a later part; `dashi` until then |
-| Gemini Interactions | `provider` after the Interactions chat track ships |
-| Everything else (Chat Completions, OpenRouter, Mistral, DeepInfra, Gemini generateContent, Bedrock, Ollama), and any model the catalog does not mark | `dashi` |
+| Anthropic Messages, OpenAI Responses: models the catalog marks | `provider` |
+| Grok and Meta Responses, Gemini Interactions | `provider` in a later part; `dashi` until then |
+| Everything else, and any model the catalog does not mark | `dashi` |
 
-`provider` means the catalog feature `llm.FeatureToolSearch` is known
-supported for the model. `dashi` means Dashi offers a tool named
-`dashi_search_tools`. Its description lists each deferred tool's short
-description. It takes `query` (words to rank by), `names` (exact tool names to
-load), or both. A query ranks deferred tools by name, description, and
-argument text and loads the best five; names load those tools directly.
-The next call sends loaded definitions after the other tools, in load
-order, and never re-sorts them.
-
-Meta rejects its tool search with JSON-schema output or reasoning effort
-`none`. On such a call the Meta adapter sends deferred tools in full and
-Dashi warns `defer_loading_ignored`. The call never fails.
+`provider` means the catalog marks `llm.FeatureToolSearch` supported for
+the model. `dashi` means Dashi offers its own search tool,
+`dashi_search_tools`, which lists each deferred tool's short description
+and loads tools by query or by exact name
+([spec](../design/tool-search.md#dashi-search)). Loaded definitions are
+appended after the other tools in load order, never re-sorted.
 
 ## Use cases
 
@@ -113,8 +96,7 @@ Dashi warns `defer_loading_ignored`. The call never fails.
 - [ ] A second call in the same turn reads the cached prefix (live check:
       cache read tokens above zero).
 - [ ] OpenAI live check: input tokens with and without deferral are both
-      recorded. If flat deferral saves nothing, the namespace follow-up
-      issue opens with the numbers.
+      recorded. If flat deferral saves nothing, #419 gets the numbers.
 
 ### UC-2: The same agent on Mistral or Chat Completions
 
@@ -125,8 +107,10 @@ Dashi warns `defer_loading_ignored`. The call never fails.
 - [ ] The next call appends `refund` after the existing tools and leaves
       their order unchanged.
 - [ ] `names: ["refund"]` loads `refund` without a query.
-- [ ] A query with no match returns the deferred tool names, so the model
-      can retry.
+- [ ] A query with no match returns deferred tool names (at most 200), so
+      the model can retry.
+- [ ] The model calls `refund` without searching first; the call runs and
+      loads `refund` (R-2).
 
 ### UC-3: Four MCP servers, all deferred
 
@@ -138,7 +122,7 @@ Dashi warns `defer_loading_ignored`. The call never fails.
 ### UC-4: A later Turn moves from Anthropic to OpenAI
 
 - [ ] The next Turn starts from `BuildHistory` with no host code. Its
-      first OpenAI call succeeds. Anthropic search blocks are omitted,
+      first OpenAI call succeeds. Anthropic search blocks are dropped,
       with an `omit_provider_tool_activity` content change.
 - [ ] Tools loaded on Anthropic are still loaded on OpenAI: sent in full,
       without another search. The same holds after compaction.
@@ -152,57 +136,57 @@ Dashi warns `defer_loading_ignored`. The call never fails.
 
 ## Requirements
 
-- R-1: The loaded set is recorded, never derived again from provider
-  blocks. `ModelFact.LoadedTools` holds the deferred tools loaded before
-  the call, in the order they were first loaded; tools that are not
-  deferred never appear in it. A Turn's messages end with a loaded-tools
-  message that holds the full set. The next Turn reads it from its
-  history, compaction keeps it, and a provider handoff does not omit it.
+- R-1: The loaded set is recorded, never derived from provider blocks.
+  `ModelFact.LoadedTools` holds the deferred tools loaded before the
+  call, in first-load order. A Turn's messages end with a loaded-tools
+  message holding the full set; the next Turn reads it, compaction keeps
+  it, and handoff does not drop it.
 - R-2: A call to a deferred tool that is not loaded runs like any other
-  call, after argument validation, and the tool becomes loaded.
+  call, after argument validation, and the tool becomes loaded. This
+  holds in both modes, although Dashi mode does not send that tool.
 - R-3: Dashi recognizes provider search blocks by type, never by tool
   name. `dashi_search_tools` (`dashi.SearchToolsTool`) is a reserved
   name, like `dashi_submit_output`.
 - R-4: A history that references a tool this call does not offer still
   sends without a 400. The tool cannot be called; Dashi records the
   adjustment.
-- R-5: Deferral never fails a turn. A tool that cannot be deferred is
-  sent in full with a `defer_loading_ignored` warning: a provider tool
-  other than Anthropic's MCP connector, or a Meta call with the settings
-  above.
+- R-5: Deferral never fails a turn. A tool that cannot be deferred (a
+  provider tool other than Anthropic's MCP connector, or a call whose
+  settings the provider's search rejects) is sent in full with a
+  `defer_loading_ignored` warning.
 - R-6: The cost estimate before a call counts deferred tools at the size
   the provider bills them, not at full definition size.
 
 ## Interactions
 
 - **Agent.Tools** selects first. A selected deferred tool stays deferred.
-  An unselected tool is neither offered nor searchable.
+  An unselected tool is neither offered, searchable, nor callable.
 - **Hide** removes a deferred or loaded tool from search and from calls;
   `HiddenReply` works as today. Hiding a loaded tool still sends history
   without a 400 (R-4).
-- **Tool choice** never changes `ToolSearch`. With `auto`, search is
-  offered. With `any` (required), a named tool, or `none`, the call
-  offers no search: it sends the tools that are not deferred, the loaded
-  tools, and a named deferred tool, all in full, so only a real tool can
-  meet `any`. Deferred tools that are not loaded are left out of that
-  call with a `deferred_tools_dropped` warning. Search returns on the
-  next `auto` call.
+- <a id="tool-choice"></a>**Tool choice** never changes `ToolSearch`.
+  With `auto`, search is offered. With `any` (required), a named tool, or
+  `none`, the call offers no search tool in either mode and clears the
+  defer flag on every tool it sends: the tools that are not deferred, the
+  loaded tools, and a named deferred tool, all in full, so only a real
+  tool can meet `any`. Deferred tools that are not loaded are dropped
+  from that call with one `deferred_tools_dropped` warning. Search
+  returns on the next `auto` call. This is the only statement of the
+  rule; other sections link here.
 - **Structured output:** `dashi_submit_output` is never deferred.
 
 ## Scope
 
-Required for this track: the core concept and records, the Dashi search
-for every provider, Anthropic Messages, and OpenAI Responses. Grok, Meta,
-and Gemini Interactions provider search are later stacked parts (#421,
-#422). Each may move out without blocking the track; until then those
-destinations use Dashi search.
+Required for this track: the core concept and records, Dashi search for
+every provider, Anthropic Messages, and OpenAI Responses. Grok, Meta
+(#421), and Gemini Interactions (#422) provider search are later stacked
+parts; each may move out without blocking the track.
 
 Not in scope:
 
-- Follow-up issues: tool search in the CLI (`cmd/dashi`, #418); OpenAI
-  namespaces (if the live check shows no saving, #419); inline
-  `tool_reference` results for Dashi search on Messages-format
-  destinations (Ollama, #420).
+- Follow-up issues: tool search in the CLI (#418); OpenAI namespaces
+  (#419); inline `tool_reference` results for Dashi search on
+  Messages-format destinations such as Ollama (#420).
 - Automatic deferral above a tool count; a custom search function;
   OpenAI's client-run search; removing a loaded tool from the loaded set.
 - OpenRouter's `deferred_tools` protocol, Anthropic on Bedrock and
@@ -212,44 +196,38 @@ Not in scope:
 
 - **One flag, no setting.** A deferred tool turns tool search on.
   Rejected: an `llm.Settings.ToolSearch` switch; it adds a second way.
-- **`DeferLoading` and "load"** follow the providers' terms. Rejected:
-  `Deferred`, `Lazy`, `Discover`. `ToolSearchVariant` follows
-  Anthropic's "variant"; "short description" follows Gemini's
-  `short_description`.
-- **Provider search only where the catalog says so.** Unknown support
-  gets Dashi search. Rejected: falling back on a 400, which would change
-  behavior mid-conversation.
-- **The Anthropic variant is a client setting** (`messages.Config.
-  ToolSearchVariant`), default BM25: it takes natural language and cannot
-  fail on a bad pattern. Rejected: a `messages.NewToolSearchTool`
-  provider tool; an Anthropic-only tool in `Runner.Tools` breaks a
-  handoff, and the variant is a provider tuning choice.
-- **Short description from `Description`;** no new field until a user
-  asks.
+- **Provider terms.** `DeferLoading` and "load" follow the providers;
+  `ToolSearchVariant` follows Anthropic's "variant"; "short description"
+  follows Gemini's `short_description`. Rejected: `Deferred`, `Lazy`,
+  `Discover`.
+- **Provider search only where the catalog says so.** Rejected: falling
+  back on a 400, which would change behavior mid-conversation.
+- **The Anthropic variant is a client setting,** default BM25: it takes
+  natural language and cannot fail on a bad pattern. Rejected: a
+  `messages.NewToolSearchTool` provider tool; an Anthropic-only tool in
+  `Runner.Tools` breaks a handoff.
+- **Short description from `Description`;** no new field yet.
 - **Dashi search takes names too** (as Gemini's does) **and skips
   hooks** (it changes nothing, as provider search does).
-- **The history carries the loaded set.** The zero-value path needs no
-  host code. Rejected: a Start field the host copies from `TurnView`.
-- **Loaded tools stay loaded after compaction,** which resets the cache
-  anyway; the model never loses a tool it found.
+- **The history carries the loaded set, and compaction keeps it.** No
+  host code; the model never loses a tool it found. Rejected: a Start
+  field the host copies from `TurnView`; deriving the set from provider
+  blocks, which compaction and handoff drop.
 - **Calls to tools that are not loaded run.** A deferred tool is
   offered, only shorter.
-- **No search on a non-`auto` call.** It keeps the mode stable and stops
-  a search call from meeting `any`. Cost: that call has no cache hit.
+- **No search on a non-`auto` call** ([rule](#tool-choice)). It keeps
+  the mode stable and stops a search call from meeting `any`, whose use
+  with deferred tools no provider documents. Cost: that call has no
+  cache hit.
 
 ## Success
 
 An agent with 100 or more deferred tools runs on Anthropic, OpenAI, and a
-Chat Completions provider with no provider-specific code. Input tokens
-per call drop by the size of the deferred schemas; the OpenAI number is
-measured, not assumed. Cache reads continue across calls with provider
-search. Replay and handoff never fail. Turns without deferred tools send
-the same bytes as before.
+Chat Completions provider with no provider-specific code, and input
+tokens per call drop by the size of the deferred schemas (measured on
+OpenAI).
 
-## Risks and open questions
+## Risks
 
-- Forced tool choice with deferred tools is undocumented everywhere.
-  Mitigation: non-`auto` calls send no deferred form at all.
-- Dashi search changes the tools list, which resets the cache after each
-  load. Accepted: loads are rare; savings come from schemas never sent.
+- Each Dashi search load resets the cache. Accepted: loads are rare.
 - Gemini Interactions is in preview; shapes may change before its part.
