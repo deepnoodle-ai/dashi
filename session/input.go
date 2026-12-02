@@ -148,6 +148,11 @@ func (s *Session) EnqueueItem(
 // in order, including tool calls and results. Compaction turns are not
 // conversation, so it never includes them; Turns does. A turn that cannot
 // be read is left out; Turns reports its error.
+//
+// A turn that loaded deferred tools ends with a loaded-tools message
+// (llm.LoadedToolsMessage). It keeps the loaded set when a host saves
+// History and starts again from it. It is never sent to a model. A chat
+// display skips messages whose content has Kind llm.ContentLoadedTools.
 func (s *Session) History(ctx context.Context) ([]llm.Message, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -165,7 +170,8 @@ func (s *Session) History(ctx context.Context) ([]llm.Message, error) {
 // unless a compaction turn runs first: the replacement history of the
 // newest ended compaction turn, then the messages of the turns after
 // it. Without compaction turns it equals History. A turn that cannot be
-// read is left out.
+// read is left out. Like History, it holds loaded-tools messages, which
+// carry the loaded set to the next turn and are never sent to a model.
 func (s *Session) NextHistory(ctx context.Context) ([]llm.Message, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

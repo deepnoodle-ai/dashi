@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -69,6 +70,10 @@ const (
 	ContentReminder ContentKind = "reminder"
 	// ContentOpaque retains provider content outside the canonical vocabulary.
 	ContentOpaque ContentKind = "opaque"
+	// ContentLoadedTools names the deferred tools the model loaded before
+	// this message: the loaded-tools message (see LoadedToolsMessage). It
+	// is never model content; preparation drops it.
+	ContentLoadedTools ContentKind = "loaded_tools"
 )
 
 // Reasoning is model reasoning output, kept so it can be shown to people and
@@ -132,6 +137,10 @@ type Content struct {
 
 	// Opaque is required only for ContentOpaque.
 	Opaque *Opaque `json:"opaque,omitempty"`
+
+	// LoadedTools is required only for ContentLoadedTools: the full set of
+	// deferred tools loaded before this message, in first-load order.
+	LoadedTools []string `json:"loaded_tools,omitempty"`
 
 	// Replay preserves private data on known content, including signed or
 	// encrypted reasoning. It is incompatible with ContentOpaque.
@@ -199,12 +208,16 @@ func (c Content) Validate() error {
 		c.Refusal != nil,
 		c.Reminder != nil,
 		c.Opaque != nil,
+		c.LoadedTools != nil,
 	) != 1 {
 		return errors.New("llm: content requires one payload")
 	}
 	if c.Replay != nil {
 		if c.Kind == ContentReminder {
 			return errors.New("llm: reminder cannot carry provider replay data")
+		}
+		if c.Kind == ContentLoadedTools {
+			return errors.New("llm: loaded tools cannot carry provider replay data")
 		}
 		if c.Kind == ContentOpaque {
 			return errors.New("llm: opaque content cannot also carry replay data")
@@ -254,6 +267,11 @@ func (c Content) Validate() error {
 		return c.Reminder.Validate()
 	case c.Kind == ContentOpaque && c.Opaque != nil:
 		return c.Opaque.Validate()
+	case c.Kind == ContentLoadedTools && c.LoadedTools != nil:
+		if len(c.LoadedTools) == 0 {
+			return errors.New("llm: loaded tools requires at least one name")
+		}
+		return validToolNames(c.LoadedTools)
 	}
 	return fmt.Errorf("llm: invalid content kind %q", c.Kind)
 }
@@ -487,6 +505,13 @@ type Input struct {
 
 	// ContentPolicy selects any permitted loss while preparing this input.
 	ContentPolicy ContentPolicy `json:"content_policy,omitzero"`
+
+	// OfferedLoadedTools names the deferred tools in Tools that the model
+	// already loaded, in first-load order, so an adapter with the provider's
+	// own tool search can send them in full when no kept search block loaded
+	// them. Agent turns leave it empty in Dashi mode and on calls whose tool
+	// choice is not auto, which send loaded tools in full themselves.
+	OfferedLoadedTools []string `json:"offered_loaded_tools,omitempty"`
 }
 
 // Validate checks provider-independent rules. Provider-specific limits are
@@ -527,6 +552,9 @@ func (r Input) Validate() error {
 		if b.Remaining != nil && (*b.Remaining < 0 || *b.Remaining > b.Total) {
 			return errors.New("llm: task budget remaining must be between 0 and the total")
 		}
+	}
+	if err := validToolNames(r.OfferedLoadedTools); err != nil {
+		return err
 	}
 	names := map[string]bool{}
 	for _, d := range r.Tools {
@@ -572,6 +600,11 @@ func (r Input) Validate() error {
 				(m.Role != RoleUser ||
 					len(m.Content) != 1) {
 				return errors.New("llm: reminder requires its own user-role message")
+			}
+			if c.Kind == ContentLoadedTools &&
+				(m.Role != RoleUser ||
+					len(m.Content) != 1) {
+				return errors.New("llm: loaded tools require their own user-role message")
 			}
 			for _, o := range []*Opaque{c.Replay, c.Opaque} {
 				if o != nil && o.Partial {
@@ -890,4 +923,32 @@ func count(conds ...bool) int {
 		}
 	}
 	return n
+}
+
+// LoadedToolsMessage returns the loaded-tools message: a standalone user
+// message that names the full set of deferred tools the model loaded before
+// it, in first-load order. Agent turns end their messages with one, so the
+// next Turn reads the set from its history; the last one in a history wins.
+// Preparation drops it, so a model never sees it. A chat display skips a
+// message whose only content has Kind ContentLoadedTools.
+func LoadedToolsMessage(names []string) Message {
+	return Message{
+		Role: RoleUser,
+		Content: []Content{{
+			Kind:        ContentLoadedTools,
+			LoadedTools: slices.Clone(names),
+		}},
+	}
+}
+
+// validToolNames requires nonempty, distinct names.
+func validToolNames(names []string) error {
+	seen := make(map[string]bool, len(names))
+	for _, name := range names {
+		if name == "" || seen[name] {
+			return errors.New("llm: tool names must be nonempty and distinct")
+		}
+		seen[name] = true
+	}
+	return nil
 }

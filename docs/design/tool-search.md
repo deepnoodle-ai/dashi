@@ -23,10 +23,12 @@ mechanics. Wire shapes come from provider docs read 2026-12-02.
 
 `ModelFact.LoadedTools` (PRD R-1) may name a tool this call does not
 offer (hidden, unselected, or no longer deferred), with no wire effect.
-`ModelFact.Tools` keeps its meaning: every tool offered, deferred ones
-with the flag set (in Dashi mode also those not sent), plus
-`dashi_search_tools` in Dashi mode, minus tools a non-`auto` call
-dropped. `ToolSearch` is empty when the call offered no deferred tool.
+`ModelFact.Tools` keeps its meaning: every tool offered (dispatch binds
+calls to these), not the wire list. Deferred tools keep the flag, in
+Dashi mode also those not sent; `dashi_search_tools` is last in Dashi mode
+on every `auto` call; the provider's search tool is not in
+it; tools a non-`auto` call dropped stay in it. `ToolSearch` is empty
+when the call offered no deferred tool.
 
 ## Building one call's tool list
 
@@ -97,14 +99,17 @@ as it handles `dashi_submit_output`. Schema:
 ```
 
 Its description says to call it before using a listed tool, then lists
-`name: short description` per unloaded deferred tool; past 200 tools,
+`name: short description` per deferred tool, loaded or not, in toolset
+order, so the description does not change as tools load; past 200 tools,
 names only. The short description (PRD Concepts) ends at `. `, `!`,
 `?`, or a newline and is cut at a word boundary.
 
 `names` load the matching deferred tools; unknown names are listed back.
 `query` ranks unloaded deferred tools with BM25 over the name split on
 `_`, `-`, and case, the description, and argument names and
-descriptions; the top five with a positive score load. Neither argument:
+descriptions, ignoring common English stop words ("the", "to"); each
+hit scoring at least half the top score loads, at most five, so a query
+with one clear match loads one tool. Neither argument:
 an error result asking for one. The text result lists the newly loaded
 names; a query with no match lists the first 200 unloaded deferred tool
 names, in toolset order, and the count of the rest. The outcome's `Data`

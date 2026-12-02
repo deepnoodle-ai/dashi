@@ -21,8 +21,14 @@ import (
 // change the messages. Each tool call still started, waiting, or with an
 // unknown result there shows as an error result, and a model call with no
 // recorded result shows nothing.
+//
+// When the Turn's model calls had loaded deferred tools, the messages end
+// with the loaded-tools message (llm.LoadedToolsMessage): a user-role
+// message whose only content has Kind llm.ContentLoadedTools and names the
+// full loaded set. The next Turn reads the set from its history. It is never
+// sent to a model. A chat display skips it.
 func TurnMessagesFull(t Turn) ([]llm.Message, error) {
-	return publicTurnMessages(t, nil, false)
+	return publicTurnMessages(t, nil, false, true)
 }
 
 // modelToolResult is the result the model sees for a finished outcome when
@@ -57,21 +63,35 @@ func sharedToolResult(callID string, o *tool.Outcome) llm.ToolResult {
 // call's prior history and this turn's recorded messages. It never stores
 // that history.
 func turnMessagesWithHistory(t Turn, history []llm.Message) ([]llm.Message, error) {
-	return publicTurnMessages(t, history, true)
+	return publicTurnMessages(t, history, true, false)
 }
 
 // TurnMessages returns this Turn's model context with recorded replacements.
 // Source messages remain available through TurnMessagesFull and the immutable facts.
-func TurnMessages(t Turn) ([]llm.Message, error) { return publicTurnMessages(t, nil, true) }
+// Like TurnMessagesFull, it ends with the loaded-tools message when the
+// Turn's model calls had loaded deferred tools. A chat display skips that
+// message (Content[0].Kind == llm.ContentLoadedTools).
+func TurnMessages(t Turn) ([]llm.Message, error) { return publicTurnMessages(t, nil, true, true) }
 
-func publicTurnMessages(t Turn, history []llm.Message, compact bool) ([]llm.Message, error) {
+// publicTurnMessages returns owned messages. withLoaded ends them with the
+// loaded-tools message, which a Turn's own model input never holds.
+func publicTurnMessages(t Turn, history []llm.Message, compact, withLoaded bool) ([]llm.Message, error) {
 	messages, err := turnMessages(t, history, compact)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]llm.Message, len(messages))
+	out := make([]llm.Message, len(messages), len(messages)+1)
 	for i, m := range messages {
 		out[i] = m.Message.Clone()
+	}
+	if withLoaded {
+		loaded, err := turnLoadedTools(t)
+		if err != nil {
+			return nil, err
+		}
+		if len(loaded) > 0 {
+			out = append(out, llm.LoadedToolsMessage(loaded))
+		}
 	}
 	return out, nil
 }
@@ -123,6 +143,12 @@ func turnMessagesState(t Turn, history []llm.Message, compact bool, state *repla
 		}
 	}
 	for _, m := range history {
+		if loadedToolsOf(m) != nil {
+			// The loaded-tools message is never model input. Its index
+			// stays taken, so other history refs keep their positions.
+			index++
+			continue
+		}
 		emit(m.Clone())
 	}
 	finishedProviderTool := map[string]bool{}

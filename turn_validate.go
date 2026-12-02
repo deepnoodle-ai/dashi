@@ -132,7 +132,7 @@ func validateStepPayload(step Step) error {
 		switch warning.Code {
 		case WarningHistoryMismatch:
 			valid = step.Kind == StepTurnContinued
-		case WarningBudgetClamp:
+		case WarningBudgetClamp, WarningDeferLoadingIgnored, WarningDeferredToolsDropped:
 			valid = step.Kind == StepModelCallStarted
 		case WarningActiveCompactionUnavailable, WarningActiveCompactionBlocked, WarningActiveCompactionMediaEstimateUnavailable, WarningHookFailed, WarningHooksChanged, WarningMessagesDropped,
 			WarningSteering, WarningInbox, WarningToolChoiceCleared, WarningHideIgnored,
@@ -300,6 +300,11 @@ func validateMessage(m llm.Message) error {
 			(m.Role != llm.RoleUser ||
 				len(m.Content) != 1) {
 			return errors.New("reminder requires a standalone user message")
+		}
+		if part.Kind == llm.ContentLoadedTools &&
+			(m.Role != llm.RoleUser ||
+				len(m.Content) != 1) {
+			return errors.New("loaded tools require a standalone user message")
 		}
 	}
 	return nil

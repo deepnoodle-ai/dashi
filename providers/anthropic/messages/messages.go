@@ -955,7 +955,8 @@ func (wire codec) decodeContent(raw json.RawMessage) (llm.Content, error) {
 		return wire.decodeProviderToolUse(raw, replay)
 	case "web_search_tool_result", "web_fetch_tool_result",
 		"code_execution_tool_result", "bash_code_execution_tool_result",
-		"text_editor_code_execution_tool_result", "mcp_tool_result":
+		"text_editor_code_execution_tool_result", "mcp_tool_result",
+		"tool_search_tool_result":
 		return wire.decodeProviderToolResult(raw, replay)
 	case "thinking":
 		return llm.Content{

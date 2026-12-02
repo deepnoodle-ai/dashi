@@ -74,6 +74,9 @@ type ProviderToolResult struct {
 	Output []content.Block `json:"output,omitempty"`
 	// IsError marks a provider-reported failure.
 	IsError bool `json:"is_error,omitempty"`
+	// LoadedTools names the deferred tools this result loaded, for a
+	// result of the provider's own tool search.
+	LoadedTools []string `json:"loaded_tools,omitempty"`
 }
 
 // Validate requires an identifiable provider result and valid output blocks.
@@ -81,6 +84,9 @@ func (r ProviderToolResult) Validate() error {
 	if r.CallID == "" || r.Type == "" || r.Origin.Validate() != nil ||
 		r.Origin.Model == "" {
 		return errors.New("llm: provider tool result requires call ID, type, and origin")
+	}
+	if err := validToolNames(r.LoadedTools); err != nil {
+		return err
 	}
 	for _, block := range r.Output {
 		if err := block.Validate(); err != nil {
@@ -93,6 +99,7 @@ func (r ProviderToolResult) Validate() error {
 // Clone detaches the result's output blocks.
 func (r ProviderToolResult) Clone() ProviderToolResult {
 	r.Output = cloneBlocks(r.Output)
+	r.LoadedTools = slices.Clone(r.LoadedTools)
 	return r
 }
 

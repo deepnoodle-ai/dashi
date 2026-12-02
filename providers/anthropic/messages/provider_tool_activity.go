@@ -92,6 +92,21 @@ func (wire codec) decodeProviderToolResult(
 		Output:  wire.providerToolOutput(value.Content),
 		IsError: value.IsError || providerToolResultError(value.Content),
 	}
+	if replay.Type == "tool_search_tool_result" {
+		// A tool search result names the deferred tools it loaded. An
+		// error result (tool_search_tool_result_error) loads none.
+		var search struct {
+			References []struct {
+				ToolName string `json:"tool_name"`
+			} `json:"tool_references"`
+		}
+		_ = json.Unmarshal(value.Content, &search)
+		for _, ref := range search.References {
+			if ref.ToolName != "" && !slices.Contains(result.LoadedTools, ref.ToolName) {
+				result.LoadedTools = append(result.LoadedTools, ref.ToolName)
+			}
+		}
+	}
 	if err := result.Validate(); err != nil {
 		return llm.Content{}, providerhttp.Failure(
 			wire.origin.Provider,

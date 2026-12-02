@@ -229,6 +229,9 @@ func (s *replayState) apply(step Step) error {
 		if err := validateHidden(step.Model); err != nil {
 			return err
 		}
+		if err := s.trackLoadedStart(step.Model); err != nil {
+			return err
+		}
 		if step.Model.Provider != s.Agent.Provider ||
 			step.Model.API != s.Agent.API ||
 			step.Model.Model != s.Agent.Model {
@@ -667,6 +670,7 @@ func (s *replayState) apply(step Step) error {
 			} else if step.Tool.Shortened != nil {
 				return errors.New("shortened without a result")
 			}
+			s.trackLoadedFinish(v, step.Tool.Outcome)
 			v.steered = (v.Status == ToolRequested || v.Status == ToolAllowed) &&
 				step.Tool.Outcome.State == tool.StateNotExecuted &&
 				step.Tool.Reason == reasonSteering

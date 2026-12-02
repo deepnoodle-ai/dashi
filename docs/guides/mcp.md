@@ -77,6 +77,18 @@ sorted name) stays. The other is dropped and reported in `Status`.
 `Toolset.Info(name)` returns the server and remote name of a tool. A
 `BeforeTool` hook can use it to apply a rule for one server.
 
+## Many servers
+
+To keep the prompt small with many servers, defer every MCP tool: the model
+sees short descriptions and loads full definitions through tool search (see
+[deferred tools](tools.md#deferred-tools-and-tool-search)).
+`tool.DeferLoading` resolves the toolset on each call, so tools a later
+`Refresh` adds are deferred too.
+
+```go
+runner := dashi.Runner{Client: client, Tools: tool.DeferLoading(mcpTools)}
+```
+
 ## Approve calls
 
 MCP tool calls pass the same `BeforeTool` hooks as every other tool. The

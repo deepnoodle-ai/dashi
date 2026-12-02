@@ -53,6 +53,73 @@ the agent, so the turn records it and it changes the derived `auto:` version.
 The turn records the names sorted and without duplicates, so the order of the
 list does not matter.
 
+## Deferred tools and tool search
+
+An agent with dozens or hundreds of tools need not send every full
+definition on every call. Mark tools deferred, one at a time with
+`Definition.DeferLoading`, or a whole toolset with `tool.DeferLoading`:
+
+```go
+runner := dashi.Runner{
+    Client: client,
+    Tools: tool.Join(
+        tool.List{lookupAccount, sendEmail}, // not deferred
+        tool.DeferLoading(crmTools),         // short descriptions only
+    ),
+}
+```
+
+The model first sees each deferred tool by its name and short description:
+the first sentence of `Description`, cut to 120 characters. It loads the
+full definition through tool search when it needs the tool. A loaded tool
+stays loaded for the rest of the conversation. A call with no deferred tool
+sends the same request as before.
+
+`ModelFact.ToolSearch` records who runs the search:
+
+| Destination | `ToolSearch` |
+|---|---|
+| Models whose catalog entry marks `llm.FeatureToolSearch` | `provider`: the provider's own tool search (Anthropic and OpenAI in later releases) |
+| Every other destination: Chat Completions, Mistral, OpenRouter, DeepInfra, Ollama, Grok, Meta, Bedrock, Gemini | `dashi`: the `dashi_search_tools` tool |
+
+`dashi_search_tools` (`dashi.SearchToolsTool`) lists every deferred
+tool, loaded or not, in toolset order. It takes `query` or `names`. A query ranks deferred
+tools by name, description, and argument text, ignoring common words such
+as "the". It loads each hit that scores at least half the top score, at
+most five, so a query with one clear match loads one tool. `names` loads
+exact tools. A query with no match lists the deferred tool names so the
+model can try again. Later calls send loaded tools in full after the
+other tools, in load order, so the start of the list never changes. The
+search is a recorded tool step with `tool_started` and `tool_finished`
+updates; no hook runs for it, and its outcome's `Data` is
+`{"loaded_tools":[...]}`. The name is reserved.
+
+Each call records the deferred tools loaded before it in
+`ModelFact.LoadedTools`. A call to a deferred tool that is not loaded still
+runs, after argument validation, and loads it. `TurnMessages` ends with a
+loaded-tools message (`llm.LoadedToolsMessage`) that holds the full set, so
+the next Turn, compaction, and a move to another provider keep it with no
+host code. Preparation drops that message; the model never sees it. It
+also appears in `Session.History` and `NextHistory`, so a saved history
+keeps the set. A chat display skips messages whose content has Kind
+`llm.ContentLoadedTools`.
+
+- `Agent.Tools` selects first; a tool it leaves out is not searchable.
+- A `BeforeModel` hide removes a deferred or loaded tool from the search
+  and from the call.
+- A call whose tool choice is not `auto` offers no search. It sends the
+  tools that are not deferred, the loaded tools, and a named deferred tool,
+  all in full, and drops the rest with a `deferred_tools_dropped` warning.
+- A tool that cannot be deferred, such as a provider tool when Dashi runs
+  the search, is sent in full with a `defer_loading_ignored` warning.
+- The cost estimate before a call leaves out the schemas of deferred tools
+  that are not loaded. Loaded definitions count as input tokens.
+
+A load appends the tool after `dashi_search_tools`, whose description
+does not change, so the tool list up to that point stays the same. The
+cached prompt after it resets once per load. The saving comes from
+schemas never sent.
+
 ## Defining tools
 
 `tool.Func` generates the tool's input schema from its argument type `T` once,

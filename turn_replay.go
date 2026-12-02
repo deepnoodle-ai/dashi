@@ -71,6 +71,9 @@ type replayState struct {
 	// NextCallOnly item expires only after a later call is sent.
 	liveSeq      map[string]int64
 	callStartSeq map[string]int64
+	// loadedTools is the deferred tools loaded so far: the latest call
+	// start's LoadedTools plus loads recorded since, in first-load order.
+	loadedTools []string
 	// compiledSchema is OutputSchema compiled, so replay compiles it once.
 	compiledSchema *jsonschema.Schema
 }

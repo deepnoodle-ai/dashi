@@ -132,6 +132,7 @@ func (s *replayState) clone() *replayState {
 	out.contextIDs = maps.Clone(s.contextIDs)
 	out.liveSeq = maps.Clone(s.liveSeq)
 	out.callStartSeq = maps.Clone(s.callStartSeq)
+	out.loadedTools = slices.Clip(s.loadedTools)
 	return &out
 }
 

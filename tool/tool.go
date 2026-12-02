@@ -72,6 +72,14 @@ type Definition struct {
 
 	// Annotations supply advisory hints rather than execution guarantees.
 	Annotations Annotations `json:"annotations,omitzero"`
+
+	// DeferLoading makes this a deferred tool: the model first sees only its
+	// name and short description (the first sentence of Description) and
+	// loads the full definition through tool search when it needs it. The
+	// provider's own tool search runs where the model supports it; Dashi's
+	// search tool runs everywhere else. A deferred tool stays callable before
+	// it is loaded. See DeferLoading for a whole toolset.
+	DeferLoading bool `json:"defer_loading,omitempty"`
 }
 
 // ProviderToolSpec binds a server-executed tool to one provider and API. Options
@@ -558,6 +566,32 @@ func (j joined) Tools(ctx context.Context) ([]Tool, error) {
 			seen[t.Definition.Name] = true
 			out = append(out, t)
 		}
+	}
+	return out, nil
+}
+
+// DeferLoading returns a Toolset that resolves set on each call and returns
+// its tools with Definition.DeferLoading set, so tools that set adds later,
+// such as after an MCP refresh, are deferred too. A nil set gives no tools.
+//
+//	runner.Tools = tool.Join(tool.List{lookup}, tool.DeferLoading(crmTools))
+func DeferLoading(set Toolset) Toolset { return deferred{set} }
+
+type deferred struct{ set Toolset }
+
+func (d deferred) Tools(ctx context.Context) ([]Tool, error) {
+	if d.set == nil {
+		return nil, nil
+	}
+	tools, err := d.set.Tools(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Tool, len(tools))
+	for i, t := range tools {
+		t.Definition = t.Definition.Clone()
+		t.Definition.DeferLoading = true
+		out[i] = t
 	}
 	return out, nil
 }

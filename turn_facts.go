@@ -181,7 +181,18 @@ type ModelFact struct {
 	ModelInfo            *llm.ModelInfo       `json:"model_info,omitempty"`
 	CapabilityPolicy     llm.CapabilityPolicy `json:"capability_policy"`
 	Unverified           []llm.Feature        `json:"unverified,omitempty"`
-	Tools                []tool.Definition    `json:"tools,omitempty"`
+	// Tools holds the tools this call offered: the toolset after
+	// Agent.Tools selection and BeforeModel hides. A model call to any of
+	// them runs. It is not always the list sent to the provider:
+	//   - With no deferred tool, it is the list sent.
+	//   - In ToolSearchModeProvider, deferred tools keep the flag. The
+	//     provider's search tool, which the adapter adds, is not in it.
+	//   - In ToolSearchModeDashi, deferred tools keep the flag, also those
+	//     not sent because they are not loaded. Deferred provider tools have
+	//     the flag cleared. SearchToolsTool is last.
+	//   - On a call whose tool choice is not auto, it also holds the
+	//     deferred tools that were dropped, and never SearchToolsTool.
+	Tools []tool.Definition `json:"tools,omitempty"`
 	// Hidden names the tools BeforeModel hooks removed from this call. A
 	// call to one of them finishes as not available, by this record.
 	Hidden []string `json:"hidden,omitempty"`
@@ -190,8 +201,15 @@ type ModelFact struct {
 	// ModelDecision.HiddenReply of the hook that hid it. Absent names use
 	// the default.
 	HiddenReplies map[string]string `json:"hidden_replies,omitempty"`
-	Result        *llm.Result       `json:"result,omitempty"`
-	Error         string            `json:"error,omitempty"`
+	// LoadedTools names the deferred tools the model loaded before this
+	// call started: the full set, in first-load order. It may name a tool
+	// this call does not offer; such a name changes nothing.
+	LoadedTools []string `json:"loaded_tools,omitempty"`
+	// ToolSearch says who runs tool search for this call. It is empty when
+	// the call offered no deferred tool.
+	ToolSearch ToolSearchMode `json:"tool_search,omitempty"`
+	Result     *llm.Result    `json:"result,omitempty"`
+	Error      string         `json:"error,omitempty"`
 	// ErrorReason is a stable, optional model failure code. It is absent on
 	// older records and does not replace the human-readable Error.
 	ErrorReason llm.ErrorReason `json:"error_reason,omitempty"`

@@ -69,7 +69,10 @@ parallel-tools setting are cleared too. The hidden names are recorded in the
 hidden tool is not run and reads "This tool is not available now." A hook can
 set `HiddenReply` to answer calls to the tools it hid with its own text, such
 as how to load a deferred tool. That text is recorded in
-`ModelFact.HiddenReplies`.
+`ModelFact.HiddenReplies`. Hooks see deferred tools with
+`DeferLoading` set; a hidden deferred tool is not searchable, and a hidden
+loaded tool is not sent. Tool search runs after the hooks, so
+`dashi_search_tools` is never in the hook's list and cannot be hidden.
 
 A hide shapes the offer only: a failing hook is skipped and offers the tools
 again. To fail closed, handle errors inside the hook and return the hide, or
