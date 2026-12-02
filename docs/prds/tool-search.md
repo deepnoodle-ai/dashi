@@ -184,8 +184,8 @@ Not in scope:
 - **One flag, no setting:** a deferred tool turns search on. Rejected:
   an `llm.Settings.ToolSearch` switch, a second way.
 - **Provider terms:** `DeferLoading` and "load" (providers),
-  `ToolSearchVariant` (Anthropic), "short description" (Gemini).
-  Rejected: `Deferred`, `Lazy`, `Discover`.
+  `ToolSearchVariant` (Anthropic), "short description" (Gemini's
+  `short_description`). Rejected: `Deferred`, `Lazy`, `Discover`.
 - **Provider search only where the catalog says so.** Rejected: falling
   back on a 400, which changes behavior mid-conversation.
 - **The Anthropic variant is a client setting,** default BM25: natural
