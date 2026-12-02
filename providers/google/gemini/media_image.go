@@ -158,6 +158,12 @@ func (p *MediaClient) imageVideoPart(name string, b content.Block) (any, error) 
 		return nil, p.failure(media.ErrorUnsupported, "%w", err)
 	}
 	source := b.Video.Source
+	if source.URI != "" && !p.ownsSource(source) {
+		return nil, p.failure(
+			media.ErrorUnsupported,
+			"Gemini video URI belongs to another destination",
+		)
+	}
 	file := map[string]any{"fileUri": cmp.Or(source.URI, source.URL)}
 	if source.MIMEType != "" {
 		file["mimeType"] = source.MIMEType
@@ -199,7 +205,7 @@ func youTubeURL(raw string) bool {
 	if err != nil || u.Scheme != "https" || u.User != nil {
 		return false
 	}
-	switch u.Hostname() {
+	switch strings.ToLower(u.Hostname()) {
 	case "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be":
 		return true
 	}
