@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/deepnoodle-ai/dashi/internal/toolsearch"
 	"github.com/deepnoodle-ai/dashi/tool"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -105,6 +106,13 @@ type ToolInfo struct {
 // fixed snapshot: the runner requires a tool's definition to match at
 // dispatch, so the set changes only when the host calls Refresh, between
 // turns. A Toolset is safe for concurrent use.
+//
+// Each server's tools share one tool.Namespace: the configured server name,
+// sanitized like tool names, described by the server's
+// serverInfo.description, else the first sentence of its instructions,
+// else nothing (the provider then lists the tools). It matters only for
+// deferred tools on providers with namespaces; tool.WithNamespace replaces
+// it.
 type Toolset struct {
 	opts Options
 
@@ -556,8 +564,10 @@ func (t *Toolset) rebuild() {
 		if c.state != StateConnected {
 			continue
 		}
+		ns := namespace(c)
 		for _, remote := range c.listed {
 			def, err := definition(c.name, remote)
+			def.Namespace = ns
 			if err != nil {
 				c.dropped = append(c.dropped, fmt.Sprintf(
 					"dropped tool %q: %v",
@@ -584,6 +594,26 @@ func (t *Toolset) rebuild() {
 			c.exposed++
 		}
 	}
+}
+
+// namespace returns the namespace of c's tools: the sanitized configured
+// name, described by the server's description (serverInfo.description),
+// else the short description of its instructions, else nothing, so the
+// provider lists the tools instead.
+func namespace(c *conn) tool.Namespace {
+	ns := tool.Namespace{Name: sanitize(c.name)}
+	if c.session == nil {
+		return ns
+	}
+	if res := c.session.InitializeResult(); res != nil {
+		if res.ServerInfo != nil {
+			ns.Description = strings.TrimSpace(res.ServerInfo.Description)
+		}
+		if ns.Description == "" {
+			ns.Description = toolsearch.ShortDescription(res.Instructions)
+		}
+	}
+	return ns
 }
 
 // definition builds the model-facing definition. It copies the destructive
