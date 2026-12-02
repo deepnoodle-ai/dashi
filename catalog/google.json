@@ -16,7 +16,7 @@
       "apis": [
         "google.generate_content"
       ],
-      "note": "Rates billed today. Google lists a scheduled increase to $4.00/$20.00 ($0.20 cache read) on 2026-12-01; revisit then. Paid tier only. One rate at any prompt length. Implicit caching only; explicit caching is not supported. The 65,536-token output limit applies to synchronous calls; long decode up to 1,048,576 tokens needs background mode, which Dashi does not use. max_output_tokens covers thinking and output; Google recommends at least 32,768. thinking_level accepts low, medium (the default), and high. thinkingBudget is deprecated: alone it maps to the nearest level with a warning, and with thinkingLevel it returns a 400 (https://ai.google.dev/gemini-api/docs/generate-content/thinking#set-budget, 2026-11-17). Uses more thinking per turn than gemini-4-argon. Temperature, top_p, and top_k are ignored. Documented 2026-11-12: https://ai.google.dev/gemini-api/docs/whats-new-gemini-4-carbon.",
+      "note": "Paid tier only. Raised from $2.00/$10.00 ($0.10 cache read) on 2026-12-01. One rate at any prompt length. Implicit caching only; explicit caching is not supported. The 65,536-token output limit applies to synchronous calls; long decode up to 1,048,576 tokens needs background mode, which Dashi does not use. max_output_tokens covers thinking and output; Google recommends at least 32,768. thinking_level accepts low, medium (the default), and high. thinkingBudget is deprecated: alone it maps to the nearest level with a warning, and with thinkingLevel it returns a 400 (https://ai.google.dev/gemini-api/docs/generate-content/thinking#set-budget, 2026-11-17). Uses more thinking per turn than gemini-4-argon. Temperature, top_p, and top_k are ignored. Documented 2026-11-12: https://ai.google.dev/gemini-api/docs/whats-new-gemini-4-carbon.",
       "qualified_at": "2026-11-12",
       "capabilities": {
         "features": {
@@ -40,13 +40,13 @@
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-11-12",
+        "updated_at": "2026-12-02",
         "reference": "https://ai.google.dev/gemini-api/docs/pricing",
         "base": {
-          "input": "2",
-          "output": "10",
-          "cache_read": "0.1",
-          "cache_write": "2"
+          "input": "4",
+          "output": "20",
+          "cache_read": "0.2",
+          "cache_write": "4"
         },
         "requests": {
           "code_execution": "0",
@@ -156,7 +156,7 @@
       "apis": [
         "google.generate_content"
       ],
-      "note": "Rates billed today. Google lists a scheduled increase to $4.00/$20.00 ($0.20 cache read) on 2026-12-01; revisit then. One rate at any prompt length. Implicit caching only; explicit caching is not supported. The 65,536-token output limit applies to synchronous calls; long decode up to 1,048,576 tokens needs background mode, which Dashi does not use. Thinking cannot be turned off; thinkingLevel accepts low, medium (the default), and high; thinkingBudget is deprecated and maps to the nearest level with a warning. Temperature, top_p, and top_k are ignored. Documented 2026-10-13 on the latest-model page, which now covers a newer model; re-checked 2026-11-17: https://ai.google.dev/gemini-api/docs/whats-new-gemini-4-argon and https://ai.google.dev/gemini-api/docs/generate-content/thinking.",
+      "note": "Raised from $2.00/$10.00 ($0.10 cache read) on 2026-12-01. Deprecated: from 2026-12-15 Google routes its requests to gemini-4-carbon at Carbon rates. One rate at any prompt length. Implicit caching only; explicit caching is not supported. The 65,536-token output limit applies to synchronous calls; long decode up to 1,048,576 tokens needs background mode, which Dashi does not use. Thinking cannot be turned off; thinkingLevel accepts low, medium (the default), and high; thinkingBudget is deprecated and maps to the nearest level with a warning. Temperature, top_p, and top_k are ignored. Documented 2026-10-13 on the latest-model page, which now covers a newer model; re-checked 2026-11-17: https://ai.google.dev/gemini-api/docs/whats-new-gemini-4-argon and https://ai.google.dev/gemini-api/docs/generate-content/thinking.",
       "qualified_at": "2026-10-13",
       "capabilities": {
         "features": {
@@ -180,13 +180,13 @@
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-10-13",
+        "updated_at": "2026-12-02",
         "reference": "https://ai.google.dev/gemini-api/docs/pricing",
         "base": {
-          "input": "2",
-          "output": "10",
-          "cache_read": "0.1",
-          "cache_write": "2"
+          "input": "4",
+          "output": "20",
+          "cache_read": "0.2",
+          "cache_write": "4"
         },
         "requests": {
           "code_execution": "0",

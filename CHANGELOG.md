@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   tools; models load them with the `dashi_search_tools` tool. `ModelFact`
   records `LoadedTools` and `ToolSearch`, and the history carries the set.
 
+### Fixed
+
+- **Gemini 4 Carbon and Argon prices** now match Google's 2026-12-01 rates:
+  $4 input, $20 output, $0.20 cache read per 1M tokens.
+
 ## [0.25.0] - 2026-12-01
 
 ### Added

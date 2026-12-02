@@ -268,7 +268,7 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 			total: "0.532502",
 		},
 		{
-			// 1000×2 + 500×10 + 10000×0.1 = 8000, plus one search request
+			// 1000×4 + 500×20 + 10000×0.2 = 16000, plus one search request
 			// at 0.014. One rate applies at any prompt length.
 			provider: "google",
 			model:    "gemini-4-carbon",
@@ -278,7 +278,7 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 				CacheReadInputTokens: 10_000,
 				Requests:             map[string]int{llm.MeterWebSearch: 1},
 			},
-			total: "0.022",
+			total: "0.03",
 		},
 		{
 			// 1000×1 + 500×3 + 10000×0.03 + 2000×1.25 = 5300. One rate
@@ -333,7 +333,7 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 			total: "0.02",
 		},
 		{
-			// 1000×2 + 500×10 + 10000×0.1 = 8000, plus one search request
+			// 1000×4 + 500×20 + 10000×0.2 = 16000, plus one search request
 			// at 0.014. One rate applies at any prompt length.
 			provider: "google",
 			model:    "gemini-4-argon",
@@ -343,7 +343,7 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 				CacheReadInputTokens: 10_000,
 				Requests:             map[string]int{llm.MeterWebSearch: 1},
 			},
-			total: "0.022",
+			total: "0.03",
 		},
 		{
 			// 1000×4 + 500×20 + 10000×0.2 = 16000, plus two search queries
