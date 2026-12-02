@@ -1,9 +1,9 @@
 # Releasing
 
 Dashi is a root module plus four tagged sub-modules: `mcp`,
-`providers/bedrock`, `providers/google/gemini` and `cmd/dashi`. The list lives once, in
-`scripts/sync_module_versions.py`, and a test fails if a tracked `go.mod` is
-missing from it. Everything below assumes an up-to-date `main` and an
+`providers/bedrock`, `providers/google/gemini` and `cmd/dashi`. The list
+lives once, in `scripts/sync_module_versions.py`, and a test fails if a
+tracked `go.mod` is missing from it. Everything below assumes an up-to-date `main` and an
 authenticated `gh`.
 
 ## 1. Cut the changelog
@@ -24,8 +24,9 @@ Every sub-module builds locally through the repository's `go.work`, so a stale
 breaks anyone who resolves the tag. The `go.mod` files carry no `replace`
 directives, because `go install …@version` refuses a module that has them.
 This rewrites every intra-repo requirement, including `cmd/dashi`'s on `mcp`,
-`providers/bedrock`, and `providers/google/gemini`, and pins `go.work`'s replacements to the new
-version so the workspace builds before the tag exists. Do not run
+`providers/bedrock`, and `providers/google/gemini`, and pins `go.work`'s
+replacements to the new version so the workspace builds before the tag
+exists. Do not run
 `make tidy-all` until after tagging: `go mod tidy` ignores the workspace and
 cannot fetch an untagged version.
 
