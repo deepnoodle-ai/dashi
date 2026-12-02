@@ -29,18 +29,6 @@ func TestComplexityRequiresGPTImage26(t *testing.T) {
 	}
 }
 
-func TestGPTImage1MiniAcceptsOnlyLowFidelity(t *testing.T) {
-	input := imageInput(media.ImageEdit)
-	input.Model = "gpt-image-1-mini"
-	if _, err := (Options{InputFidelity: "high"}).fields(input); err == nil {
-		t.Fatal("gpt-image-1-mini accepted high input fidelity")
-	}
-	fields, err := Options{InputFidelity: "low"}.fields(input)
-	if err != nil || fields["input_fidelity"] != "low" {
-		t.Fatalf("low fidelity: %#v, %v", fields, err)
-	}
-}
-
 func intPtr(v int) *int { return &v }
 
 func TestGIFFrameOptions(t *testing.T) {

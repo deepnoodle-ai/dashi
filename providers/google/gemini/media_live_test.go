@@ -209,3 +209,61 @@ func checkLiveImage(
 	}
 	t.Fatal("image result has no image block")
 }
+
+// TestLiveVideoToImage makes one paid image call on each route with a public
+// YouTube video as the prompt, the input Google documents for video-to-image.
+// Run with DASHI_LIVE_MEDIA_TEST=1, GEMINI_API_KEY, and GEMINI_IMAGE_MODEL set
+// to gemini-nano-banana-2.1, gemini-3.1-flash-image, or
+// gemini-3.1-flash-lite-image.
+func TestLiveVideoToImage(t *testing.T) {
+	if os.Getenv("DASHI_LIVE_MEDIA_TEST") != "1" {
+		t.Skip("set DASHI_LIVE_MEDIA_TEST=1 to make paid image calls")
+	}
+	key, modelName := os.Getenv("GEMINI_API_KEY"), os.Getenv("GEMINI_IMAGE_MODEL")
+	if key == "" || modelName == "" {
+		t.Fatal("GEMINI_API_KEY and GEMINI_IMAGE_MODEL are required")
+	}
+	input := media.ImageInput{
+		Model:     modelName,
+		Operation: media.ImageGenerate,
+		Prompt: []content.Block{
+			content.VideoBlock(content.Source{URL: "https://www.youtube.com/watch?v=9hE5-98ZeCg"}),
+			content.TextBlock("Make a simple poster-style illustration of the main subject of this video. No text."),
+		},
+		Settings: media.ImageSettings{AspectRatio: "1:1", Resolution: "1K"},
+	}
+	t.Run("generate_content", func(t *testing.T) {
+		client, err := NewMedia(MediaConfig{APIKey: key, CapabilityPolicy: model.CapabilityAdjust})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+		defer cancel()
+		request, err := client.PrepareImage(ctx, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := client.SendImage(ctx, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkLiveImage(t, result, ImageAPI, modelName, "generate-content-video")
+	})
+	t.Run("interactions", func(t *testing.T) {
+		client, err := NewInteractionsMedia(InteractionsMediaConfig{APIKey: key, CapabilityPolicy: model.CapabilityAdjust})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+		defer cancel()
+		request, err := client.PrepareImage(ctx, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := client.SendImage(ctx, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkLiveImage(t, result, InteractionsAPI, modelName, "interactions-video")
+	})
+}

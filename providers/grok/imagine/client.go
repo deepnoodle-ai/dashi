@@ -150,9 +150,9 @@ func (c *Client) PrepareVideo(
 
 // PrepareVideoWithOptions adds xAI-specific controls: storage, keyframes, and
 // reference voices. The source video, first and last frames, and reference
-// images come from input. Settings.DisableAudio sends generate_audio false on
-// grok-imagine-video-1.5 and grok-imagine-video-1.5-lite. The options and
-// exact wire body are captured in the request.
+// images come from input. Settings.DisableAudio sends generate_audio false.
+// Edit and extension require grok-imagine-video. The options and exact wire
+// body are captured in the request.
 func (c *Client) PrepareVideoWithOptions(
 	ctx context.Context,
 	input media.VideoInput,

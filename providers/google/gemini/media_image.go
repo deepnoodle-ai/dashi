@@ -1,12 +1,14 @@
 package gemini
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/deepnoodle-ai/dashi/content"
@@ -79,7 +81,13 @@ func (p *MediaClient) PrepareImage(
 	}
 	parts := make([]any, 0, len(in.Prompt)+len(in.ReferenceImages))
 	for _, b := range in.Prompt {
-		part, err := p.imagePart(b)
+		var part any
+		var err error
+		if b.Kind == content.KindVideo {
+			part, err = p.imageVideoPart(in.Model, b)
+		} else {
+			part, err = p.imagePart(b)
+		}
 		if err != nil {
 			return media.ImageRequest{}, err
 		}
@@ -141,6 +149,67 @@ func (p *MediaClient) imagePart(b content.Block) (any, error) {
 			b.Kind,
 		)
 	}
+}
+
+// imageVideoPart encodes a video prompt block as fileData, the shape the
+// model path uses for file URIs.
+func (p *MediaClient) imageVideoPart(name string, b content.Block) (any, error) {
+	if err := checkImageVideo(name, b); err != nil {
+		return nil, p.failure(media.ErrorUnsupported, "%w", err)
+	}
+	source := b.Video.Source
+	if source.URI != "" && !p.ownsSource(source) {
+		return nil, p.failure(
+			media.ErrorUnsupported,
+			"Gemini video URI belongs to another destination",
+		)
+	}
+	file := map[string]any{"fileUri": cmp.Or(source.URI, source.URL)}
+	if source.MIMEType != "" {
+		file["mimeType"] = source.MIMEType
+	}
+	return map[string]any{"fileData": file}, nil
+}
+
+// videoToImageModel reports the image models that take a video prompt
+// (https://aistudio.google.com/docs/image-generation, "Video-to-image
+// generation", read 2026-12-01).
+func videoToImageModel(name string) bool {
+	switch name {
+	case "gemini-nano-banana-2.1", "gemini-3.1-flash-image",
+		"gemini-3.1-flash-lite-image":
+		return true
+	}
+	return false
+}
+
+// checkImageVideo applies Google's video-to-image rules: a supported model,
+// and a video that is a Files API URI or a public YouTube URL. Dashi never
+// fetches either.
+func checkImageVideo(name string, b content.Block) error {
+	if !videoToImageModel(name) {
+		return fmt.Errorf(
+			"%s does not take video input; use gemini-nano-banana-2.1, gemini-3.1-flash-image, or gemini-3.1-flash-lite-image",
+			name,
+		)
+	}
+	source := b.Video.Source
+	if source.URI == "" && !youTubeURL(source.URL) {
+		return errors.New("image video input requires a Files API URI or a public YouTube URL")
+	}
+	return nil
+}
+
+func youTubeURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil {
+		return false
+	}
+	switch strings.ToLower(u.Hostname()) {
+	case "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be":
+		return true
+	}
+	return false
 }
 
 func (p *MediaClient) inlineImage(source content.Source) (any, error) {

@@ -196,10 +196,6 @@ func validSize(model string, size media.Size) bool {
 			width*height >= 655_360 && width*height <= 8_294_400 &&
 			width <= 3*height && height <= 3*width
 	}
-	if known.fixedSizes {
-		return width == 1024 && (height == 1024 || height == 1536) ||
-			width == 1536 && height == 1024
-	}
 	return true
 }
 
@@ -276,6 +272,7 @@ func encodeMultipart(fields map[string]any, refs []content.Block,
 		"complexity",
 		"frame_count",
 		"frame_duration_ms",
+		"safety_identifier",
 	} {
 		if value, ok := fields[key]; ok {
 			keys = append(keys, key)
@@ -417,16 +414,12 @@ func supportedInputMIME(mimeType string) bool {
 // 2026-11-17). Models not listed here are sent as asked, and the capability
 // policy decides about unknown support.
 type gptImageModel struct {
-	// fixedSizes limits sizes to 1024x1024, 1024x1536, and 1536x1024.
-	fixedSizes bool
 	// flexibleSize allows any size within the GPT Image 2 bounds.
 	flexibleSize bool
 	// topQuality adds the xhigh and max quality levels.
 	topQuality bool
-	// fidelity is "" when input_fidelity accepts high and low, "fixed" when
-	// the API does not accept the parameter, and "low" when only low is
-	// accepted.
-	fidelity string
+	// fixedFidelity means the API does not accept input_fidelity.
+	fixedFidelity bool
 	// complexity accepts the complexity option.
 	complexity bool
 	// gif accepts GIF output.
@@ -438,10 +431,9 @@ type gptImageModel struct {
 }
 
 var (
-	image1Fixed = gptImageModel{fixedSizes: true}
-	image2      = gptImageModel{flexibleSize: true, fidelity: "fixed"}
-	image25     = gptImageModel{flexibleSize: true, topQuality: true, markup: true}
-	image26     = gptImageModel{
+	image2  = gptImageModel{flexibleSize: true, fixedFidelity: true}
+	image25 = gptImageModel{flexibleSize: true, topQuality: true, markup: true}
+	image26 = gptImageModel{
 		flexibleSize: true,
 		topQuality:   true,
 		complexity:   true,
@@ -451,15 +443,11 @@ var (
 	}
 )
 
-// gptImageModels lists the GPT Image models OpenAI serves. gpt-image-1-mini,
-// gpt-image-1.5, and chatgpt-image-latest shut down on 2026-12-01 and
-// gpt-image-2 on 2027-02-10 (https://developers.openai.com/api/docs/deprecations);
-// they work until then, so Dashi still sends them.
+// gptImageModels lists the GPT Image models OpenAI serves. gpt-image-2 shuts
+// down on 2027-02-10 (https://developers.openai.com/api/docs/deprecations);
+// it works until then, so Dashi still sends it. Shut-down models are in
+// retiredImageModels.
 var gptImageModels = map[string]gptImageModel{
-	"gpt-image-1-mini":                  {fixedSizes: true, fidelity: "low"},
-	"gpt-image-1.5":                     image1Fixed,
-	"gpt-image-1.5-2025-12-16":          image1Fixed,
-	"chatgpt-image-latest":              {},
 	"gpt-image-2":                       image2,
 	"gpt-image-2-2026-04-21":            image2,
 	"gpt-image-2.5-sunburst":            image25,
@@ -473,9 +461,13 @@ var gptImageModels = map[string]gptImageModel{
 // retiredImageModels maps each image model OpenAI has shut down to the
 // error Dashi returns instead of sending it.
 var retiredImageModels = map[string]string{
-	"dall-e-2":    "images: DALL-E 2 and DALL-E 3 were retired from the API on 2026-05-12",
-	"dall-e-3":    "images: DALL-E 2 and DALL-E 3 were retired from the API on 2026-05-12",
-	"gpt-image-1": "images: gpt-image-1 was retired from the API on 2026-10-23; use gpt-image-2.6-sunburst or gpt-image-2.6-flare",
+	"dall-e-2":                 "images: DALL-E 2 and DALL-E 3 were retired from the API on 2026-05-12",
+	"dall-e-3":                 "images: DALL-E 2 and DALL-E 3 were retired from the API on 2026-05-12",
+	"gpt-image-1":              "images: gpt-image-1 was retired from the API on 2026-10-23; use gpt-image-2.6-sunburst or gpt-image-2.6-flare",
+	"gpt-image-1-mini":         "images: gpt-image-1-mini was retired from the API on 2026-12-01; use gpt-image-2.6-sunburst or gpt-image-2.6-flare",
+	"gpt-image-1.5":            "images: gpt-image-1.5 was retired from the API on 2026-12-01; use gpt-image-2.6-sunburst or gpt-image-2.6-flare",
+	"gpt-image-1.5-2025-12-16": "images: gpt-image-1.5-2025-12-16 was retired from the API on 2026-12-01; use gpt-image-2.6-sunburst or gpt-image-2.6-flare",
+	"chatgpt-image-latest":     "images: chatgpt-image-latest was retired from the API on 2026-12-01; use gpt-image-2.6-sunburst or gpt-image-2.6-flare",
 }
 
 func knownGPTImageModel(name string) bool {

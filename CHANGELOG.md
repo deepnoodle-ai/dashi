@@ -18,11 +18,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Markup-guided editing on GPT Image 2.5 and 2.6** through
   `images.Options.Markup`, a transparent PNG over the first image.
 - **GIF frame controls** `images.Options.FrameCount` and `FrameDurationMS`.
+- **End-user safety identifiers** for abuse detection: OpenAI
+  `images.Options.SafetyIdentifier`, and `gemini.VertexVideoOptions` with
+  `PrepareVideoWithOptions`, sent as the Veo `safety_identifier` label.
+- **Video-to-image on Gemini Nano Banana 2.1, 3.1 Flash Image, and 3.1 Flash
+  Lite Image**: a video prompt block, as a Files API URI or a public YouTube
+  URL, on GenerateContent and Interactions.
 
 ### Changed
 
 - **`images.Options.Background: "transparent"` now also rejects GIF and SVG
   output,** not only JPEG.
+- **xAI video edit and extension require `grok-imagine-video`**; the 1.5
+  models fail before sending. `DisableAudio` now works on classic
+  `grok-imagine-video` too.
+- **`gemini-omni-1.1-flash` records a model adjustment** (a warning): Google
+  serves it with `gemini-omni-1.2-flash` from 2026-12-03.
+
+### Removed
+
+- **`gpt-image-1-mini`, `gpt-image-1.5` (and `-2025-12-16`), and
+  `chatgpt-image-latest`** fail before sending: OpenAI shut them down on
+  2026-12-01. Use `gpt-image-2.6-sunburst` or `gpt-image-2.6-flare`.
 
 ## [0.24.0] - 2026-12-01
 

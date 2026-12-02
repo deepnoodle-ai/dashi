@@ -50,6 +50,13 @@ const (
 	omniMaxShortDuration = 10 * time.Second
 )
 
+// routedOmniModels maps Omni models Google has retired but still answers to
+// the model that serves them and the date that began
+// (https://aistudio.google.com/docs/deprecations, read 2026-12-01).
+var routedOmniModels = map[string]struct{ model, date string }{
+	"gemini-omni-1.1-flash": {"gemini-omni-1.2-flash", "2026-12-03"},
+}
+
 func (p *InteractionsMediaClient) prepareVideo(
 	ctx context.Context,
 	in media.VideoInput,
@@ -94,8 +101,8 @@ func (p *InteractionsMediaClient) prepareVideo(
 			"Omni exact size; use resolution and aspect ratio",
 		)
 	}
-	// gemini-omni-1.2-flash takes 3 to 15 s; 1.1 takes up to 10 s until it
-	// routes to 1.2 on 2026-12-03, and the API enforces that.
+	// gemini-omni-1.2-flash takes 3 to 15 s. gemini-omni-1.1-flash takes up to
+	// 10 s until Google routes it to 1.2 on 2026-12-03; the API enforces that.
 	if d := in.Settings.Duration; d != 0 &&
 		(d < 3*time.Second || d > 15*time.Second || d%time.Second != 0) {
 		return media.VideoRequest{}, p.failure(
@@ -174,12 +181,25 @@ func (p *InteractionsMediaClient) prepareVideo(
 	if err != nil {
 		return media.VideoRequest{}, err
 	}
+	var adjustments []media.Adjustment
+	if served, ok := routedOmniModels[in.Model]; ok {
+		// Google answers the old name, so the request is sent as asked and
+		// the change is reported.
+		adjustments = append(adjustments, media.Adjustment{
+			Setting:   "model",
+			Requested: in.Model,
+			Effective: served.model,
+			Reason: "Google serves " + in.Model + " with " + served.model +
+				" from " + served.date + ", at " + served.model + " rates",
+		})
+	}
 	return media.NewVideoRequest(media.VideoRequestSnapshot{
 		Origin:           p.origin(in.Model),
 		Input:            in,
 		Effective:        in.Settings,
 		Body:             body,
 		ContentType:      "application/json",
+		Adjustments:      adjustments,
 		ModelInfo:        info,
 		CapabilityPolicy: p.config.CapabilityPolicy,
 		Unverified:       unverified,

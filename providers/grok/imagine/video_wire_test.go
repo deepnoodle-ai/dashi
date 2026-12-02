@@ -37,6 +37,21 @@ func TestVideoLiteAccepts1080pAndSilence(t *testing.T) {
 	}
 }
 
+func TestVideoClassicSendsSilence(t *testing.T) {
+	raw, err := videoWireBody(media.VideoInput{
+		Model:    "grok-imagine-video",
+		Prompt:   []content.Block{content.TextBlock("A lake")},
+		Settings: media.VideoSettings{DisableAudio: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(raw, &body); err != nil || body["generate_audio"] != false {
+		t.Fatalf("classic body = %s, %v", raw, err)
+	}
+}
+
 func TestVideoAcceptsWideAspectRatios(t *testing.T) {
 	for _, ratio := range []string{"21:9", "5:2"} {
 		input := media.VideoInput{

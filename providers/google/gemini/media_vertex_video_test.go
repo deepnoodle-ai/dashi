@@ -1097,3 +1097,48 @@ func TestVertexVideoRefusesRedirect(t *testing.T) {
 		t.Fatalf("redirect followed: %v, %d hits", err, hits.Load())
 	}
 }
+
+func TestVertexVideoSafetyIdentifierLabel(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+	p := newVertexFixture(t, server)
+	request, err := p.PrepareVideoWithOptions(
+		t.Context(),
+		vertexInput(media.VideoSettings{}),
+		VertexVideoOptions{SafetyIdentifier: "user_9f2c-01"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Labels map[string]string `json:"labels"`
+	}
+	if err := json.Unmarshal(request.Body(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Labels["safety_identifier"] != "user_9f2c-01" {
+		t.Fatalf("labels = %#v", body.Labels)
+	}
+	var saved VertexVideoOptions
+	if err := json.Unmarshal(request.Snapshot().ProviderOptions, &saved); err != nil ||
+		saved.SafetyIdentifier != "user_9f2c-01" {
+		t.Fatalf("options not recorded: %#v, %v", saved, err)
+	}
+	plain, err := p.PrepareVideo(t.Context(), vertexInput(media.VideoSettings{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(plain.Body()), "labels") {
+		t.Fatalf("labels sent without a safety identifier: %s", plain.Body())
+	}
+	for _, bad := range []string{"User1", "a.b", "a@b", strings.Repeat("a", 64)} {
+		_, err := p.PrepareVideoWithOptions(
+			t.Context(),
+			vertexInput(media.VideoSettings{}),
+			VertexVideoOptions{SafetyIdentifier: bad},
+		)
+		if err == nil || !strings.Contains(err.Error(), "safety identifier") {
+			t.Errorf("%q: error = %v", bad, err)
+		}
+	}
+}

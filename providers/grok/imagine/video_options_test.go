@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -147,13 +148,6 @@ func TestVideoOptionsRejectInvalidModeCombinations(t *testing.T) {
 			func(in *media.VideoInput, _ *VideoOptions) {
 				in.Model = "grok-imagine-video"
 				in.LastFrame = &frame
-			},
-		},
-		{
-			"classic audio off",
-			func(in *media.VideoInput, _ *VideoOptions) {
-				in.Model = "grok-imagine-video"
-				in.Settings.DisableAudio = true
 			},
 		},
 		{
@@ -304,7 +298,7 @@ func TestVideoEditAndExtendUseSeparateJobEndpoints(t *testing.T) {
 			})
 			source.Video.Duration = 5 * time.Second
 			input := media.VideoInput{
-				Model:       "grok-imagine-video-1.5",
+				Model:       "grok-imagine-video",
 				Operation:   tc.operation,
 				Prompt:      []content.Block{content.TextBlock("Change the scene")},
 				SourceVideo: &source,
@@ -440,6 +434,31 @@ func TestVideoTransformRejectsUnsupportedSettings(t *testing.T) {
 	}
 }
 
+func TestVideoTransformRequiresClassicModel(t *testing.T) {
+	source := content.VideoBlock(content.Source{
+		URL: "https://example.test/source.mp4",
+	})
+	for _, name := range []string{
+		"grok-imagine-video-1.5",
+		"grok-imagine-video-1.5-lite",
+	} {
+		for _, operation := range []media.VideoOperation{
+			media.VideoEdit,
+			media.VideoExtend,
+		} {
+			_, err := videoWireBody(media.VideoInput{
+				Model:       name,
+				Operation:   operation,
+				Prompt:      []content.Block{content.TextBlock("Add a hat")},
+				SourceVideo: &source,
+			})
+			if err == nil || !strings.Contains(err.Error(), "grok-imagine-video,") {
+				t.Errorf("%s %s: error = %v", name, operation, err)
+			}
+		}
+	}
+}
+
 func TestVideoTransformAcceptsOpaqueSignedMP4URL(t *testing.T) {
 	source := content.VideoBlock(content.Source{
 		URL:      "https://cdn.example.test/asset/abc123?token=signed",
@@ -503,6 +522,7 @@ func TestVideoReferenceAndSourceFilesUseBoundFilesOrigin(t *testing.T) {
 		Origin:   client.FileOrigin(),
 		MIMEType: "video/mp4",
 	})
+	input.Model = "grok-imagine-video"
 	input.Operation = media.VideoEdit
 	input.ReferenceImages = nil
 	input.SourceVideo = &source

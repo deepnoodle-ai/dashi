@@ -235,6 +235,33 @@ func (p *MediaClient) origin(api, endpoint, name string) content.Origin {
 	}
 }
 
+// ownsSource reports that source came from this client: same provider,
+// and a scope rebuilt from this client's endpoint and key for the API and
+// model it names. A Files API URI is readable only by the key that made it,
+// so this keeps one key's file from going out under another key, as
+// InteractionsMediaClient.videoPart does.
+//
+// A URI from the Interactions route (API InteractionsAPI) is rejected on
+// purpose, even with the same key. Its scope hashes the Interactions
+// endpoint, which this client cannot rebuild, and videoPart likewise
+// accepts only its own route. Pass such a file to the client that made it.
+func (p *MediaClient) ownsSource(source content.Source) bool {
+	o := source.Origin
+	if o.Provider != p.Provider() {
+		return false
+	}
+	var endpoint string
+	switch o.API {
+	case ImageAPI:
+		endpoint = p.imageURL(o.Model)
+	case VideoAPI:
+		endpoint = p.videoURL(o.Model)
+	default:
+		return false
+	}
+	return p.origin(o.API, endpoint, o.Model).Scope == o.Scope
+}
+
 func (p *MediaClient) imageOrigin(name string) content.Origin {
 	return p.origin(ImageAPI, p.imageURL(name), name)
 }
