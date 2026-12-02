@@ -104,9 +104,9 @@ reasoning, and Google Search on the Interactions client.
 
 Acceptance:
 - [ ] Each request carries the full history as steps. Model steps
-      replay under the spec's guarantee (section 5): Google's bytes from a
-      complete call, equal JSON from a stream, signatures included. No
-      call returns 400.
+      replay under the spec's guarantee (section 5): Google's step
+      boundaries, byte-equal from a complete call, JSON-equal from a
+      stream, signatures unchanged. No call returns 400.
 - [ ] A session that started on `gemini.New`, Anthropic, or OpenAI
       continues on the Interactions client with no 400. Text, tool calls,
       and tool results carry over; reasoning and Google-run tool activity

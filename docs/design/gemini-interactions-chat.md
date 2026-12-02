@@ -116,10 +116,10 @@ supported level. The client always records an `AdjustmentClamp` on
 
 One wire step becomes one `llm.Content` with `Replay` unit
 `llm.OpaqueUnitItem`, except `model_output`, whose content blocks each
-become one `llm.Content` with unit `llm.OpaqueUnitContentBlock` (Dashi's
-message content is block-level). Adjacent `model_output` blocks regroup
-into one step on replay, which is safe because they carry no signature
-(section 5 states the replay guarantee).
+become one `llm.Content` (Dashi's message content is block-level) with
+unit `llm.OpaqueUnitMessagePart`. Its `Raw` is
+`{"step": <the whole step>, "step_index": k, "block": i}`, so replay can
+rebuild Google's step boundaries (section 5).
 
 | Step | Content |
 |---|---|
@@ -173,16 +173,18 @@ literal bytes, because a stream never sends a whole step (section 5).
 
 ### 5. Replay
 
-`checkInteractionsReplay` (in `internal/providercontent`) mirrors the
-Responses rules:
+`checkInteractionsReplay` (in `internal/providercontent`, for the `item`
+and `message_part` units) mirrors the Responses rules:
 
-- **Guarantee.** A step from a complete (non-streamed) call replays as
-  Google's bytes. A step from a stream replays as JSON equal to the step
-  Google would return, not byte-equal. Adjacent `model_output` blocks
-  replay as one `model_output` step, so two adjacent unsigned
-  `model_output` steps from Google go back as one; every other step type
-  keeps Google's boundaries. A fixture test proves that a
-  streamed call and the same complete call replay as equal JSON.
+- **Guarantee.** Replay keeps Google's step boundaries. A step from a
+  complete (non-streamed) call replays byte-equal to the step Google sent.
+  A step from a stream replays JSON-equal to it: the same fields and
+  values, signature unchanged.
+- **`model_output` regrouping.** Consecutive contents with the same
+  `step_index` and `step` are one step: when blocks `0..n-1` are all
+  present and unedited, the encoder sends `step` once. When any block is
+  edited, the encoder sends a plain `model_output` step built from the
+  display copies of that step's blocks, with `ContentChangeStripReplay`.
 - **Same origin** (provider, `google.interactions`, model, scope): send
   `Replay.Raw` unchanged. Known steps check that the display copy is
   unedited. Edited `model_output` text drops the replay and sends the
@@ -265,7 +267,9 @@ and media. 429 codes (`rate_limit_exceeded`, `quota_exceeded`) map to
 - **Unit, with fixtures** in `testdata/interactions/`, recorded once from
   live calls (text; streamed tool call with a thought; Google Search with
   annotations; error body; cut stream) plus a hand-edited unknown step.
-  They check request bytes, adjustments, the budget table, decoding,
+  A streamed fixture and a non-streamed fixture each replay to the
+  expected step JSON, including a `model_output` step with two blocks
+  next to another `model_output` step. They also check request bytes, adjustments, the budget table, decoding,
   stream indexes and equality, replay edits, foreign history, meters, usage.
 - **Contract tests** in the Gemini module: the cases in `contract_test.go`,
   `missing_key_test.go`, `credential_isolation_test.go`,
@@ -293,9 +297,10 @@ Two implementation PRs, stacked on the PRD branch:
 Product-level alternatives are in the PRD's Decisions. Design-level:
 
 - **One `llm.Content` per `model_output` step**, holding all its blocks.
-  Exact step bytes, but Dashi content is one block, so text and images in
-  one step would need a new content shape. Regrouping is safe without
-  signatures.
+  Dashi content is one block, so text and images in one step would need a
+  new content shape. Each block's replay carries its step instead.
+- **Merge adjacent `model_output` blocks into one step.** Simpler, but
+  replay would no longer match Google's steps.
 - **Shared codec with `generateContent`.** The wire shapes differ in
   every field name and in where signatures live.
 
