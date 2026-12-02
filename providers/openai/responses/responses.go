@@ -969,10 +969,14 @@ func (wire codec) decodeWithPartial(raw []byte, requested llm.ModelRef, partial 
 	if stop == "max_output_tokens" {
 		stop = "max_tokens"
 	}
-	// Hosted tool search sends its call and output with no call_id; the
-	// output answers the search call before it.
-	searchCall := ""
+	// Hosted tool search sends its call and output with no call_id; each
+	// output answers the oldest search call no output has answered yet.
+	var searchCalls []string
 	for i, item := range v.Output {
+		searchCall := ""
+		if len(searchCalls) > 0 {
+			searchCall = searchCalls[0]
+		}
 		cs, err := wire.decodeOutputItem(item, searchCall)
 		if err != nil {
 			return r, providerhttp.Protocol(wire.origin.Provider, err)
@@ -990,9 +994,11 @@ func (wire codec) decodeWithPartial(raw []byte, requested llm.ModelRef, partial 
 		for _, c := range cs {
 			switch {
 			case c.ProviderToolUse != nil && c.ProviderToolUse.Type == "tool_search_call":
-				searchCall = c.ProviderToolUse.ID
+				searchCalls = append(searchCalls, c.ProviderToolUse.ID)
 			case c.ProviderToolResult != nil && c.ProviderToolResult.Type == "tool_search_output":
-				searchCall = ""
+				if j := slices.Index(searchCalls, c.ProviderToolResult.CallID); j >= 0 {
+					searchCalls = slices.Delete(searchCalls, j, j+1)
+				}
 			}
 		}
 		r.Message.Content = append(r.Message.Content, cs...)

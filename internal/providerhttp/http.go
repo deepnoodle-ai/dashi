@@ -54,6 +54,7 @@ type Client struct {
 	// CanDefer reports whether this API can send a tool deferred for the
 	// provider's own tool search. Nil means it can defer none: every
 	// deferred tool goes in full and DeferLoadingIgnoredTools names it.
+	// It is set exactly when catalog.CanDeferTools(API) is true.
 	CanDefer func(tool.Definition) bool
 	scope    string
 	models   map[string]llm.ModelInfo
@@ -147,10 +148,9 @@ func (c Client) Origin(model string) content.Origin {
 // when it covers this exact API and endpoint, so known models on public
 // endpoints get limits and prices without application setup.
 //
-// An API that can defer no tool (CanDefer nil) has no provider tool search,
-// so it reports llm.FeatureToolSearch unsupported whatever the model's
-// entry says. A model served by both OpenAI APIs thus runs the provider's
-// search on Responses and Dashi's on Chat Completions.
+// An API that cannot defer tools (catalog.CanDeferTools) has no provider
+// tool search, so it reports llm.FeatureToolSearch unsupported whatever
+// configured knowledge says; catalog knowledge is already bound that way.
 func (c Client) ModelInfo(model string) (llm.ModelInfo, bool) {
 	info, ok := c.models[model]
 	if ok {
@@ -158,7 +158,7 @@ func (c Client) ModelInfo(model string) (llm.ModelInfo, bool) {
 	} else {
 		info, ok = catalog.Lookup(c.API, c.Endpoint, model)
 	}
-	if c.CanDefer == nil {
+	if !catalog.CanDeferTools(c.API) {
 		if _, listed := info.Capabilities.Features[llm.FeatureToolSearch]; listed {
 			info.Capabilities.Features[llm.FeatureToolSearch] = llm.SupportUnsupported
 		}

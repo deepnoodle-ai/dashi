@@ -366,9 +366,13 @@ DASHI_LIVE_TEST=1 go test -tags live ./providers -run TestLiveOpenAIToolSearch -
 
 On 2026-12-02 it passed in six calls. Turn: the model sent a
 `tool_search_call`, the `tool_search_output` loaded `get_weather`, it called
-the tool, and the second call read 4,269 cached tokens (input 3). Saving,
-30 tools with the same names and descriptions, input tokens with all
-deferred versus all in full:
+the tool, and the second call read 4,269 cached tokens (input 3). A rerun of
+the turn subtest added a call with tool choice `any` and the search items in
+history: it offered no search, sent the loaded `get_weather` in full,
+dropped the search pair, kept the `function_call` that names the dropped
+output's namespace, and got a tool call (no 400). Saving, 30 tools with the
+same names and descriptions, input tokens with all deferred versus all in
+full:
 
 | Tools | In full | Deferred | Saved |
 |---|---|---|---|
@@ -377,5 +381,6 @@ deferred versus all in full:
 
 Flat deferral saves nothing for short tools: OpenAI still shows each name
 and description and holds back only the parameters. Issue #419
-(namespaces, which hide descriptions too) stays open. The recorded
+(namespaces, which hide descriptions too) stays open and is planned as
+the next part of the track. The recorded
 response is `providers/openai/responses/testdata/tool-search.json`.

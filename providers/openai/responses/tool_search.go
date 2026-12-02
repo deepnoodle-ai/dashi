@@ -75,7 +75,7 @@ func (wire codec) decodeToolSearchCall(raw json.RawMessage, replay *llm.Opaque) 
 // decodeToolSearchOutput decodes a tool_search_output as the result of
 // the search call it answers, naming the function tools it loaded. Hosted
 // search gives neither item a call_id, so the result pairs with
-// searchCall, the ID of the search call before it in the same response.
+// searchCall, the oldest unanswered search call in the same response.
 func (wire codec) decodeToolSearchOutput(
 	raw json.RawMessage,
 	replay *llm.Opaque,

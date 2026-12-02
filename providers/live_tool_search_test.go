@@ -115,7 +115,8 @@ var liveShopSystem = "You help with a small online shop. Use tools for facts; ne
 // DASHI_LIVE_TEST=1 OPENAI_API_KEY=... go test -tags live ./providers \
 // -run TestLiveOpenAIToolSearch -v
 // gpt-6-luna, a few small paid calls: a turn that searches, loads, and
-// calls a deferred tool, with a later call reading the cache; and the
+// calls a deferred tool, with a later call reading the cache; a call whose
+// tool choice is any with the search items in history; and the
 // token saving of deferral: one call with 30 short tools deferred and one
 // with the same tools in full.
 func TestLiveOpenAIToolSearch(t *testing.T) {
@@ -148,6 +149,28 @@ func TestLiveOpenAIToolSearch(t *testing.T) {
 		}
 		if read := last.Result.Usage.CacheReadInputTokens; read <= 0 {
 			t.Errorf("last call read no cache: %+v", last.Result.Usage)
+		}
+		// Tool choice any, with the search items in history: Dashi offers
+		// no search, sends the loaded tool in full, and drops the search
+		// pair. The kept function_call still names the namespace only the
+		// dropped output defined; OpenAI must accept it.
+		history, err := dashi.TurnMessages(out.Turn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		next, err := (&dashi.Runner{Client: client, Tools: liveSearchTools(t)}).Run(t.Context(), dashi.Turn{}, dashi.Start{
+			Agent: dashi.Agent{Model: model, Instructions: liveShopSystem, Settings: llm.Settings{
+				ToolChoice: &llm.ToolChoice{Mode: llm.ToolChoiceAny},
+			}, Limits: dashi.Limits{ModelCalls: 1}},
+			History: history,
+			Input:   []llm.Message{llm.UserMessage(llm.Text("And in Rome?"))},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		starts, _ = liveToolSearchReport(t, next)
+		if len(starts) == 0 || starts[0].Result == nil || starts[0].Result.Stop.Kind == "" {
+			t.Fatalf("any call: stop %+v", next.Stop)
 		}
 	})
 	t.Run("saving", func(t *testing.T) {

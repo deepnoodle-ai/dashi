@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/deepnoodle-ai/dashi"
+	"github.com/deepnoodle-ai/dashi/catalog"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/providers/anthropic/messages"
 	"github.com/deepnoodle-ai/dashi/providers/deepinfra"
@@ -564,6 +565,24 @@ func TestToolSearchSupportByAPI(t *testing.T) {
 	}
 	if s := support(chat, "gpt-5.4"); s != llm.SupportUnsupported {
 		t.Fatalf("completions gpt-5.4: %q", s)
+	}
+	// Configured knowledge cannot claim it on Chat Completions either.
+	const proxy = "https://proxy.example.test/v1/chat/completions"
+	entry, _ := catalog.Find("openai", "gpt-5.4")
+	bound, err := entry.Bind(responses.API, proxy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound.Evidence.API = completions.API
+	proxied, err := completions.New(completions.Config{
+		Provider: "proxy", APIKey: "test", Endpoint: proxy,
+		Models: map[string]llm.ModelInfo{"gpt-5.4": bound},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := support(proxied, "gpt-5.4"); s != llm.SupportUnsupported {
+		t.Fatalf("configured completions gpt-5.4: %q", s)
 	}
 	xai, err := grok.New(grok.Config{APIKey: "test"})
 	if err != nil {

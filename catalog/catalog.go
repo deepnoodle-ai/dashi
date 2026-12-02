@@ -119,8 +119,24 @@ func (e Entry) Serves(served string) bool {
 	return served == e.Model || (e.Snapshot != "" && served == e.Snapshot)
 }
 
+// deferringAPIs lists the wire APIs that can send a tool deferred, which
+// the provider's own tool search needs. A model's tool search claim holds
+// only on these APIs.
+var deferringAPIs = []string{"anthropic.messages", "openai.responses"}
+
+// CanDeferTools reports whether api can send a tool deferred for the
+// provider's own tool search. On any other API, Bind reports
+// llm.FeatureToolSearch unsupported whatever the entry says, and provider
+// clients do the same for application-supplied model knowledge. A model
+// served by both OpenAI APIs thus runs the provider's search on Responses
+// and Dashi's on Chat Completions.
+func CanDeferTools(api string) bool {
+	return slices.Contains(deferringAPIs, api)
+}
+
 // Bind scopes the entry's claims to one API and endpoint and returns them as
-// documentation evidence. An application can bind an entry to its own
+// documentation evidence. A tool search claim becomes unsupported on an API
+// that cannot defer tools (see CanDeferTools). An application can bind an entry to its own
 // endpoint, such as a proxy, and supply it in a client's Config.Models; the
 // catalog cannot know whether that endpoint behaves like the public one.
 func (e Entry) Bind(api, endpoint string) (llm.ModelInfo, error) {
@@ -145,6 +161,9 @@ func (e Entry) Bind(api, endpoint string) (llm.ModelInfo, error) {
 			QualifiedAt: e.QualifiedAt,
 		},
 	}.Clone()
+	if _, listed := info.Capabilities.Features[llm.FeatureToolSearch]; listed && !CanDeferTools(api) {
+		info.Capabilities.Features[llm.FeatureToolSearch] = llm.SupportUnsupported
+	}
 	if err := info.Validate(); err != nil {
 		return llm.ModelInfo{}, fmt.Errorf(
 			"catalog: %s model %q: %w",

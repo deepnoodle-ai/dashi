@@ -214,6 +214,30 @@ func TestToolSearchItemsPairAndLoad(t *testing.T) {
 	}
 }
 
+func TestToolSearchOutputsPairInOrder(t *testing.T) {
+	// Two hosted searches before their outputs: each output answers the
+	// oldest search call still unanswered.
+	wire := codec{origin: searchClient(t, llm.SupportSupported, llm.CapabilityAdjust).client.Origin("fixture")}
+	raw := []byte(`{"id":"resp_1","object":"response","model":"fixture","status":"completed","output":[
+		{"type":"tool_search_call","id":"tsc_1","call_id":null,"execution":"server","status":"completed","arguments":{"paths":["a"]}},
+		{"type":"tool_search_call","id":"tsc_2","call_id":null,"execution":"server","status":"completed","arguments":{"paths":["b"]}},
+		{"type":"tool_search_output","id":"tso_1","call_id":null,"execution":"server","status":"completed","tools":[{"type":"function","name":"a"}]},
+		{"type":"tool_search_output","id":"tso_2","call_id":null,"execution":"server","status":"completed","tools":[{"type":"function","name":"b"}]}]}`)
+	result, err := wire.decode(raw, llm.ModelRef{Provider: "openai", Model: "fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pairs []string
+	for _, c := range result.Message.Content {
+		if r := c.ProviderToolResult; r != nil {
+			pairs = append(pairs, r.CallID+"="+strings.Join(r.LoadedTools, ","))
+		}
+	}
+	if !slices.Equal(pairs, []string{"tsc_1=a", "tsc_2=b"}) {
+		t.Fatalf("pairs %v", pairs)
+	}
+}
+
 // searchHistory is the recorded turn with its tool call answered.
 func searchHistory(t *testing.T, client *Client) []llm.Message {
 	t.Helper()
