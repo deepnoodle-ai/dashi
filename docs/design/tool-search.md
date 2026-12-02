@@ -6,30 +6,27 @@ Requirements: [Offer many tools without sending every definition](../prds/tool-s
 
 ## Context
 
-The PRD defines deferred tools, tool search, and loaded tools. This spec
-says where the types live, how one model call turns a toolset into a
-wire tool list, how the loaded set survives Turns, and how each adapter
-maps and replays search blocks. Wire shapes come from the discovery
-notes (provider docs read 2026-12-02).
+The PRD defines the terms. This spec says where the types live, how one
+call builds its tool list, how the loaded set survives Turns, and how
+each adapter maps and replays search blocks. Wire shapes come from
+provider docs read 2026-12-02.
 
 ## Types and where they live
-
-Per AGENTS.md, the root holds only what the Turn engine must know.
 
 | Package | Addition |
 |---|---|
 | `tool` | `Definition.DeferLoading bool` (`defer_loading`); `DeferLoading(set Toolset) Toolset`, which resolves `set` on each call and returns copies with the flag set, so MCP `Refresh` additions are deferred too. |
-| `llm` | `FeatureToolSearch` (`tool_search`): the provider's own tool search. `ContentLoadedTools` (`loaded_tools`) with payload `Content.LoadedTools []string`, and `LoadedToolsMessage(names []string) Message`. `Input.LoadedTools []string`. `ProviderToolResult.LoadedTools []string`. `RequestSnapshot.DeferLoadingIgnored []string`. |
-| root `dashi` | `SearchToolsTool = "dashi_search_tools"`; `ToolSearchMode` with `ToolSearchModeProvider` (`provider`) and `ToolSearchModeDashi` (`dashi`); `ModelFact.LoadedTools` (`loaded_tools`) and `ModelFact.ToolSearch` (`tool_search`); `WarningDeferLoadingIgnored` (`defer_loading_ignored`), `WarningToolSearchAdjusted` (`tool_search_adjusted`). Files `run_tool_search.go` and `history_loaded_tools.go`. |
-| `internal/toolsearch` | Short entry, BM25 ranking over `tool.Definition`. No `dashi` types. |
+| `llm` | `FeatureToolSearch` (`tool_search`): the provider's own tool search. `ContentLoadedTools` (`loaded_tools`) with payload `Content.LoadedTools []string` (the full set loaded before this message), and `LoadedToolsMessage(names []string) Message`. `Input.LoadedTools []string`: deferred tools in `Tools` that the model already loaded (empty in Dashi mode, which sends them in full). `ProviderToolResult.LoadedTools []string`: tools loaded by this result. `RequestSnapshot.DeferLoadingIgnoredTools []string` (`defer_loading_ignored_tools`): names of tools sent in full although `DeferLoading` was set; only the root turns it into a warning. |
+| root `dashi` | `SearchToolsTool = "dashi_search_tools"`; `ToolSearchMode` with `ToolSearchModeProvider` (`provider`) and `ToolSearchModeDashi` (`dashi`); `ModelFact.LoadedTools` (`loaded_tools`) and `ModelFact.ToolSearch` (`tool_search`); `WarningDeferLoadingIgnored` (`defer_loading_ignored`), `WarningDeferredToolsDropped` (`deferred_tools_dropped`): deferred tools that were not loaded were left out of a call whose tool choice was not auto. Files `run_tool_search.go` and `history_loaded_tools.go`. |
+| `internal/toolsearch` | Short description, BM25 ranking over `tool.Definition`. No `dashi` types. |
 | `internal/providercontent` | Shared adapter rules: drop loaded-tools messages; keep or omit replayed search blocks. |
-| `providers/anthropic/messages` | Wire; `NewToolSearchTool(ToolSearchToolOptions{Variant, Provider})`, `ToolSearchVariant`, `ToolSearchVariantBM25` (`bm25`), `ToolSearchVariantRegex` (`regex`). |
+| `providers/anthropic/messages` | Wire; `Config.ToolSearchVariant` of type `ToolSearchVariant`, with `ToolSearchVariantBM25` (`bm25`, the zero-value default) and `ToolSearchVariantRegex` (`regex`). |
 | `providers/openai/responses` | Wire for OpenAI, later Grok and Meta. |
 | `catalog` | `tool_search: supported` on verified models only. |
 | `compaction` | Keep the last loaded-tools message. |
 
 `ModelFact.LoadedTools` holds the names of deferred tools loaded before
-the call started, in first-load order. It may name a tool this call does
+this call started (the full set), in first-load order. It may name a tool this call does
 not offer (hidden, unselected, or no longer deferred); such a name has no
 effect on the wire. `ModelFact.Tools` keeps its meaning: every tool the
 call offered, deferred ones with the flag set, plus `dashi_search_tools`
@@ -46,25 +43,25 @@ tool.
    `FeatureToolSearch` supported, otherwise `ToolSearchModeDashi`. Only
    the destination model picks the mode; tool choice never does.
 2. **Loaded set.** The previous call's set plus loads since then (see
-   below); for the first call, the last loaded-tools record in the
+   below); for the first call, the last loaded-tools message in the
    Turn's history.
 3. **Tool choice.** With `auto` or no choice, continue. Otherwise the
-   call offers no search: unloaded deferred tools are dropped, except a
-   named one, and the rest are sent in full. One
-   `WarningToolSearchAdjusted` names the dropped tools.
+   call offers no search: deferred tools that are not loaded are dropped,
+   except a named one, and the rest are sent in full. One
+   `WarningDeferredToolsDropped` names the dropped tools.
 4. **Wire list (`llm.Input.Tools`).** In Dashi mode: tools that are not
    deferred, `dashi_submit_output` if structured, `dashi_search_tools`,
-   then loaded tools in load order with the flag cleared. Unloaded
-   deferred tools are not sent. Deferred provider tools are sent in full
+   then loaded tools in load order with the flag cleared. Deferred tools
+   that are not loaded are not sent. Deferred provider tools are sent in full
    with `WarningDeferLoadingIgnored`. In provider mode: every tool in
    its order with the flag as set, and `Input.LoadedTools` set. The
    adapter adds the provider's search tool.
 5. **Warnings from the adapter.** For each name in
-   `RequestSnapshot.DeferLoadingIgnored`, the root adds
+   `RequestSnapshot.DeferLoadingIgnoredTools`, the root adds
    `WarningDeferLoadingIgnored`.
 
-Dispatch accepts a call to any tool in `ModelFact.Tools`, so an
-unloaded deferred tool runs (R-2). Hidden tools answer as today.
+Dispatch accepts a call to any tool in `ModelFact.Tools`, so a deferred
+tool that is not loaded runs (R-2). Hidden tools answer as today.
 
 ## The loaded set across calls and Turns
 
@@ -72,7 +69,7 @@ Within a Turn the set grows from recorded facts only:
 
 - a provider result: names in `ProviderToolResult.LoadedTools`;
 - a `dashi_search_tools` outcome: `tool.Outcome.Data` is
-  `{"loaded_tools":[...]}`;
+  `{"loaded_tools":[...]}`, the tools loaded by this result;
 - a finished call whose `ToolFact.Definition.DeferLoading` is set.
 
 Each call's start step records the set in `ModelFact.LoadedTools`, so
@@ -109,16 +106,16 @@ like `dashi_submit_output` is handled by the runner. Schema:
 ```
 
 Its description says to call it before using a listed tool, then lists
-`name: short entry` per unloaded deferred tool; past 200 tools it lists
-names only. The short entry is the first sentence of `Description` (up to
+`name: short description` per deferred tool not yet loaded; past 200
+tools it lists names only. The short description is the first sentence of `Description` (up to
 `. `, `!`, `?`, or a newline), cut at a word boundary to 120 characters.
 
 `names` load the matching deferred tools; unknown names are listed back.
-`query` ranks unloaded deferred tools with BM25 over the name split on
+`query` ranks deferred tools not yet loaded with BM25 over the name split on
 `_`, `-`, and case, the description, and argument names and descriptions;
 the top five with a positive score load. A call with neither argument
-gets an error result that tells the model to pass one. The text result lists the newly
-loaded names, now callable; a query with no match lists all deferred
+gets an error result that tells the model to pass one. The text result
+lists the newly loaded names, now callable; a query with no match lists all deferred
 names. The outcome's `Data` records the loads.
 
 ## Provider adapters
@@ -133,12 +130,13 @@ order. This is what handoff, compaction, and hiding fall back to.
 
 **Anthropic Messages.** Deferred tool: `defer_loading: true`, never with
 `cache_control` (breakpoints move to the last tool that is not
-deferred). When any wire tool is deferred, the adapter adds the
-developer's `NewToolSearchTool` or, without one, `{"type":
-"tool_search_tool_bm25_20251119","name":"tool_search_tool_bm25"}`; with
-no deferred tool it sends neither, so a search tool never meets `any`.
-`NewMCPTool` with `DeferLoading` sends `default_config.defer_loading`;
-any other deferred provider tool goes in `DeferLoadingIgnored`.
+deferred). When any wire tool is deferred, the adapter adds the search
+tool for `Config.ToolSearchVariant`: BM25 `{"type":
+"tool_search_tool_bm25_20251119","name":"tool_search_tool_bm25"}` or the
+regex type; with no deferred tool it sends none, so a search tool never
+meets `any`. `NewMCPTool` with `DeferLoading` sends
+`default_config.defer_loading`; any other deferred provider tool goes in
+`DeferLoadingIgnoredTools`.
 Decoding: `server_tool_use` already decodes as `ProviderToolUse`.
 **Fix:** `tool_search_tool_result` joins the provider-result case in
 `messages.go` and decodes as `ProviderToolResult` with `LoadedTools`
@@ -153,15 +151,15 @@ adds `{"type":"tool_search"}`. `tool_search_call` decodes as
 `ProviderToolUse`, `tool_search_output` as `ProviderToolResult` with
 `LoadedTools` from `tools[].name`; both replay as received, same origin
 only. Deferred `mcp` provider tools may later map to `defer_loading`;
-until then `DeferLoadingIgnored`.
+until then `DeferLoadingIgnoredTools`.
 
 **Grok and Meta (later part).** Same items; Grok args `{query, limit}`.
 Meta: with JSON-schema output or effort `none`, the adapter sends
 deferred tools in full, no `tool_search`, and lists them in
-`DeferLoadingIgnored`; the shared rule omits old search items.
+`DeferLoadingIgnoredTools`; the shared rule omits old search items.
 
 **Gemini Interactions (last part).** `defer_loading` and
-`short_description` (the short entry) on functions; `tool_search_call`
+`short_description` (the short description) on functions; `tool_search_call`
 and `tool_search_result` steps with signatures replay unchanged.
 `usage.total_tool_use_tokens` counts as input.
 
@@ -180,7 +178,8 @@ deferred tool.
 - **Estimate (R-6).** `llm.EstimatedInputTokens` subtracts, for each
   wire tool with the flag set and not in `Input.LoadedTools`, the bytes of
   its `Schema`: it counts name and description, the most any provider
-  shows. Dashi mode needs nothing: unloaded tools are not in the body.
+  shows. Dashi mode needs nothing: tools that are not loaded are not in
+  the body.
 
 ## Alternatives considered
 
@@ -189,13 +188,10 @@ deferred tool.
 - **Derive the set from provider blocks in history.** Rejected:
   compaction removes them and handoff omits them (the pitfall in three
   other libraries).
-- **Dashi search on a non-`auto` call.** Rejected: it switches mode and
-  lets a search call meet `any`.
-- **An Anthropic client option for the variant** instead of a tool. It
-  would survive handoff. Rejected: Dashi tunes Anthropic server tools
-  with provider tools (`NewWebSearchTool`), so `NewToolSearchTool`
-  matches them. Like them it fails on other destinations; most
-  developers need no tuning, and the guide says so.
+- **A `messages.NewToolSearchTool` provider tool for the variant,**
+  like `NewWebSearchTool`. Rejected: an Anthropic-only tool in
+  `Runner.Tools` fails a handoff to another provider, and the variant is
+  a provider tuning choice, so it is a `messages.Config` field.
 
 ## Tradeoffs
 
@@ -210,10 +206,11 @@ deferred tool.
 ## Tests
 
 - **Unit (root):** mode choice; list order and load-order append; tool
-  choice rule and warning; unloaded call runs and loads; hidden loaded
-  tool; carrier written, read, last wins; compaction keeps it; replay
+  choice rule and warning; a call to a tool that is not loaded runs and
+  loads it; hidden loaded tool; loaded-tools message written, read, last
+  wins; compaction keeps it; replay
   equality; `dashi_search_tools` query, names, no match, reserved name.
-- **`internal/toolsearch`:** short entry cuts; ranking.
+- **`internal/toolsearch`:** short description cuts; ranking.
 - **Provider contract tests (`providers/*_test.go`):** every Dashi-mode
   case gets no deferred tool; Anthropic and Responses request fixtures
   with deferred tools and the search tool; decode and byte-exact replay
@@ -231,10 +228,11 @@ deferred tool.
 On `docs/tool-search-prd` (the PRD PR holds the PRD and this spec):
 
 1. **Core:** `tool`, `llm` types, root mode and lists, Dashi search,
-   facts, carrier, compaction, estimate, the Anthropic decode fix,
+   facts, loaded-tools message, compaction, estimate, the Anthropic
+   decode fix,
    Example test, `tools.md`, `mcp.md`, provider matrix, CHANGELOG.
-2. **Anthropic provider search:** catalog, wire, `NewToolSearchTool`,
-   MCP connector, live check.
+2. **Anthropic provider search:** catalog, wire,
+   `Config.ToolSearchVariant`, MCP connector, live check.
 3. **OpenAI provider search:** catalog, wire, live check with the
    saving measurement.
 4. **Grok and Meta** (may slip to an issue).

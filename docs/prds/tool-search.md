@@ -11,9 +11,9 @@ servers. Dashi sends every full tool definition on every model call. That
 costs input tokens, fills the context window, and makes tool choice
 worse as the list grows. The workarounds (`BeforeModel` with `Hide`, or a
 custom `tool.Toolset`) reset the whole prompt cache when the offered
-tools change. Five providers now offer their own tool search, each with
-its own wire format; without Dashi support a developer picks one format
-or gives up the savings.
+tools change. Five providers offer their own tool search, each with its
+own wire format; without Dashi support a developer picks one or gives up
+the savings.
 
 ## Context
 
@@ -22,13 +22,14 @@ or gives up the savings.
   for it; loaded definitions bill as input tokens, and each provider adds
   them after the cached prefix, so the cache survives. Other Dashi
   destinations have none. Details: discovery notes.
-- Dashi has no tool search. It decodes Anthropic's search result block
-  as unknown content, so such a history cannot move to another provider.
+- Dashi decodes Anthropic's search result block as unknown content, so
+  such a history cannot move to another provider.
 - Pydantic AI has the model we want: one flag, the provider's search
   where it exists, a local search tool elsewhere. Other libraries' issue
   trackers show what to avoid: loaded tools lost after compaction or
   resume; one bad search block failing every later request; edited
-  replays; tools re-sorted on load; an unloaded tool call ending the run.
+  replays; tools re-sorted on load; a call to a tool that is not loaded
+  ending the run.
 
 ## Users and job
 
@@ -40,9 +41,9 @@ replays, and bills turns.
 ## Concepts
 
 - **Deferred tool:** a tool with `Definition.DeferLoading` set. The model
-  first knows it only by a short entry, until it loads the full
-  definition. The short entry is the name and the first sentence of
-  `Description`, cut to 120 characters. Other tools are **not deferred**.
+  first knows it only by its name and a **short description** (the first
+  sentence of `Description`, cut to 120 characters), until it loads the
+  full definition. Other tools are **not deferred**.
 - **Tool search:** the model looks for deferred tools and loads the ones
   it needs. The provider runs it where it can; Dashi runs it elsewhere.
 - **Loaded tool:** a deferred tool whose full definition the model has
@@ -58,15 +59,15 @@ runner := dashi.Runner{
 	Client: client,
 	Tools: tool.Join(
 		tool.List{lookupAccount, sendEmail}, // not deferred
-		tool.DeferLoading(crm),               // short entries only
+		tool.DeferLoading(crm),               // short descriptions only
 		tool.DeferLoading(mcpTools),          // every MCP tool
 	),
 }
 // One tool: weather.Definition.DeferLoading = true
 
-// Optional Anthropic tuning; without it Dashi uses BM25.
-search, _ := messages.NewToolSearchTool(messages.ToolSearchToolOptions{
-	Variant: messages.ToolSearchVariantRegex,
+// Optional Anthropic tuning on the client; the zero value is BM25.
+client, _ := messages.New(messages.Config{
+	ToolSearchVariant: messages.ToolSearchVariantRegex,
 })
 ```
 
@@ -86,7 +87,7 @@ tool search; a call without one sends the same bytes as today.
 `provider` means the catalog feature `llm.FeatureToolSearch` is known
 supported for the model. `dashi` means Dashi offers a tool named
 `dashi_search_tools`. Its description lists each deferred tool's short
-entry. It takes `query` (words to rank by), `names` (exact tool names to
+description. It takes `query` (words to rank by), `names` (exact tool names to
 load), or both. A query ranks deferred tools by name, description, and
 argument text and loads the best five; names load those tools directly.
 The next call sends loaded definitions after the other tools, in load
@@ -155,7 +156,7 @@ Dashi warns `defer_loading_ignored`. The call never fails.
   blocks. `ModelFact.LoadedTools` holds the deferred tools loaded before
   the call, in the order they were first loaded; tools that are not
   deferred never appear in it. A Turn's messages end with a loaded-tools
-  record that holds the full set. The next Turn reads it from its
+  message that holds the full set. The next Turn reads it from its
   history, compaction keeps it, and a provider handoff does not omit it.
 - R-2: A call to a deferred tool that is not loaded runs like any other
   call, after argument validation, and the tool becomes loaded.
@@ -184,8 +185,8 @@ Dashi warns `defer_loading_ignored`. The call never fails.
   offers no search: it sends the tools that are not deferred, the loaded
   tools, and a named deferred tool, all in full, so only a real tool can
   meet `any`. Deferred tools that are not loaded are left out of that
-  call with a `tool_search_adjusted` warning. Search returns on the next
-  `auto` call.
+  call with a `deferred_tools_dropped` warning. Search returns on the
+  next `auto` call.
 - **Structured output:** `dashi_submit_output` is never deferred.
 
 ## Scope
@@ -202,7 +203,7 @@ Not in scope:
   namespaces (if the live check shows no saving); inline `tool_reference`
   results for Dashi search on Messages-format destinations (Ollama).
 - Automatic deferral above a tool count; a custom search function;
-  OpenAI's client-run search; unloading tools.
+  OpenAI's client-run search; removing a loaded tool from the loaded set.
 - OpenRouter's `deferred_tools` protocol, Anthropic on Bedrock and
   Vertex: Dashi has no such path today.
 
@@ -212,22 +213,26 @@ Not in scope:
   Rejected: an `llm.Settings.ToolSearch` switch; it adds a second way.
 - **`DeferLoading` and "load"** follow the providers' terms. Rejected:
   `Deferred`, `Lazy`, `Discover`. `ToolSearchVariant` follows
-  Anthropic's "variant".
+  Anthropic's "variant"; "short description" follows Gemini's
+  `short_description`.
 - **Provider search only where the catalog says so.** Unknown support
   gets Dashi search. Rejected: falling back on a 400, which would change
   behavior mid-conversation.
-- **BM25 by default on Anthropic.** It takes natural language and cannot
-  fail on a bad pattern. Regex stays an option.
-- **Short entry from `Description`;** no new field until a user asks.
-- **Dashi search takes names too,** as Gemini's search does, so a model
-  that knows a name loads it in one step.
-- **Dashi search skips hooks.** It changes nothing, as provider search
-  does, so behavior matches across providers.
+- **The Anthropic variant is a client setting** (`messages.Config.
+  ToolSearchVariant`), default BM25: it takes natural language and cannot
+  fail on a bad pattern. Rejected: a `messages.NewToolSearchTool`
+  provider tool; an Anthropic-only tool in `Runner.Tools` breaks a
+  handoff, and the variant is a provider tuning choice.
+- **Short description from `Description`;** no new field until a user
+  asks.
+- **Dashi search takes names too** (as Gemini's does) **and skips
+  hooks** (it changes nothing, as provider search does).
 - **The history carries the loaded set.** The zero-value path needs no
   host code. Rejected: a Start field the host copies from `TurnView`.
-- **Loaded tools stay loaded after compaction.** Compaction resets the
-  cache anyway, and the model never loses a tool it found.
-- **Unloaded calls run.** A deferred tool is offered, only shorter.
+- **Loaded tools stay loaded after compaction,** which resets the cache
+  anyway; the model never loses a tool it found.
+- **Calls to tools that are not loaded run.** A deferred tool is
+  offered, only shorter.
 - **No search on a non-`auto` call.** It keeps the mode stable and stops
   a search call from meeting `any`. Cost: that call has no cache hit.
 
@@ -246,4 +251,4 @@ the same bytes as before.
   Mitigation: non-`auto` calls send no deferred form at all.
 - Dashi search changes the tools list, which resets the cache after each
   load. Accepted: loads are rare; savings come from schemas never sent.
-- Gemini Interactions is preview; shapes may change before its part.
+- Gemini Interactions is in preview; shapes may change before its part.
