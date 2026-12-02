@@ -1,0 +1,178 @@
+//go:build live
+
+package gemini_test
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/deepnoodle-ai/dashi/internal/providertest"
+	"github.com/deepnoodle-ai/dashi/llm"
+	"github.com/deepnoodle-ai/dashi/providers/google/gemini"
+	"github.com/deepnoodle-ai/dashi/tool"
+)
+
+// These are the Interactions cases of the live provider and agent probes,
+// plus two Interactions-only probes. Each names its gate and its calls.
+
+func newLiveInteractions(key string) (llm.Client, error) {
+	return gemini.NewInteractions(gemini.InteractionsConfig{
+		APIKey:           key,
+		CapabilityPolicy: llm.CapabilityAdjust,
+	})
+}
+
+// DASHI_LIVE_TEST=1 with GEMINI_API_KEY and GEMINI_MODEL; two paid requests.
+func TestLiveInteractionsFinalFacts(t *testing.T) {
+	providertest.LiveFinalFacts(t, os.Getenv("GEMINI_API_KEY"), os.Getenv("GEMINI_MODEL"), newLiveInteractions)
+}
+
+// DASHI_LIVE_TEST=1 with GEMINI_API_KEY. The context probe uploads more than
+// a million tokens of text, which Google rejects before inference.
+func TestLiveInteractionsErrorReasons(t *testing.T) {
+	providertest.LiveErrorReasons(t, providertest.ErrorProbe{
+		KeyEnv: "GEMINI_API_KEY",
+		Model:  "gemini-3.1-flash-lite",
+		Window: 1_048_576,
+		Media:  true,
+		New: func() (llm.Client, error) {
+			return gemini.NewInteractions(gemini.InteractionsConfig{CapabilityPolicy: llm.CapabilityAdjust})
+		},
+	})
+}
+
+func liveInteractionsAgent(t *testing.T) (llm.Client, string) {
+	t.Helper()
+	key, modelName := providertest.AgentCredentials(t, "GEMINI")
+	client, err := newLiveInteractions(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return client, modelName
+}
+
+// DASHI_LIVE_AGENT_TEST=1 with GEMINI_API_KEY and GEMINI_MODEL; three paid
+// calls.
+func TestLiveInteractionsAgentTurn(t *testing.T) {
+	client, modelName := liveInteractionsAgent(t)
+	providertest.AgentTurn(t, "gemini-interactions", client, modelName)
+}
+
+// One paid call.
+func TestLiveInteractionsStructuredOutput(t *testing.T) {
+	client, modelName := liveInteractionsAgent(t)
+	providertest.StructuredOutput(t, client, modelName)
+}
+
+var liveWeather = tool.Definition{
+	Name:        "get_weather",
+	Description: "Get the current weather for a city.",
+	Schema:      json.RawMessage(`{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}`),
+}
+
+// liveCall sends one request and appends the reply to messages, then a
+// canned result for each tool call.
+func liveCall(t *testing.T, client llm.Client, input llm.Input) (llm.Result, []llm.Message) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	request, err := client.Prepare(ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := client.Send(ctx, llm.Call{Request: request})
+	if err != nil {
+		t.Fatalf("%s: %v", client.API(), err)
+	}
+	messages := append(input.Messages, result.Message)
+	for _, part := range result.Message.Content {
+		if part.ToolCall != nil {
+			messages = append(messages, llm.UserMessage(llm.Content{
+				Kind: llm.ContentToolResult,
+				ToolResult: &llm.ToolResult{
+					CallID: part.ToolCall.ID,
+					Output: tool.TextOutput(`{"temp_c":21,"sky":"cloudy"}`),
+				},
+			}))
+		}
+	}
+	return result, messages
+}
+
+var liveHandoff = llm.ContentPolicy{
+	UnreplayableReasoning:       llm.ReasoningOmit,
+	ForeignProviderToolActivity: llm.ProviderToolOmit,
+}
+
+// MultiTurnReplay: a Google Search, a local tool call with reasoning, and a
+// follow-up, each request carrying the whole history. No call may fail.
+// DASHI_LIVE_AGENT_TEST=1; three or four small paid calls.
+func TestLiveInteractionsMultiTurnReplay(t *testing.T) {
+	client, modelName := liveInteractionsAgent(t)
+	summary := true
+	input := llm.Input{
+		Model: modelName,
+		Tools: []tool.Definition{
+			liveWeather,
+			gemini.NewGoogleSearchTool(gemini.GoogleSearchToolOptions{}).Definition,
+		},
+		Settings: llm.Settings{
+			MaxTokens:        4096,
+			Reasoning:        &llm.ReasoningSettings{Effort: "low"},
+			ReasoningSummary: &summary,
+		},
+		Messages: []llm.Message{llm.UserMessage(llm.Text(
+			"Search the web for which country won the 2022 FIFA World Cup, then call get_weather for its capital.",
+		))},
+	}
+	sawSearch, sawCall := false, false
+	for call := 0; call < 4; call++ {
+		result, messages := liveCall(t, client, input)
+		for _, part := range result.Message.Content {
+			sawSearch = sawSearch || part.ProviderToolUse != nil
+			sawCall = sawCall || part.ToolCall != nil
+		}
+		input.Messages = messages
+		if result.Stop.Kind != llm.StopToolUse {
+			break
+		}
+	}
+	input.Messages = append(input.Messages, llm.UserMessage(llm.Text("In one sentence, repeat the temperature you found.")))
+	result, _ := liveCall(t, client, input)
+	if !sawSearch || !sawCall || !strings.Contains(result.Message.Text(), "21") {
+		t.Fatalf("search=%t call=%t final=%q", sawSearch, sawCall, result.Message.Text())
+	}
+}
+
+// ForeignHistory: a tool call made on gemini.New continues on Interactions.
+// DASHI_LIVE_AGENT_TEST=1; two small paid calls.
+func TestLiveInteractionsForeignHistory(t *testing.T) {
+	interactions, modelName := liveInteractionsAgent(t)
+	generate, err := gemini.New(gemini.Config{CapabilityPolicy: llm.CapabilityAdjust})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := llm.Input{
+		Model:         modelName,
+		Tools:         []tool.Definition{liveWeather},
+		ContentPolicy: liveHandoff,
+		Settings:      llm.Settings{MaxTokens: 2048, ToolChoice: &llm.ToolChoice{Mode: llm.ToolChoiceAny}},
+		Messages: []llm.Message{llm.UserMessage(llm.Text(
+			"What is the weather in Paris? Use the tool.",
+		))},
+	}
+	first, messages := liveCall(t, generate, input)
+	if len(messages) != 3 {
+		t.Fatalf("gemini.New did not call the tool: %+v", first.Message.Content)
+	}
+	input.Messages = messages
+	input.Settings.ToolChoice = nil
+	result, _ := liveCall(t, interactions, input)
+	if !strings.Contains(result.Message.Text(), "21") {
+		t.Fatalf("answer = %q", result.Message.Text())
+	}
+}
