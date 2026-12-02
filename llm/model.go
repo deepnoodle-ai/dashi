@@ -92,6 +92,11 @@ const (
 	// model can see for a whole Turn (Settings.TaskBudget). APIs without one
 	// declare it unsupported, and Fit omits the setting with a warning.
 	FeatureTaskBudget Feature = "task_budget"
+	// FeatureToolSearch describes support for the provider's own tool
+	// search over deferred tools (tool.Definition.DeferLoading). Agent turns
+	// use it only where support is known; elsewhere Dashi offers its own
+	// search tool.
+	FeatureToolSearch Feature = "tool_search"
 )
 
 // ProviderToolFeature scopes model evidence to a provider's wire tool type.
@@ -275,7 +280,7 @@ func knownFeature(f Feature) bool {
 		FeatureTools, FeatureToolChoice, FeatureParallelTools, FeatureTemperature, FeatureMaxTokens,
 		FeatureReasoningEffort, FeatureReasoningBudget, FeatureReasoningSummary, FeatureStreaming,
 		FeatureCitations, FeatureStructuredOutput, FeaturePromptCache, FeatureAssistantPrefill,
-		FeatureTaskBudget:
+		FeatureTaskBudget, FeatureToolSearch:
 		return true
 	}
 	return strings.HasPrefix(string(f), "provider_tool:") &&

@@ -112,6 +112,12 @@ func Adapt(
 			if c.ToolResult != nil {
 				remapID(&c.ToolResult.CallID)
 			}
+			if c.Kind == llm.ContentLoadedTools {
+				// The loaded-tools message carries Dashi's record of loaded
+				// tools between Turns. It was never model content, so
+				// dropping it is no content change.
+				continue
+			}
 			if omittableProviderTool[providerToolPosition{mi, ci}] {
 				record(
 					llm.ContentChangeOmitProviderToolActivity,

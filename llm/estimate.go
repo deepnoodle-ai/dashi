@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/deepnoodle-ai/dashi/content"
@@ -49,12 +50,29 @@ func EstimatedInputTokens(request Request) int {
 	snapshot := request.Snapshot()
 	tokens := snapshot.EstimatedInputTokens
 	if tokens <= 0 {
-		tokens = estimatedTokens(len(request.body), snapshot.Input.Messages)
+		tokens = estimatedTokens(
+			max(len(request.body)-deferredSchemaBytes(snapshot.Input), 0),
+			snapshot.Input.Messages,
+		)
 	}
 	if info := snapshot.ModelInfo; info != nil && info.Capabilities.ContextWindow > 0 {
 		tokens = min(tokens, info.Capabilities.ContextWindow)
 	}
 	return tokens
+}
+
+// deferredSchemaBytes is the schema size of the tools in input that the
+// provider bills only by name and description: deferred tools the model
+// has not loaded. Their schemas are in the wire body but not in the
+// model's input until the model loads them.
+func deferredSchemaBytes(input Input) int {
+	n := 0
+	for _, d := range input.Tools {
+		if d.DeferLoading && !slices.Contains(input.OfferedLoadedTools, d.Name) {
+			n = addTokens(n, len(d.Schema))
+		}
+	}
+	return n
 }
 
 // EstimatedMessageTokens estimates the input tokens messages add to a
