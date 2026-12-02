@@ -311,6 +311,12 @@ returned 4,570 bytes of SVG: 824 image output tokens plus `svg_usage` of
 `missing_required_parameter`. A direct JSON edit request with SVG output on
 the same model also returned SVG, so Dashi allows SVG edits.
 
+On 2026-12-01, free metadata calls only: OpenAI `GET /v1/models/{id}`
+returned `"shutdown_date":"2026-12-01"` for `gpt-image-1-mini`,
+`gpt-image-1.5`, and `chatgpt-image-latest`, and "does not exist" for
+`gpt-image-1.5-2025-12-16`. xAI `/v1/video-generation-models` lists `video`
+input only for `grok-imagine-video`.
+
 ## Coding tools
 
 `workspace/live_test.go` runs an OpenAI agent that fixes a failing test in a
