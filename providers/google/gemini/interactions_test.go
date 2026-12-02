@@ -303,6 +303,25 @@ func TestInteractionsBadUsageKeepsContent(t *testing.T) {
 	}
 }
 
+// A dropped usage object keeps its grounding search count, and the cost
+// shows as partial because the token counts are gone.
+func TestInteractionsBadUsageKeepsSearchMeters(t *testing.T) {
+	_, client := newInteractionsServer(t, 200, `{"object":"interaction","model":"m","status":"completed",`+
+		`"steps":[{"type":"model_output","content":[{"type":"text","text":"Argentina won."}]}],`+
+		`"usage":{"total_input_tokens":-1,"total_output_tokens":2,"grounding_tool_count":[{"type":"google_search","count":2}]}}`)
+	result, _, err := interactionsCall(t, client, hello("m", false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := result.Usage
+	if u == nil || u.Requests[llm.MeterWebSearch] != 2 || u.Requests[llm.MeterGroundedPrompt] != 1 {
+		t.Fatalf("usage = %+v, want the search meters", u)
+	}
+	if u.InputTokens != 0 || u.OutputTokens != 0 || u.RequestsComplete {
+		t.Fatalf("usage = %+v, want no tokens and incomplete requests", u)
+	}
+}
+
 // A null usage on interaction.completed keeps the last status_update usage.
 func TestInteractionsNullUsageKeepsLiveUsage(t *testing.T) {
 	stream := "data: " + strings.Join([]string{

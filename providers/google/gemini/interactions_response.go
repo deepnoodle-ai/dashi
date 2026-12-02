@@ -108,11 +108,15 @@ func (wire interactionsCodec) decode(
 	if v.Model != "" {
 		r.Served = llm.ModelRef{Provider: wire.origin.Provider, Model: v.Model}
 	}
+	usageDropped := false
 	if v.Usage != nil {
 		// A usage object that fails its checks is dropped, as the stream
-		// drops one, so the content still reaches the caller.
+		// drops one, so the content still reaches the caller. Its meters
+		// are kept below.
 		if usage, err := v.Usage.normalize(); err == nil {
 			r.Usage = usage
+		} else {
+			usageDropped = true
 		}
 	}
 	hasCall := false
@@ -143,6 +147,11 @@ func (wire interactionsCodec) decode(
 	if r.Usage != nil {
 		recordMeters(r.Usage, meters)
 		r.Usage.RequestsComplete = terminalStatus(v.Status)
+	} else if usageDropped && len(meters) > 0 {
+		// The token counts are gone but the provider tool work is not. The
+		// usage keeps only the meters, and RequestsComplete stays false so
+		// the call's cost shows as partial instead of a complete zero.
+		r.Usage = &llm.Usage{Requests: meters}
 	}
 	if err := providercontent.DuplicateToolID(r.Message.Content); err != nil {
 		return r, providerhttp.Failure(wire.origin.Provider, llm.ErrorProtocol, "%w", err)
