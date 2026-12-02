@@ -11,10 +11,10 @@ mechanics. Wire shapes come from provider docs read 2026-12-02.
 
 | Package | Addition |
 |---|---|
-| `tool` | `Definition.DeferLoading bool` (`defer_loading`); `DeferLoading(set Toolset, opts ...DeferLoadingOption) Toolset`, which resolves `set` on each call and returns copies with the flag set, so MCP `Refresh` additions are deferred too. Part 3b: `Namespace{Name, Description}` and `Definition.Namespace` (`namespace`, omitzero); `WithNamespace(name, description string) DeferLoadingOption`. |
+| `tool` | `Definition.DeferLoading bool` (`defer_loading`); `DeferLoading(set Toolset, opts ...DeferLoadingOption) Toolset`, which resolves `set` on each call and returns copies with the flag set, so MCP `Refresh` additions are deferred too. Part 3b: `Namespace{Name, Description}` and `Definition.Namespace` (`namespace`, omitzero); `WithNamespace(name, description string) DeferLoadingOption`, which replaces any namespace. |
 | `mcp` | Part 3b: sets `Definition.Namespace` per server ([Namespaces](#namespaces)). |
 | `llm` | `FeatureToolSearch` (`tool_search`). `ContentLoadedTools` (`loaded_tools`) with `Content.LoadedTools []string` (the full set loaded before this message) and `LoadedToolsMessage(names []string) Message`. `Input.OfferedLoadedTools []string`: deferred tools in `Tools` that the model already loaded (empty in Dashi mode). `ProviderToolResult.LoadedTools []string`: tools loaded by this result. `RequestSnapshot.DeferLoadingIgnoredTools []string` (`defer_loading_ignored_tools`): tools sent in full although `DeferLoading` was set. |
-| root `dashi` | `SearchToolsTool = "dashi_search_tools"`; `ToolSearchMode` with `ToolSearchModeProvider` (`provider`) and `ToolSearchModeDashi` (`dashi`); `ModelFact.LoadedTools` (`loaded_tools`) and `ModelFact.ToolSearch` (`tool_search`); `WarningDeferLoadingIgnored` (`defer_loading_ignored`) and `WarningDeferredToolsDropped` (`deferred_tools_dropped`). Files `run_tool_search.go`, `history_loaded_tools.go`. |
+| root `dashi` | `SearchToolsTool = "dashi_search_tools"`; `ToolSearchMode` with `ToolSearchModeProvider` (`provider`) and `ToolSearchModeDashi` (`dashi`); `ModelFact.LoadedTools` (`loaded_tools`) and `ModelFact.ToolSearch` (`tool_search`); `WarningDeferLoadingIgnored` (`defer_loading_ignored`) and `WarningDeferredToolsDropped` (`deferred_tools_dropped`); part 3b: `WarningNamespaceMerged` (`namespace_merged`). Files `run_tool_search.go`, `history_loaded_tools.go`. |
 | `internal/toolsearch` | Short description, BM25 ranking over `tool.Definition`. No `dashi` types. |
 | `internal/providercontent` | Shared adapter rules: drop loaded-tools messages; keep or drop replayed search blocks. |
 | `providers/anthropic/messages` | Wire; `Config.ToolSearchVariant` (`ToolSearchVariantBM25` = `bm25`, the zero value; `ToolSearchVariantRegex` = `regex`). |
@@ -168,42 +168,45 @@ Anthropic, Gemini, and Grok adapters ignore `Definition.Namespace`
 `short_description`). Only deferred tools are grouped; other tools go
 flat.
 
-**Setting it.** `WithNamespace` sets every tool of the set. Otherwise
-`DeferLoading` fills an empty `Namespace.Name` with the **automatic
-name**: the longest prefix of every tool name that ends before `_` or
-`-`, given two or more tools and a prefix of two or more characters,
-else `other_tools`. `mcp` sets `Name` to the sanitized server name and
-`Description` to `serverInfo.description`, else `title`, else the short
-description of `instructions`. Names are validated like tool names.
+**Setting it.** `WithNamespace` sets every tool of the set, replacing
+any namespace; without it, `DeferLoading` leaves `Namespace` as it is,
+so plain tools stay flat. `mcp` sets `Name` to the sanitized configured
+server name and `Description` to `serverInfo.description`, else the
+short description of `instructions`, else empty. Names are validated
+like tool names. To split a server, two small `tool.Toolset` filters
+over it each go through `DeferLoading`; `mcp.md` shows it.
 
 **Root (step 4).** Tools with one namespace name form one namespace,
-placed at its first tool; the first nonempty description wins. A
+placed at its first tool; the first nonempty description wins, and two
+different nonempty descriptions add one `WarningNamespaceMerged`. On the
+wire copies, an empty description becomes the automatic description
+(PRD API): `name: short description` per tool, in order, joined by `; `,
+cut at an entry boundary within 500 characters with `; and N more.` A
 namespace named like an offered tool gets `_tools` appended (OpenAI
 gives a flat function a namespace equal to its name). Non-`auto` calls
 send no deferred tool, so no namespace.
 
 **Responses adapter.** A namespace is sent as
 `{"type":"namespace","name","description","tools":[...]}`, inner order
-kept, `defer_loading` on each inner function. An empty description
-becomes `Tools: a, b, c.`, cut at 300 characters with `and N more.` A
-name in `Input.OfferedLoadedTools` that no kept block loaded goes inside
-its namespace with the flag cleared. Decoding already flattens
-namespaces into `LoadedTools`. A `function_call` Dashi builds (not raw
-replay) for a namespaced tool sets `namespace`: live, without it the
-model repeated a call whose result it already had.
+kept, `defer_loading` on each inner function. A name in
+`Input.OfferedLoadedTools` that no kept block loaded goes inside its
+namespace with the flag cleared. Decoding already flattens namespaces
+into `LoadedTools`. A `function_call` Dashi builds (not raw replay) for
+a namespaced tool sets `namespace`: live, without it the model repeated
+a call whose result it already had.
 
 **Replay and handoff.** Calls bind by name (PRD R-7), so a foreign
 Responses call's `namespace` is familiar in `providercontent` and
 handoff drops it. The shared replay rule adds: a search pair is dropped
 (`omit_provider_tool_activity`) when a tool it loaded is in another
-namespace on this call, so a renamed group sends loaded tools in full.
+namespace on this call (a renamed `WithNamespace` or server), so loaded
+tools are sent in full.
 
-**Dashi search.** The description gives one line per namespace in place
-of its tools' lines, `crm: <description> Tools: crm_get, crm_list.`
-(names only when the description is empty); past 200 deferred tools, a
-count replaces the names. A namespace name in `names` lists its tools
-with short descriptions and loads none. BM25 adds the namespace name and
-description to each tool's text.
+**Dashi search** ignores namespaces: one line per tool, as before.
+
+**Size.** A 40-tool namespace lists for 391 input tokens (1,225 in
+full), but a search without a query loads all 40 (PRD Decisions), so
+`tools.md` advises under 10 tools per namespace.
 
 ## Records, Spend, estimate, tradeoffs
 
@@ -214,9 +217,10 @@ description to each tool's text.
   definitions are input tokens.
 - **Estimate (R-6).** `llm.EstimatedInputTokens` subtracts the `Schema`
   bytes of each wire tool flagged and not in `Input.OfferedLoadedTools`,
-  and its `Description` bytes too when it has a namespace; Dashi mode
-  needs nothing. Records need no new field: `ModelFact.Tools` carries
-  each definition's namespace.
+  and its `Description` bytes too when it has a namespace, then adds
+  each namespace's description once; Dashi mode needs nothing. Records
+  need no new field: `ModelFact.Tools` carries each definition's
+  namespace.
 - **Tradeoffs** (alternatives are in the PRD's Decisions). A non-`auto`
   call in provider mode changes the tools list and drops search blocks:
   it and the next call miss the cache. After handoff or compaction,
@@ -243,16 +247,20 @@ Each PRD use case gets a test, plus:
   Anthropic and Responses fixtures with deferred tools; decode and
   byte-exact replay of search blocks; dropping on handoff,
   non-`auto`, and a missing referenced tool; estimate.
-- **Namespaces:** automatic name cases; MCP namespace per server;
+- **Namespaces:** plain set stays flat; MCP namespace per server and
+  its description fallbacks; `WithNamespace` part of a server; automatic
+  description cut; same name merges, warning only for two descriptions;
   Responses fixture with namespaces, mixed loaded and unloaded tools,
   `namespace` on built calls; foreign call with a namespace; renamed
-  group drops the pair; Dashi listing and namespace `names`.
+  group drops the pair; Dashi search unchanged.
 - **Live (a few small calls):** Anthropic: search, load, call, cache read
   above zero, one `any` call with search blocks in history (no 400).
   OpenAI: the same plus 30 small tools deferred against not deferred,
-  both input token counts logged in `docs/dev/live-tests.md`. Part 3b:
-  the same 30 tools in three namespaces; load, call, and an `any` call
-  after a namespaced load; Anthropic to OpenAI handoff.
+  both input token counts logged in `docs/dev/live-tests.md`. Part 3b,
+  one run: the same 30 tools in full, flat, and in three namespaces;
+  load, call, and an `any` call after a namespaced load; right tool from
+  automatic descriptions; a 40-tool namespace's loads; Anthropic to
+  OpenAI handoff.
 
 ## Stacked PRs on `docs/tool-search-prd`
 
@@ -264,8 +272,9 @@ Each PRD use case gets a test, plus:
    `Config.ToolSearchVariant`, MCP connector, live check.
 3. **OpenAI provider search:** catalog, wire, live saving measurement.
    **3b. Namespaces** (#419), stacked on part 3: `tool` and `mcp`
-   names, Responses wire, replay rule, Dashi listing, estimate, live
-   check, `tools.md` and `mcp.md` (keep groups under 10 tools).
+   names, automatic description, Responses wire, replay rule,
+   estimate, live check, `tools.md` and `mcp.md` (keep groups under 10
+   tools; split a large server).
 4. **Grok and Meta** (#421, may move out).
 5. **Gemini Interactions** (#422), after gemini-interactions-chat merges
    (may move out).
