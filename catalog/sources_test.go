@@ -78,6 +78,8 @@ const (
 		"build-with-claude/citations"
 	anthropicTaskBudgets = "https://platform.claude.com/docs/en/" +
 		"build-with-claude/task-budgets"
+	anthropicToolSearch = "https://platform.claude.com/docs/en/" +
+		"agents-and-tools/tool-use/tool-search-tool"
 	openAIReasoningGuide = "https://developers.openai.com/api/docs/guides/" +
 		"reasoning#reasoning-effort"
 	bedrockErgoCard = "https://docs.aws.amazon.com/bedrock/latest/userguide/" +
@@ -194,6 +196,26 @@ var claimSources = []claimSource{
 		models:  append([]string{"claude-sonnet-5"}, claudeBudget...),
 		feature: llm.FeatureTaskBudget,
 		support: llm.SupportUnsupported,
+	},
+	{
+		// The supported-models list (both variants), read 2026-12-02.
+		url: anthropicToolSearch,
+		models: append([]string{
+			"claude-fable-5-2",
+			"claude-fable-5-1",
+			"claude-mythos-5-1",
+			"claude-fable-5",
+			"claude-mythos-5",
+			"claude-opus-5-5",
+			"claude-opus-5",
+			"claude-sonnet-5-5",
+			"claude-sonnet-5",
+			"claude-haiku-5-5",
+			"claude-opus-4-8",
+			"claude-opus-4-7",
+		}, claudeBudget...),
+		feature: llm.FeatureToolSearch,
+		support: llm.SupportSupported,
 	},
 	{
 		// The max and xhigh rows name these models.
