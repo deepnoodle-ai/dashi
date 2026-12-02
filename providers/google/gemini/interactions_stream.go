@@ -103,7 +103,7 @@ func (wire interactionsCodec) readStream(
 			maps.Copy(envelope, interaction)
 			if e.EventType == "interaction.completed" {
 				completed = true
-				if value, ok := interaction["usage"]; ok {
+				if value, ok := interaction["usage"]; ok && value != nil {
 					usage(value)
 				}
 			}

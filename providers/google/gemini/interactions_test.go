@@ -258,6 +258,76 @@ func TestInteractionsBudgetBecomesThinkingLevel(t *testing.T) {
 	}
 }
 
+func TestInteractionsRefusesEffortWithBudget(t *testing.T) {
+	client, err := gemini.NewInteractions(gemini.InteractionsConfig{APIKey: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := hello("gemini-4-hydrogen", false)
+	input.Settings.Reasoning = &llm.ReasoningSettings{Effort: "high", BudgetTokens: 2000}
+	if _, err := client.Prepare(t.Context(), input); err == nil ||
+		!strings.Contains(err.Error(), "choose reasoning effort or token budget") {
+		t.Fatalf("err = %v, want a refusal of effort with budget", err)
+	}
+}
+
+// A usage object that fails its checks is dropped; the content stays.
+func TestInteractionsBadUsageKeepsContent(t *testing.T) {
+	const badUsage = `"usage":{"total_input_tokens":-1,"total_output_tokens":2}`
+	complete := `{"id":"r1","object":"interaction","model":"m","status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"Hello"}]}],` + badUsage + `}`
+	stream := "data: " + strings.Join([]string{
+		`{"event_type":"interaction.created","interaction":{"id":"r1","object":"interaction","model":"m"}}`,
+		`{"event_type":"step.start","index":0,"step":{"type":"model_output","content":[{"type":"text","text":"Hel"}]}}`,
+		`{"event_type":"step.delta","index":0,"delta":{"type":"text","text":"lo"}}`,
+		`{"event_type":"step.stop","index":0}`,
+		`{"event_type":"interaction.completed","interaction":{"id":"r1","object":"interaction","model":"m","status":"completed",` + badUsage + `}}`,
+	}, "\n\ndata: ") + "\n\n"
+	for name, tc := range map[string]struct {
+		fixture string
+		stream  bool
+	}{
+		"complete": {complete, false},
+		"stream":   {stream, true},
+	} {
+		_, client := newInteractionsServer(t, 200, tc.fixture)
+		result, _, err := interactionsCall(t, client, hello("m", tc.stream))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := result.Message.Text(); got != "Hello" {
+			t.Fatalf("%s: text = %q, want Hello", name, got)
+		}
+		if result.Usage != nil {
+			t.Fatalf("%s: usage = %+v, want none", name, result.Usage)
+		}
+	}
+}
+
+// A null usage on interaction.completed keeps the last status_update usage.
+func TestInteractionsNullUsageKeepsLiveUsage(t *testing.T) {
+	stream := "data: " + strings.Join([]string{
+		`{"event_type":"interaction.created","interaction":{"id":"r1","object":"interaction","model":"m"}}`,
+		`{"event_type":"step.start","index":0,"step":{"type":"model_output","content":[{"type":"text","text":"Hello"}]}}`,
+		`{"event_type":"step.stop","index":0}`,
+		`{"event_type":"interaction.status_update","status":"in_progress","usage":{"total_input_tokens":3,"total_output_tokens":2}}`,
+		`{"event_type":"interaction.completed","interaction":{"id":"r1","object":"interaction","model":"m","status":"completed","usage":null}}`,
+	}, "\n\ndata: ") + "\n\n"
+	_, client := newInteractionsServer(t, 200, stream)
+	_, deltas, err := interactionsCall(t, client, hello("m", true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var last *llm.Usage
+	for _, d := range deltas {
+		if d.Kind == llm.DeltaUsage {
+			last = d.Usage
+		}
+	}
+	if last == nil || last.OutputTokens != 2 {
+		t.Fatalf("last usage delta = %+v, want the status_update usage", last)
+	}
+}
+
 func TestInteractionsDecodeText(t *testing.T) {
 	_, client := newInteractionsServer(t, 200, "text.json")
 	result, _, err := interactionsCall(t, client, hello("gemini-3.1-flash-lite", false))

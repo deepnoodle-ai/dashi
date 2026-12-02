@@ -109,11 +109,11 @@ func (wire interactionsCodec) decode(
 		r.Served = llm.ModelRef{Provider: wire.origin.Provider, Model: v.Model}
 	}
 	if v.Usage != nil {
-		usage, err := v.Usage.normalize()
-		if err != nil {
-			return r, providerhttp.Failure(wire.origin.Provider, llm.ErrorProtocol, "%w", err)
+		// A usage object that fails its checks is dropped, as the stream
+		// drops one, so the content still reaches the caller.
+		if usage, err := v.Usage.normalize(); err == nil {
+			r.Usage = usage
 		}
-		r.Usage = usage
 	}
 	hasCall := false
 	meters := map[string]int{}

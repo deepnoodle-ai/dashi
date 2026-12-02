@@ -61,6 +61,8 @@ func budgetThinkingLevel(budget int) string {
 // budgetLevel replaces a reasoning token budget with a thinking level and
 // returns the requested settings, or nil when input has no budget. The
 // strict policy refuses a budget instead, since no level bounds tokens.
+// Input with both an effort and a budget never reaches here: Prepare's
+// input.Validate refuses it.
 func (p *InteractionsClient) budgetLevel(
 	input llm.Input,
 ) (llm.Input, *llm.ReasoningSettings, error) {
