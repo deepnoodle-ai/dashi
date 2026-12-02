@@ -80,6 +80,8 @@ const (
 		"build-with-claude/task-budgets"
 	anthropicToolSearch = "https://platform.claude.com/docs/en/" +
 		"agents-and-tools/tool-use/tool-search-tool"
+	openAIToolSearch = "https://developers.openai.com/api/docs/guides/" +
+		"tools-tool-search"
 	openAIReasoningGuide = "https://developers.openai.com/api/docs/guides/" +
 		"reasoning#reasoning-effort"
 	bedrockErgoCard = "https://docs.aws.amazon.com/bedrock/latest/userguide/" +
@@ -214,6 +216,22 @@ var claimSources = []claimSource{
 			"claude-opus-4-8",
 			"claude-opus-4-7",
 		}, claudeBudget...),
+		feature: llm.FeatureToolSearch,
+		support: llm.SupportSupported,
+	},
+	{
+		// "Only gpt-5.4 and later models support tool_search" in the
+		// Responses API; each model page's Supported tools list names
+		// tool_search (read 2026-12-02; gpt-5.4-nano and gpt-5.5-pro do
+		// not list it).
+		url: openAIToolSearch,
+		models: []string{
+			"gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol",
+			"gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna", "gpt-5.6",
+			"gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.6-cyber",
+			"gpt-daybreak-blue-latest", "gpt-daybreak-red-latest", "gpt-5.5",
+			"gpt-5.4", "gpt-5.4-pro", "gpt-5.4-mini",
+		},
 		feature: llm.FeatureToolSearch,
 		support: llm.SupportSupported,
 	},

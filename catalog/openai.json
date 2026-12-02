@@ -26,6 +26,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
@@ -85,6 +86,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
@@ -144,6 +146,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
@@ -204,6 +207,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
@@ -263,6 +267,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
@@ -323,6 +328,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
@@ -383,6 +389,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
@@ -444,6 +451,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
@@ -505,6 +513,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
@@ -566,6 +575,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
@@ -627,6 +637,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
@@ -687,6 +698,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "max_tokens": "supported",
@@ -727,6 +739,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "max_tokens": "supported",
@@ -778,6 +791,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "max_tokens": "supported",
@@ -819,6 +833,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
@@ -940,6 +955,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
@@ -1001,6 +1017,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "reasoning_effort": "supported",
           "max_tokens": "supported",
@@ -1058,6 +1075,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",
           "reasoning_effort": "supported",
