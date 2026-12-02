@@ -103,8 +103,10 @@ The developer runs a session of several turns with local tool calls,
 reasoning, and Google Search on the Interactions client.
 
 Acceptance:
-- [ ] Each request carries the full history as steps. Model steps are
-      the bytes Google sent, signatures included. No call returns 400.
+- [ ] Each request carries the full history as steps. Model steps
+      replay under the spec's guarantee (section 5): Google's bytes from a
+      complete call, equal JSON from a stream, signatures included. No
+      call returns 400.
 - [ ] A session that started on `gemini.New`, Anthropic, or OpenAI
       continues on the Interactions client with no 400. Text, tool calls,
       and tool results carry over; reasoning and Google-run tool activity
@@ -112,7 +114,8 @@ Acceptance:
       recorded content change. Tool calls without an Interactions
       signature follow the rule in "Replay and history".
 - [ ] A session continues from Interactions to another provider the same
-      way.
+      way. An unknown step that is not tool activity (UC-5) blocks the
+      handoff: Prepare fails with an error that names the step type.
 - [ ] A host replays a recorded Turn and gets the same facts.
 
 ### UC-3: Reasoning and structured output
@@ -121,9 +124,10 @@ Acceptance:
 - [ ] `Reasoning.Effort` sends `thinking_level`, fitted to the model's
       levels as on `generateContent`. `ReasoningSummary` sends
       `thinking_summaries` `auto` or `none`.
-- [ ] `Reasoning.BudgetTokens` sends the nearest `thinking_level` (table in
-      the spec), fitted to the model's levels, with a reasoning adjustment
-      that records the budget and the level sent.
+- [ ] `Reasoning.BudgetTokens` sends a `thinking_level` by the
+      [spec's budget rule](../design/gemini-interactions-chat.md#2-request-building),
+      with a reasoning adjustment that records the budget and the level
+      sent.
 - [ ] `Temperature` is omitted with an adjustment, because Interactions
       has no such field.
 - [ ] A Start with `OutputSchema` completes through `dashi_submit_output`,
@@ -156,7 +160,7 @@ Acceptance:
       use / result with `Type` set to the step type. `Name` is the step's
       own `name` field when present, else `<name>`. Any other unknown
       step records as opaque content. Neither fails the call.
-- [ ] Both replay to the same destination byte for byte.
+- [ ] Both replay to the same destination under the spec's guarantee.
 - [ ] On handoff to another destination, unknown provider tool activity is
       omitted with a content change. Unknown opaque content keeps today's
       rule: Prepare refuses it.
@@ -175,7 +179,8 @@ Acceptance:
 
 - Dashi owns history. Each request sends every earlier message as steps:
   user messages as `user_input`, tool results as `function_result`, and
-  each model step as Google sent it.
+  each model step as Google sent it (JSON-equal when streamed; see the
+  spec's section 5 for the guarantee).
 - Edited text or arguments drop the private bytes only where no signature
   depends on them, as on `generateContent`. An edited signed step fails
   Prepare with a message that says to remove its replay data.
@@ -183,11 +188,9 @@ Acceptance:
   portable content carries over, reasoning and provider tool activity are
   omitted and recorded, unknown opaque content is refused.
 - **Tool calls without an Interactions signature** (from `gemini.New` or
-  another provider) are sent as plain `function_call` steps. Google's
-  Interactions docs say function calls carry no signature; signatures live
-  on `thought` and Google-run tool steps. If the live check shows that
-  Google wants one, the client adds Google's documented validator-skip
-  signature to those steps only. Either way the turn does not fail.
+  another provider) go as plain `function_call` steps, or with Google's
+  validator-skip signature if the live check needs it (spec section 5).
+  Either way the turn does not fail.
 
 ## Requirements
 
@@ -235,19 +238,18 @@ Acceptance:
   retention, and broken chains. Rejected: a `Store` field.
 - **Raw HTTP, not the Go SDK's Interactions client.** The pinned SDK lacks
   new step types, re-bills on automatic continuation, and fails a whole
-  response on one unknown value. Byte-exact replay needs raw bytes.
+  response on one unknown value. Replay needs Google's own step JSON.
 - **Default endpoint `/v1beta`.** The main purpose of this path is tool
-  retrieval, which is on `/v1beta` only, and Dashi is pre-release. A `/v1`
-  endpoint works through `Endpoint`. The guide says the default is beta.
-- **Vertex through the existing settings.** `InteractionsConfig` has the
-  same `Vertex`, `Project`, `Location`, and `CredentialScope` fields as
-  `gemini.Config`, and reuses its host and ADC code. The effort is small.
+  retrieval, which is on `/v1beta` only, and Dashi is pre-release.
+  `Endpoint` selects `/v1`; the guide says the default is beta.
+- **Vertex through the existing settings** (UC-1), reusing `gemini.New`'s
+  host and ADC code. The effort is small.
 - **Generic server tool steps.** Any `_call`/`_result` step pair is
   provider tool activity, so a session can move to another provider.
   Rejected: opaque for all unknown steps, which would block handoff.
-- **Adjust what Interactions lacks.** A reasoning budget becomes the
-  nearest thinking level; temperature is omitted. Both are recorded, so
-  agents keep running. Rejected: failing the request.
+- **Adjust what Interactions lacks.** A reasoning budget becomes a
+  thinking level by the spec's budget rule; temperature is omitted. Both
+  are recorded, so agents keep running. Rejected: failing the request.
 - **No long output.** `max_output_tokens` is fitted to the catalog limit,
   so `requires_continuation` occurs only past it.
 - **Text-only tool results, sent as a content list**, because a bare list
@@ -277,9 +279,8 @@ pass unchanged.
   `include_server_side_tool_invocations` (python-genai#2761). The
   `MultiTurnReplay` probe covers this mix; the request sends the field if
   Google needs it.
-- Docs disagree on signatures on `function_call`. Byte-exact replay of
-  every model step covers both readings.
-- Prices may differ by API; the catalog check compares before release.
+- Docs disagree on signatures on `function_call`. Replaying each model
+  step's own JSON covers both readings.
 - Vertex Interactions is newer; a manual check runs where ADC is set up.
 
 No question blocks the build.

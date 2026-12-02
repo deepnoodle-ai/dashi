@@ -6,10 +6,9 @@
 
 ## Context
 
-Google ships its new agent features, first tool retrieval, on the
-Interactions API only. This spec adds a second Gemini model client that
-speaks Interactions with raw HTTP, as `openai/responses` does. The PRD
-holds the product decisions; wire facts come from
+This spec adds a second Gemini model client that speaks the Interactions
+API with raw HTTP, as `openai/responses` does. The PRD holds the problem
+and the product decisions; wire facts come from
 https://ai.google.dev/api/interactions-api (read 2026-12-02).
 
 ## Proposal
@@ -45,7 +44,7 @@ type InteractionsConfig struct {
 func NewInteractions(config InteractionsConfig) (*InteractionsClient, error)
 ```
 
-Field comments copy `Config`'s. The Vertex endpoint is
+The Vertex endpoint is
 `https://{vertexHost(location)}/v1/projects/{p}/locations/{l}/interactions`.
 With Vertex and no `Client`, `vertexTransport` wraps the default transport
 with `httptransport.AddAuthorizationMiddleware` and the quota-project
@@ -92,17 +91,22 @@ Prepare runs `providercontent.Adapt`, then `Fit`, then encodes, then
 bound by the existing `boundTo` rule, so one constructor serves both
 clients. The tools keep recording `google.generate_content`; a later tool
 that only Interactions knows records `InteractionsAPI`, and `gemini.New`
-refuses it through its existing API check. Under `auto` with both Google
-tools and functions, `tool_choice` is omitted, because Google's default
-there is `validated` and `auto` is refused. Parallel tools, native
+refuses it through its existing API check. Only this request-building
+check reads a tool's `API`; replay and handoff compare the content's
+replay origin, which records the client's API. Under `auto` with both
+Google tools and functions, `tool_choice` is omitted, because Google's
+default there is `validated` and `auto` is refused. Parallel tools, native
 `OutputSchema`, citation input, and image detail are refused as on
 `generateContent`.
 
-**Budget to level.** Google documents no thresholds, so Dashi owns them.
-A budget maps to the first row that holds it; `Fit` then moves the level
-to the model's nearest accepted one. The client always records an
-`AdjustmentClamp` on `SettingReasoning` with the budget as `Requested`
-and the level as `Effective`, because a level does not bound tokens.
+**Budget to level.** This is the one rule; the PRD links here. Google
+documents no thresholds, so Dashi owns this table. A budget gets the level
+of the first column whose limit is at or above it: 1,024 gives `minimal`,
+2,000 gives `low`, 40,000 gives `xhigh`. It is not the level whose limit is
+nearest by value. `Fit` then moves that level to the model's nearest
+supported level. The client always records an `AdjustmentClamp` on
+`SettingReasoning` with the budget as `Requested` and the level sent as
+`Effective`, because a level does not bound tokens.
 
 | Budget tokens | ≤ 1,024 | ≤ 4,096 | ≤ 16,384 | ≤ 32,768 | larger |
 |---|---|---|---|---|---|
@@ -114,7 +118,8 @@ One wire step becomes one `llm.Content` with `Replay` unit
 `llm.OpaqueUnitItem`, except `model_output`, whose content blocks each
 become one `llm.Content` with unit `llm.OpaqueUnitContentBlock` (Dashi's
 message content is block-level). Adjacent `model_output` blocks regroup
-into one step on replay, which is safe because they carry no signature.
+into one step on replay, which is safe because they carry no signature
+(section 5 states the replay guarantee).
 
 | Step | Content |
 |---|---|
@@ -164,14 +169,20 @@ emits `llm.Delta.Index` from that map, as `stream.go` does for parts, so
 live updates line up with the final message (`FinalFactsAgree`).
 
 **Replay bytes from a stream** are the marshalled buffer, not Google's
-literal bytes, because a stream never sends a whole step. A fixture test
-proves that a streamed step and the same non-streamed step are equal JSON.
+literal bytes, because a stream never sends a whole step (section 5).
 
 ### 5. Replay
 
 `checkInteractionsReplay` (in `internal/providercontent`) mirrors the
 Responses rules:
 
+- **Guarantee.** A step from a complete (non-streamed) call replays as
+  Google's bytes. A step from a stream replays as JSON equal to the step
+  Google would return, not byte-equal. Adjacent `model_output` blocks
+  replay as one `model_output` step, so two adjacent unsigned
+  `model_output` steps from Google go back as one; every other step type
+  keeps Google's boundaries. A fixture test proves that a
+  streamed call and the same complete call replay as equal JSON.
 - **Same origin** (provider, `google.interactions`, model, scope): send
   `Replay.Raw` unchanged. Known steps check that the display copy is
   unedited. Edited `model_output` text drops the replay and sends the
@@ -205,15 +216,15 @@ For a step type the client does not name:
   a non-empty string, else `<name>`. `ServerName` comes from `server_name`.
 - `<name>_result` becomes `ProviderToolResult{CallID: call_id, Type,
   IsError: is_error}`; text items in `result` become `Output` blocks.
-- Both keep the raw step as `Replay` (unit item) and replay byte for byte.
+- Both keep the raw step as `Replay` (unit item) and replay under the
+  section 5 guarantee.
 - Each `<name>_call` counts one `llm.UnrecognizedMeter(type)`, so it shows
   as unpriced, not free, until a track prices it.
 - Anything else becomes `ContentOpaque{Type: step type}` and replays only
   to the same origin.
 
-The tool-search track adds the request side (`{"type":"tool_search"}`,
-`defer_loading`), a display name, and a zero price for its meter. It
-changes nothing here. `coordination-tool-search.md` in the notes says so.
+The tool-search track adds the request side, a display name, and a zero
+price for its meter, and changes nothing here.
 
 ### 7. Usage, meters, and catalog
 
@@ -225,9 +236,8 @@ changes nothing here. `coordination-tool-search.md` in the notes says so.
 | `ReasoningTokens` | `total_thought_tokens` |
 | `ToolUseInputTokens` | `total_tool_use_tokens` |
 
-This is `generateContent`'s rule with new names. Cache writes stay
-unavailable. Meters come from steps: each non-empty query in
-`google_search_call.arguments.queries` is one `MeterWebSearch`, and a
+This is `generateContent`'s rule with new names. Meters come from steps:
+each non-empty query in `google_search_call.arguments.queries` is one `MeterWebSearch`, and a
 response with a search is one `MeterGroundedPrompt`; when the steps carry
 no queries, `grounding_tool_count` for `google_search` is used instead.
 Each `url_context_result` entry is one `MeterURLContext`; each
@@ -263,37 +273,31 @@ and media. 429 codes (`rate_limit_exceeded`, `quota_exceeded`) map to
   through one table of constructors.
 - **Example**: `ExampleNewInteractions` runs a turn against an
   `httptest` server that serves a fixture, with checked output.
-- **Live** (build tag `live`, a few small calls): `AgentTurn`,
-  `StructuredOutput`, `LiveFinalFacts`, `LiveErrorReasons`, and two new
-  probes. `MultiTurnReplay`: three turns with a tool call, reasoning, and
-  Google Search. `ForeignHistory`: a `gemini.New` turn with a tool call,
-  continued on Interactions, plus the unsigned-call check in section 5.
-  A Vertex smoke test runs only when `GOOGLE_CLOUD_PROJECT` and ADC exist.
+- **Live** (build tag `live`, a few small calls): the probes in the PRD's
+  Success section; `ForeignHistory` also runs the unsigned-call check in
+  section 5. A Vertex smoke test runs only when `GOOGLE_CLOUD_PROJECT` and
+  ADC exist.
 
 ### 10. PR plan
 
 Two implementation PRs, stacked on the PRD branch:
 
-1. `feat(gemini): run chat on the Interactions API`: the API-key client,
-   request, response, stream, replay, passthrough, catalog, meters, error
-   reasons, tests, the example, `docs/guides` (model calls, tools,
-   packages), and the CHANGELOG entry.
+1. `feat(gemini): run chat on the Interactions API`: sections 1-9 for the
+   API-key client, with guides and the CHANGELOG entry (PRD R-5).
 2. `feat(gemini): Interactions on Vertex AI and in the CLI`: the Vertex
    fields, `vertexTransport` (with `sdk.go` moved onto it), the CLI `api`
    value, and guide lines for both.
 
 ## Alternatives considered
 
-The PRD rejects go-genai's Interactions client and an API switch on
-`gemini.Config`. Design-level options:
+Product-level alternatives are in the PRD's Decisions. Design-level:
 
 - **One `llm.Content` per `model_output` step**, holding all its blocks.
   Exact step bytes, but Dashi content is one block, so text and images in
   one step would need a new content shape. Regrouping is safe without
   signatures.
-- **Shared codec with `generateContent`.** The two wire shapes differ in
-  every field name and in where signatures live; a shared layer would be
-  a translation table with two exceptions per row.
+- **Shared codec with `generateContent`.** The wire shapes differ in
+  every field name and in where signatures live.
 
 ## Tradeoffs and consequences
 
@@ -301,17 +305,10 @@ The PRD rejects go-genai's Interactions client and an API switch on
 - Streamed replay bytes are rebuilt, so a Google field that arrives only
   in an unusual delta could be missed. The field-by-field merge and the
   equality fixture limit this.
-- The default endpoint is beta and can change under users; the guide
-  says so and `Endpoint` selects `/v1`.
 - Dashi's budget thresholds guess at Google's own mapping.
 
 ## Open questions
 
-- Does mixing Google tools with functions need
-  `include_server_side_tool_invocations`, and where does it go on
-  Interactions? Part 1's `MultiTurnReplay` probe decides; add it only if
-  Google asks.
-- Plain or skip-signature foreign calls? Decided by the part 1 live check
-  (section 5).
-- Do Interactions prices match `generateContent`? Checked before part 1
-  merges.
+The PRD's risks list them. Part 1's live probes decide
+`include_server_side_tool_invocations` and plain versus skip-signature
+foreign calls (section 5); prices are compared before part 1 merges.
