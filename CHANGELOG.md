@@ -20,6 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **OpenAI tool search:** GPT-5.4 and later on Responses run hosted tool
   search over deferred functions (`defer_loading`, `tool_search`); Chat
   Completions, Grok, and Meta keep Dashi's search.
+- **Tool namespaces:** `tool.Namespace` and `tool.WithNamespace` group deferred
+  tools; each MCP server is one. OpenAI Responses shows only the group's name
+  and description until it loads tools (30 short tools: 444 vs 1,250 tokens).
 
 ### Fixed
 
