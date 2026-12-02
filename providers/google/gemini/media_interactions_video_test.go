@@ -60,6 +60,39 @@ func TestOmniFlashPreviewIsShutDown(t *testing.T) {
 	}
 }
 
+func TestOmni11RecordsRoutingTo12(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+	p := newInteractionsFixture(t, server)
+	request, err := p.PrepareVideo(t.Context(), media.VideoInput{
+		Model:  "gemini-omni-1.1-flash",
+		Prompt: []content.Block{content.TextBlock("a scene")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Model string `json:"model"`
+	}
+	if err := json.Unmarshal(request.Body(), &body); err != nil ||
+		body.Model != "gemini-omni-1.1-flash" {
+		t.Fatalf("requested model was not sent as asked: %s, %v", request.Body(), err)
+	}
+	adjustments := request.Snapshot().Adjustments
+	if len(adjustments) != 1 || adjustments[0].Setting != "model" ||
+		adjustments[0].Effective != "gemini-omni-1.2-flash" ||
+		!strings.Contains(adjustments[0].Reason, "2026-12-03") {
+		t.Fatalf("adjustments = %#v", adjustments)
+	}
+	current, err := p.PrepareVideo(t.Context(), media.VideoInput{
+		Model:  "gemini-omni-1.2-flash",
+		Prompt: []content.Block{content.TextBlock("a scene")},
+	})
+	if err != nil || len(current.Snapshot().Adjustments) != 0 {
+		t.Fatalf("1.2 adjustments = %#v, %v", current.Snapshot().Adjustments, err)
+	}
+}
+
 // omniBody is the part of a prepared Omni body that the mapping tests read.
 type omniBody struct {
 	Input []struct {

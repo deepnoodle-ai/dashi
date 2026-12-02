@@ -29,6 +29,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **xAI video edit and extension require `grok-imagine-video`**; the 1.5
   models fail before sending. `DisableAudio` now works on classic
   `grok-imagine-video` too.
+- **`gemini-omni-1.1-flash` records a model adjustment** (a warning): Google
+  serves it with `gemini-omni-1.2-flash` from 2026-12-03.
 
 ### Removed
 
