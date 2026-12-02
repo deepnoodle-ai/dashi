@@ -584,6 +584,95 @@ func TestInteractionsForeignHistory(t *testing.T) {
 	}
 }
 
+const textAndCall = `{"object":"interaction","model":"gemini-3.8-flash","status":"requires_action","steps":[{"type":"thought","signature":"sig-1","summary":[{"type":"text","text":"Check the weather."}]},{"type":"model_output","content":[{"type":"text","text":"Let me check."}]},{"type":"function_call","id":"call_abc","name":"get_weather","arguments":{"city":"Paris"},"signature":"sig-2"}],"usage":{"total_input_tokens":3,"total_output_tokens":3}}`
+
+// A session leaves Interactions in the middle of a tool loop. gemini.New and
+// OpenAI Responses both accept the text and the open tool call; gemini.New
+// sends the call with Google's skip value, which Gemini 3 requires.
+func TestInteractionsHandoffToOtherClients(t *testing.T) {
+	_, source := newInteractionsServer(t, 200, textAndCall)
+	input := hello("gemini-3.8-flash", false)
+	input.Tools = []tool.Definition{weatherTool}
+	result, _, err := interactionsCall(t, source, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := llm.Input{
+		Model:         "gemini-3.8-flash",
+		Tools:         []tool.Definition{weatherTool},
+		ContentPolicy: llm.ContentPolicy{UnreplayableReasoning: llm.ReasoningOmit, ForeignProviderToolActivity: llm.ProviderToolOmit},
+		Messages: []llm.Message{
+			llm.UserMessage(llm.Text("hello")),
+			result.Message,
+			llm.UserMessage(llm.Content{Kind: llm.ContentToolResult, ToolResult: &llm.ToolResult{CallID: "call_abc", Output: tool.TextOutput("sunny")}}),
+		},
+	}
+
+	var sent []byte
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent, _ = io.ReadAll(r.Body)
+		_, _ = io.WriteString(w, `{"candidates":[{"content":{"role":"model","parts":[{"text":"Sunny."}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":2,"totalTokenCount":5}}`)
+	}))
+	t.Cleanup(server.Close)
+	generate, err := gemini.New(gemini.Config{
+		Provider: "google",
+		APIKey:   "test",
+		Endpoint: server.URL + "/v1beta/models/{model}:generateContent",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer, _, err := interactionsCall(t, generate, next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer.Message.Text() != "Sunny." {
+		t.Fatalf("answer = %q", answer.Message.Text())
+	}
+	var body struct {
+		Contents []struct {
+			Parts []json.RawMessage `json:"parts"`
+		} `json:"contents"`
+	}
+	if err := json.Unmarshal(sent, &body); err != nil || len(body.Contents) != 3 {
+		t.Fatalf("body = %s", sent)
+	}
+	want := []string{
+		`{"text":"Let me check."}`,
+		`{"functionCall":{"args":{"city":"Paris"},"id":"call_abc","name":"get_weather"},"thoughtSignature":"skip_thought_signature_validator"}`,
+	}
+	model := body.Contents[1].Parts
+	if len(model) != len(want) {
+		t.Fatalf("model parts = %s", sent)
+	}
+	for i := range want {
+		if string(model[i]) != want[i] {
+			t.Fatalf("model part %d = %s\nwant %s", i, model[i], want[i])
+		}
+	}
+	if !strings.Contains(string(body.Contents[2].Parts[0]), `"functionResponse"`) {
+		t.Fatalf("tool result = %s", body.Contents[2].Parts[0])
+	}
+
+	other, err := responses.New(responses.Config{APIKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next.Model = "gpt-5.5"
+	request, err := other.Prepare(t.Context(), next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{`"Let me check."`, `"type":"function_call"`, `"type":"function_call_output"`, `"call_id":"call_abc"`} {
+		if !strings.Contains(string(request.Body()), part) {
+			t.Fatalf("Responses body lacks %s: %s", part, request.Body())
+		}
+	}
+	if strings.Contains(string(request.Body()), "sig-") {
+		t.Fatalf("Responses body carries a Gemini signature: %s", request.Body())
+	}
+}
+
 const unknownSteps = `{"object":"interaction","model":"gemini-4-hydrogen","status":"completed","steps":[{"type":"tool_search_call","id":"ts1","arguments":{"function_names":["get_weather"]},"signature":"s1"},{"type":"tool_search_result","call_id":"ts1","result":[{"type":"function","name":"get_weather"}],"signature":"s2"},{"type":"weird_step","payload":1},{"type":"model_output","content":[{"type":"text","text":"ok"}]}],"usage":{"total_input_tokens":3,"total_output_tokens":1}}`
 
 func TestInteractionsUnknownSteps(t *testing.T) {

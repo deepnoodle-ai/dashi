@@ -825,12 +825,16 @@ func (wire codec) encodeContent(
 			name:          c.ToolCall.Name,
 			providerHasID: true,
 		}
+		// A call without its own Gemini part, from another destination or
+		// edited, carries Google's skip value. Without it, Gemini 3 models
+		// refuse history whose current turn holds an unsigned call.
 		return map[string]any{
 			"functionCall": map[string]any{
 				"id":   c.ToolCall.ID,
 				"name": c.ToolCall.Name,
 				"args": args,
 			},
+			"thoughtSignature": skipSignature,
 		}, nil
 	case llm.ContentToolResult:
 		ref, ok := names[c.ToolResult.CallID]

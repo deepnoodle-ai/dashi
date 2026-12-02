@@ -15,6 +15,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `llm.Client` (`google.interactions`) with streaming, tools, signed replay,
   citations, and Spend. Gemini tool calls can now move to another destination.
 
+### Fixed
+
+- **`gemini.New` accepts tool calls from another client**: it sends them with
+  Google's skip signature, so a tool loop can move from Interactions or
+  another provider without a 400.
+
 ## [0.25.0] - 2026-12-01
 
 ### Added

@@ -148,8 +148,9 @@ func TestLiveInteractionsMultiTurnReplay(t *testing.T) {
 	}
 }
 
-// ForeignHistory: a tool call made on gemini.New continues on Interactions.
-// DASHI_LIVE_AGENT_TEST=1; two small paid calls.
+// ForeignHistory: a tool call made on gemini.New continues on Interactions,
+// and a tool call made on Interactions continues on gemini.New, which sends
+// it with Google's skip value. DASHI_LIVE_AGENT_TEST=1; four small paid calls.
 func TestLiveInteractionsForeignHistory(t *testing.T) {
 	interactions, modelName := liveInteractionsAgent(t)
 	generate, err := gemini.New(gemini.Config{CapabilityPolicy: llm.CapabilityAdjust})
@@ -174,5 +175,21 @@ func TestLiveInteractionsForeignHistory(t *testing.T) {
 	result, _ := liveCall(t, interactions, input)
 	if !strings.Contains(result.Message.Text(), "21") {
 		t.Fatalf("answer = %q", result.Message.Text())
+	}
+
+	// The reverse: the tool call is still open when the session moves.
+	input.Settings.ToolChoice = &llm.ToolChoice{Mode: llm.ToolChoiceAny}
+	input.Messages = []llm.Message{llm.UserMessage(llm.Text(
+		"What is the weather in Rome? Use the tool.",
+	))}
+	first, messages = liveCall(t, interactions, input)
+	if len(messages) != 3 {
+		t.Fatalf("Interactions did not call the tool: %+v", first.Message.Content)
+	}
+	input.Messages = messages
+	input.Settings.ToolChoice = nil
+	result, _ = liveCall(t, generate, input)
+	if !strings.Contains(result.Message.Text(), "21") {
+		t.Fatalf("answer on gemini.New = %q", result.Message.Text())
 	}
 }
