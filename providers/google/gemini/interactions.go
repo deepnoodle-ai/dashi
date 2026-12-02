@@ -3,6 +3,7 @@ package gemini
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -35,8 +36,10 @@ type InteractionsConfig struct {
 	// Project defaults to GOOGLE_CLOUD_PROJECT and is required with Vertex.
 	Project string
 	// Location defaults to GOOGLE_CLOUD_LOCATION, then GOOGLE_CLOUD_REGION,
-	// then "global". Interactions on Vertex runs only in global, us, and eu;
-	// any other location fails NewInteractions.
+	// then "global". Interactions on Vertex runs only in global, us, and eu.
+	// A us-* or europe-* region is sent to us or eu, and each request records
+	// that as a location adjustment with a warning; any other location fails
+	// NewInteractions.
 	Location string
 	// CredentialScope names the credential principal in replay origins
 	// without storing the credential. It defaults to "project:" + Project.
@@ -74,6 +77,9 @@ type InteractionsClient struct {
 	client providerhttp.Client
 	// auth attaches Dashi's ADC token on Vertex; nil otherwise.
 	auth *vertexAuth
+	// location records a Vertex region sent to its multi-region, so every
+	// request warns about it; nil otherwise.
+	location *llm.Adjustment
 }
 
 var _ llm.Client = (*InteractionsClient)(nil)
@@ -85,6 +91,7 @@ var _ llm.Client = (*InteractionsClient)(nil)
 func NewInteractions(config InteractionsConfig) (*InteractionsClient, error) {
 	defaultEndpoint := DefaultInteractionsEndpoint
 	defaultProvider := "google"
+	var location *llm.Adjustment
 	if config.Vertex {
 		if config.APIKey != "" {
 			return nil, errors.New("gemini: Vertex Interactions uses Application Default Credentials; remove APIKey")
@@ -93,16 +100,10 @@ func NewInteractions(config InteractionsConfig) (*InteractionsClient, error) {
 		if config.Project == "" {
 			return nil, errors.New("gemini: Vertex Interactions requires a project: set Project or GOOGLE_CLOUD_PROJECT")
 		}
-		config.Location = cmp.Or(
-			config.Location,
-			os.Getenv("GOOGLE_CLOUD_LOCATION"),
-			os.Getenv("GOOGLE_CLOUD_REGION"),
-			"global",
-		)
-		switch config.Location {
-		case "global", "us", "eu":
-		default:
-			return nil, fmt.Errorf("gemini: Vertex Interactions runs only in the global, us, and eu locations, not %q", config.Location)
+		var err error
+		config.Location, location, err = interactionsLocation(config.Location)
+		if err != nil {
+			return nil, err
 		}
 		config.CredentialScope = cmp.Or(config.CredentialScope, "project:"+config.Project)
 		defaultEndpoint = "https://" + vertexHost(config.Location) + "/v1" + vertexInteractionsPath(config)
@@ -172,11 +173,53 @@ func NewInteractions(config InteractionsConfig) (*InteractionsClient, error) {
 		public,
 		"GEMINI_API_KEY or GOOGLE_API_KEY",
 	)
-	p := &InteractionsClient{client: client}
+	p := &InteractionsClient{client: client, location: location}
 	if config.Vertex && config.Client == nil {
 		p.auth = newVertexAuth()
 	}
 	return p, nil
+}
+
+// interactionsLocation resolves the Vertex location. Interactions runs only
+// in global, us, and eu, so a us-* or europe-* region becomes its
+// multi-region, returned as an adjustment to record on each request. Any
+// other value fails, naming where it came from.
+func interactionsLocation(configured string) (string, *llm.Adjustment, error) {
+	value, source := configured, "Location"
+	for _, name := range []string{"GOOGLE_CLOUD_LOCATION", "GOOGLE_CLOUD_REGION"} {
+		if value != "" {
+			break
+		}
+		value, source = os.Getenv(name), name
+	}
+	var effective string
+	switch {
+	case value == "":
+		return "global", nil, nil
+	case value == "global" || value == "us" || value == "eu":
+		return value, nil, nil
+	case strings.HasPrefix(value, "us-"):
+		effective = "us"
+	case strings.HasPrefix(value, "europe-"):
+		effective = "eu"
+	default:
+		return "", nil, fmt.Errorf(
+			"gemini: Vertex Interactions runs only in the global, us, and eu locations; %s is %q",
+			source, value,
+		)
+	}
+	requested, _ := json.Marshal(value)
+	sent, _ := json.Marshal(effective)
+	return effective, &llm.Adjustment{
+		Field:     llm.SettingLocation,
+		Action:    llm.AdjustmentClamp,
+		Requested: requested,
+		Effective: sent,
+		Reason: fmt.Sprintf(
+			"Vertex Interactions runs only in global, us, and eu; %s %q sent to the %s multi-region",
+			source, value, effective,
+		),
+	}, nil
 }
 
 // vertexInteractionsPath is the project and location part of a Vertex
@@ -247,6 +290,9 @@ func (p *InteractionsClient) Prepare(
 	}
 	if budget != nil {
 		adjustments = budgetAdjustment(adjustments, *budget, input.Settings)
+	}
+	if p.location != nil {
+		adjustments = append(adjustments, p.location.Clone())
 	}
 	body, err := wire.encodeRequest(input)
 	if err != nil {

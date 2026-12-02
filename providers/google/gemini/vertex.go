@@ -3,6 +3,7 @@ package gemini
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -68,16 +69,6 @@ func newVertexAuth() *vertexAuth {
 	return &vertexAuth{detect: vertexCredentials}
 }
 
-// vertexAuthError says which credential step failed, so callers can report
-// it as an authentication failure in their own error type.
-type vertexAuthError struct {
-	step string
-	err  error
-}
-
-func (e *vertexAuthError) Error() string { return e.step + ": " + e.err.Error() }
-func (e *vertexAuthError) Unwrap() error { return e.err }
-
 // header returns the Authorization header and, for user credentials, the
 // quota project as X-Goog-User-Project, which Vertex needs to bill the call.
 func (a *vertexAuth) header(ctx context.Context) (http.Header, error) {
@@ -88,20 +79,20 @@ func (a *vertexAuth) header(ctx context.Context) (http.Header, error) {
 		creds, err = a.detect()
 		if err != nil {
 			a.mu.Unlock()
-			return nil, &vertexAuthError{"find Application Default Credentials", err}
+			return nil, fmt.Errorf("find Application Default Credentials: %w", err)
 		}
 		a.credentials = creds
 	}
 	a.mu.Unlock()
 	token, err := creds.Token(ctx)
 	if err != nil {
-		return nil, &vertexAuthError{"get access token", err}
+		return nil, fmt.Errorf("get access token: %w", err)
 	}
 	header := http.Header{}
 	header.Set("Authorization", cmp.Or(token.Type, "Bearer")+" "+token.Value)
 	quota, err := creds.QuotaProjectID(ctx)
 	if err != nil {
-		return nil, &vertexAuthError{"get quota project", err}
+		return nil, fmt.Errorf("get quota project: %w", err)
 	}
 	if quota != "" {
 		header.Set("X-Goog-User-Project", quota)

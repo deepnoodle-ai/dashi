@@ -196,8 +196,8 @@ func TestLiveInteractionsForeignHistory(t *testing.T) {
 }
 
 // DASHI_LIVE_VERTEX_TEST=1 with GOOGLE_CLOUD_PROJECT and ADC (gcloud auth
-// application-default login); GOOGLE_CLOUD_LOCATION (global, us, or eu) and
-// GEMINI_MODEL are optional. One small streamed call on Vertex AI.
+// application-default login); GOOGLE_CLOUD_LOCATION (global, us, eu, or a
+// us-* or europe-* region) and GEMINI_MODEL are optional. One small streamed call on Vertex AI.
 func TestLiveInteractionsVertex(t *testing.T) {
 	if os.Getenv("DASHI_LIVE_VERTEX_TEST") != "1" {
 		t.Skip("set DASHI_LIVE_VERTEX_TEST=1 to make a paid Vertex Interactions call")

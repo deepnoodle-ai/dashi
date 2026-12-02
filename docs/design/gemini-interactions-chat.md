@@ -22,7 +22,7 @@ type InteractionsConfig struct {
     APIKey          string // as Config; never read for Vertex
     Vertex          bool   // Project, Location, CredentialScope as in Config
     Project         string
-    Location        string // global, us, or eu; others fail NewInteractions
+    Location        string // global, us, or eu; us-*/europe-* mapped with an adjustment
     CredentialScope string // "" means "project:" + Project
     Endpoint        string // "" means DefaultInteractionsEndpoint or the Vertex URL
     Client           *http.Client

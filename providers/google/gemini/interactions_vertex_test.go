@@ -50,6 +50,89 @@ func TestInteractionsVertexEndpoint(t *testing.T) {
 	}
 }
 
+func TestInteractionsVertexRegionMapping(t *testing.T) {
+	for name, tc := range map[string]struct {
+		location string
+		env      map[string]string
+		want     string
+		source   string
+	}{
+		"field us":         {location: "us-central1", want: "us", source: "Location"},
+		"field europe":     {location: "europe-west4", want: "eu", source: "Location"},
+		"location env":     {env: map[string]string{"GOOGLE_CLOUD_LOCATION": "us-east5"}, want: "us", source: "GOOGLE_CLOUD_LOCATION"},
+		"region env":       {env: map[string]string{"GOOGLE_CLOUD_REGION": "europe-west1"}, want: "eu", source: "GOOGLE_CLOUD_REGION"},
+		"field beats env":  {location: "us-west1", env: map[string]string{"GOOGLE_CLOUD_LOCATION": "eu"}, want: "us", source: "Location"},
+		"multi-region env": {env: map[string]string{"GOOGLE_CLOUD_LOCATION": "eu"}, want: "eu"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			clearVertexEnv(t)
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			p, err := NewInteractions(InteractionsConfig{Vertex: true, Project: "proj", Location: tc.location})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.HasSuffix(p.client.Endpoint, "/locations/"+tc.want+"/interactions") ||
+				!strings.Contains(p.client.Endpoint, "aiplatform."+tc.want+".rep.") {
+				t.Fatalf("endpoint %s", p.client.Endpoint)
+			}
+			request, err := p.Prepare(t.Context(), llm.Input{
+				Model:    "gemini-3.8-flash",
+				Messages: []llm.Message{llm.UserMessage(llm.Text("hello"))},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var found []llm.Adjustment
+			for _, a := range request.Adjustments() {
+				if a.Field == llm.SettingLocation {
+					found = append(found, a)
+				}
+			}
+			warnings := request.Warnings()
+			if tc.source == "" {
+				if len(found) != 0 || len(warnings) != 0 {
+					t.Fatalf("adjustments %+v, warnings %+v", found, warnings)
+				}
+				return
+			}
+			if len(found) != 1 || found[0].Action != llm.AdjustmentClamp ||
+				string(found[0].Effective) != `"`+tc.want+`"` ||
+				!strings.Contains(found[0].Reason, tc.source) {
+				t.Fatalf("adjustments %+v", found)
+			}
+			if len(warnings) != 1 || warnings[0].Field != llm.SettingLocation {
+				t.Fatalf("warnings %+v", warnings)
+			}
+		})
+	}
+}
+
+func TestInteractionsVertexLocationRefusals(t *testing.T) {
+	for name, tc := range map[string]struct {
+		location string
+		env      map[string]string
+		want     string
+	}{
+		"field":        {location: "asia-northeast1", want: `Location is "asia-northeast1"`},
+		"location env": {env: map[string]string{"GOOGLE_CLOUD_LOCATION": "me-central2"}, want: `GOOGLE_CLOUD_LOCATION is "me-central2"`},
+		"region env":   {env: map[string]string{"GOOGLE_CLOUD_REGION": "northamerica-northeast1"}, want: `GOOGLE_CLOUD_REGION is "northamerica-northeast1"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			clearVertexEnv(t)
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			_, err := NewInteractions(InteractionsConfig{Vertex: true, Project: "proj", Location: tc.location})
+			if err == nil || !strings.Contains(err.Error(), tc.want) ||
+				!strings.Contains(err.Error(), "global, us, and eu") {
+				t.Fatalf("err = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
 func TestInteractionsVertexRefusals(t *testing.T) {
 	clearVertexEnv(t)
 	t.Setenv("GEMINI_API_KEY", "ambient")
@@ -57,7 +140,6 @@ func TestInteractionsVertexRefusals(t *testing.T) {
 		config InteractionsConfig
 		want   string
 	}{
-		"region":     {InteractionsConfig{Vertex: true, Project: "proj", Location: "us-central1"}, `global, us, and eu locations, not "us-central1"`},
 		"api key":    {InteractionsConfig{Vertex: true, Project: "proj", APIKey: "k"}, "remove APIKey"},
 		"no project": {InteractionsConfig{Vertex: true}, "requires a project"},
 		"other host": {InteractionsConfig{Vertex: true, Project: "proj", Provider: "v", Endpoint: "https://proxy.example/v1/projects/proj/locations/global/interactions"}, "requires a Client"},
