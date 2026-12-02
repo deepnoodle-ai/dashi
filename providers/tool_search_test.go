@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/deepnoodle-ai/dashi"
 	"github.com/deepnoodle-ai/dashi/llm"
@@ -167,5 +169,145 @@ func TestAnthropicToolSearchHistoryHandsOff(t *testing.T) {
 	_ = json.Unmarshal(moved.Body(), &body)
 	if omitted != 2 || strings.Contains(string(body["input"]), "tool_search") {
 		t.Fatalf("omitted=%d body=%s", omitted, moved.Body())
+	}
+}
+
+// Anthropic runs tool search itself for a model the catalog marks: the
+// request defers tools and offers the search tool, the recorded search
+// (testdata, claude-haiku-5-5, 2026-12-02) loads tools and calls one, the
+// next call replays the search, and a later Turn on OpenAI Responses keeps
+// the loaded tools in full and drops the search.
+func TestAnthropicProviderToolSearchRunsAndHandsOff(t *testing.T) {
+	fixture, err := os.ReadFile("anthropic/messages/testdata/tool-search-bm25.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent []string
+	server := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		sent = append(sent, string(body))
+		switch {
+		case strings.Contains(r.URL.Path, "responses"):
+			io.WriteString(w, responsesOK)
+		case len(sent) == 1:
+			w.Write(fixture)
+		default:
+			io.WriteString(w, messagesOK)
+		}
+	})
+	endpoint := server.URL + "/v1/messages"
+	claude := newMessages(t, messages.Config{
+		Provider: "anthropic", APIKey: "test", Endpoint: endpoint,
+		Models: map[string]llm.ModelInfo{"fixture": {
+			Capabilities: llm.Capabilities{Features: map[llm.Feature]llm.Support{
+				llm.FeatureText: llm.SupportSupported, llm.FeatureTools: llm.SupportSupported,
+				llm.FeatureMaxTokens: llm.SupportSupported, llm.FeatureToolSearch: llm.SupportSupported,
+			}},
+			Evidence: llm.ModelEvidence{
+				Model: "fixture", API: messages.API, Endpoint: endpoint, Owner: "test",
+				Source: "tool search fixture", Method: llm.EvidenceFixture,
+				QualifiedAt: time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC),
+			},
+		}},
+	})
+	type args struct {
+		Value string `json:"value"`
+	}
+	var ran []string
+	var deferred tool.List
+	for _, name := range []string{"get_weather", "get_rate", "refund_order", "track_order", "list_coupons", "get_stock"} {
+		f, err := tool.Func(name, name+" tool.", func(_ context.Context, call tool.Call, _ args) (tool.Outcome, error) {
+			ran = append(ran, call.Name)
+			return tool.Succeeded("Sunny."), nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		deferred = append(deferred, f)
+	}
+	hours, _ := tool.Func("shop_hours", "Opening hours.", func(context.Context, tool.Call, args) (tool.Outcome, error) {
+		return tool.Succeeded("9 to 5."), nil
+	})
+	tools := tool.Join(tool.List{hours}, tool.DeferLoading(deferred))
+	out, err := (&dashi.Runner{Client: claude, Tools: tools}).Run(t.Context(), dashi.Turn{}, dashi.Start{
+		Agent: dashi.Agent{Model: "fixture"},
+		Input: []llm.Message{llm.UserMessage(llm.Text("weather in Paris?"))},
+	})
+	if err != nil || out.Stop.Kind != dashi.StopCompleted {
+		t.Fatalf("stop=%+v err=%v", out.Stop, err)
+	}
+	loaded := []string{"get_weather", "refund_order", "list_coupons", "get_stock", "track_order"}
+	var starts []*dashi.ModelFact
+	for _, s := range out.Turn.Steps {
+		if s.Kind == dashi.StepModelCallStarted {
+			starts = append(starts, s.Model)
+		}
+	}
+	if len(starts) != 2 || starts[0].ToolSearch != dashi.ToolSearchModeProvider ||
+		!slices.Equal(starts[1].LoadedTools, loaded) || !slices.Equal(ran, []string{"get_weather"}) {
+		t.Fatalf("starts=%d ran=%v", len(starts), ran)
+	}
+	for _, want := range []string{`"defer_loading":true`, `"tool_search_tool_bm25_20251119"`} {
+		if !strings.Contains(sent[0], want) {
+			t.Fatalf("first request lacks %s: %s", want, sent[0])
+		}
+	}
+	if !strings.Contains(sent[1], `"srvtoolu_01TGjMKAUh99CDZGQ496Tye3"`) {
+		t.Fatalf("second request dropped the search: %s", sent[1])
+	}
+
+	history, err := dashi.TurnMessages(out.Turn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gpt := newResponses(t, responses.Config{Provider: "openai", APIKey: "test", Endpoint: server.URL + "/v1/responses", CapabilityPolicy: llm.CapabilityAdjust})
+	next, err := (&dashi.Runner{Client: gpt, Tools: tools}).Run(t.Context(), dashi.Turn{}, dashi.Start{
+		Agent:   dashi.Agent{Model: "requested"},
+		History: history,
+		Input:   []llm.Message{llm.UserMessage(llm.Text("and in Rome?"))},
+	})
+	if err != nil || next.Stop.Kind != dashi.StopCompleted {
+		t.Fatalf("handoff stop=%+v err=%v", next.Stop, err)
+	}
+	body := sent[len(sent)-1]
+	if strings.Contains(body, "srvtoolu_") || strings.Contains(body, "defer_loading") ||
+		!strings.Contains(body, `"name":"get_weather"`) || !strings.Contains(body, dashi.SearchToolsTool) {
+		t.Fatalf("handoff body %s", body)
+	}
+	var omitted int
+	for _, s := range next.Turn.Steps {
+		if s.Kind == dashi.StepModelCallStarted && s.Model.LoadedTools != nil &&
+			!slices.Equal(s.Model.LoadedTools, loaded) {
+			t.Fatalf("handoff loaded %v", s.Model.LoadedTools)
+		}
+		if s.Kind == dashi.StepModelCallStarted {
+			for _, c := range s.Model.ContentChanges {
+				if c.Action == llm.ContentChangeOmitProviderToolActivity {
+					omitted++
+				}
+			}
+		}
+	}
+	if omitted != 2 {
+		t.Fatalf("handoff recorded %d omissions, want the search pair", omitted)
+	}
+}
+
+// A direct caller's deferred tools reach a destination without tool
+// search in full, and the request names them.
+func TestDeferLoadingIgnoredForDirectCallers(t *testing.T) {
+	client, err := completions.New(completions.Config{Provider: "openai", APIKey: "test", Endpoint: "https://fixture.test/v1/chat/completions", CapabilityPolicy: llm.CapabilityAdjust})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := modelInput()
+	input.Tools = []tool.Definition{{Name: "refund", Description: "Refund.", Schema: json.RawMessage(`{"type":"object"}`), DeferLoading: true}}
+	req, err := client.Prepare(t.Context(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := req.Snapshot().DeferLoadingIgnoredTools; !slices.Equal(got, []string{"refund"}) ||
+		strings.Contains(string(req.Body()), "defer_loading") {
+		t.Fatalf("ignored %v body %s", got, req.Body())
 	}
 }

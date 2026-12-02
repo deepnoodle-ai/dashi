@@ -23,6 +23,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"slices"
@@ -78,6 +79,31 @@ type Config struct {
 	// for every model, such as a beta it does not implement. Prepare omits
 	// them with a warning, or refuses them under CapabilityStrict.
 	Unsupported []llm.Feature
+
+	// ToolSearchVariant selects how Anthropic's tool search finds deferred
+	// tools (tool.Definition.DeferLoading). The zero value is
+	// ToolSearchVariantBM25.
+	ToolSearchVariant ToolSearchVariant
+}
+
+// ToolSearchVariant names one of Anthropic's tool search variants. Neither
+// supersedes the other.
+type ToolSearchVariant string
+
+const (
+	// ToolSearchVariantBM25 searches with natural-language queries. It is
+	// the default: a query cannot fail the way a bad pattern can.
+	ToolSearchVariantBM25 ToolSearchVariant = "bm25"
+	// ToolSearchVariantRegex searches with regular expressions the model
+	// writes.
+	ToolSearchVariantRegex ToolSearchVariant = "regex"
+)
+
+// toolSearchTools are the wire type and name of the search tool for each
+// variant.
+var toolSearchTools = map[ToolSearchVariant][2]string{
+	ToolSearchVariantBM25:  {"tool_search_tool_bm25_20251119", "tool_search_tool_bm25"},
+	ToolSearchVariantRegex: {"tool_search_tool_regex_20251119", "tool_search_tool_regex"},
 }
 
 // Client implements llm.Client for a configured Messages destination.
@@ -86,6 +112,7 @@ type Config struct {
 type Client struct {
 	client      providerhttp.Client
 	unsupported []llm.Feature
+	toolSearch  [2]string
 }
 
 var _ llm.Client = (*Client)(nil)
@@ -98,6 +125,13 @@ func New(config Config) (*Client, error) {
 		config.Endpoint = endpoint
 	}
 	public := config.Endpoint == endpoint && config.Client == nil
+	if config.ToolSearchVariant == "" {
+		config.ToolSearchVariant = ToolSearchVariantBM25
+	}
+	search, ok := toolSearchTools[config.ToolSearchVariant]
+	if !ok {
+		return nil, fmt.Errorf("messages: unknown tool search variant %q", config.ToolSearchVariant)
+	}
 	if config.Provider == "" {
 		if config.Endpoint != endpoint {
 			return nil, errors.New("messages: custom endpoint requires provider identity")
@@ -133,7 +167,12 @@ func New(config Config) (*Client, error) {
 		public,
 		"ANTHROPIC_API_KEY",
 	)
-	return &Client{client: client, unsupported: slices.Clone(config.Unsupported)}, nil
+	client.CanDefer = canDefer
+	return &Client{
+		client:      client,
+		unsupported: slices.Clone(config.Unsupported),
+		toolSearch:  search,
+	}, nil
 }
 
 // Provider identifies the configured destination in model references and
@@ -183,7 +222,18 @@ func (p *Client) Prepare(
 	if len(r.OutputSchema) > 0 {
 		return llm.Request{}, wire.unsupported("output_schema is not supported by this route")
 	}
-	r, changes, err := providercontent.Adapt(r, wire.origin)
+	// Tools that cannot be deferred go in full; a deferred tool left
+	// means the request offers Anthropic's tool search.
+	r = p.client.FitDeferLoading(r)
+	var searchTool string
+	if slices.ContainsFunc(r.Tools, deferred) {
+		searchTool = p.toolSearch[1]
+	}
+	r, changes, err := providercontent.Adapt(
+		r,
+		wire.origin,
+		providercontent.AdaptOptions{ToolSearchTool: searchTool},
+	)
 	if err != nil {
 		return llm.Request{}, err
 	}
@@ -279,6 +329,11 @@ func (p *Client) Prepare(
 			if err != nil {
 				return llm.Request{}, err
 			}
+			if d.DeferLoading {
+				// Only the MCP connector can be deferred (canDefer); its
+				// tools are deferred through the toolset's default.
+				config["default_config"] = map[string]any{"defer_loading": true}
+			}
 			defs = append(defs, config)
 			if d.ProviderTool.Type == MCPToolsetType {
 				var options MCPToolOptions
@@ -303,19 +358,33 @@ func (p *Client) Prepare(
 				d.Name,
 			)
 		}
-		defs = append(
-			defs,
-			map[string]any{
-				"name":         d.Name,
-				"description":  d.Description,
-				"input_schema": d.Schema,
-			},
-		)
+		def := map[string]any{
+			"name":         d.Name,
+			"description":  d.Description,
+			"input_schema": d.Schema,
+		}
+		if d.DeferLoading {
+			def["defer_loading"] = true
+		}
+		defs = append(defs, def)
+	}
+	if slices.ContainsFunc(r.Tools, deferred) {
+		// The search tool counts as not deferred, which the API requires
+		// of at least one tool.
+		defs = append(defs, map[string]any{"type": p.toolSearch[0], "name": p.toolSearch[1]})
 	}
 	if len(defs) > 0 {
 		if cachePoint != nil && r.System == "" {
 			// Without system text the fixed cache point covers the tools.
-			defs[len(defs)-1].(map[string]any)["cache_control"] = cachePoint
+			// A deferred tool cannot carry one and is not in the cached
+			// prefix, so it goes on the last tool that is not deferred.
+			for i := len(defs) - 1; i >= 0; i-- {
+				def := defs[i].(map[string]any)
+				if def["defer_loading"] == nil && def["default_config"] == nil {
+					def["cache_control"] = cachePoint
+					break
+				}
+			}
 		}
 		body["tools"] = defs
 	}
@@ -435,6 +504,15 @@ func (p *Client) Prepare(
 	}
 	return p.client.Prepare(requested, r, body, adjustments, changes)
 }
+
+// canDefer reports whether Messages can send d deferred: a function tool,
+// or the MCP connector through its default_config. Other provider tools go
+// in full.
+func canDefer(d tool.Definition) bool {
+	return d.ProviderTool == nil || d.ProviderTool.Type == MCPToolsetType
+}
+
+func deferred(d tool.Definition) bool { return d.DeferLoading }
 
 // cacheTTLs are the cache lifetimes Messages offers on every current model.
 // The shortest is the default, sent without a ttl field.
