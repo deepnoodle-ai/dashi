@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Meta Muse Image (`muse-image-1.0`)** generation and editing in the new
+  `providers/meta/images` package. Muse reads `Size` only as an aspect ratio,
+  and the prepared request records an adjustment.
+- **Vertex Veo `LastFrame`, `ReferenceImages`, and extension** in
+  `gemini.NewVertexVideoJobs`. Inputs are inline bytes or `gs://` URLs.
+- **GPT Image 2.6 SVG output** (`OutputMIMEType: "image/svg+xml"`), which
+  needs the SVG author model in the new `images.Options.SVG`.
+- **Markup-guided editing on GPT Image 2.5 and 2.6** through
+  `images.Options.Markup`, a transparent PNG over the first image.
+- **GIF frame controls** `images.Options.FrameCount` and `FrameDurationMS`.
+
+### Changed
+
+- **`images.Options.Background: "transparent"` now also rejects GIF and SVG
+  output,** not only JPEG.
+
 ## [0.24.0] - 2026-12-01
 
 ### Added

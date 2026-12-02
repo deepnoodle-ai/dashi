@@ -39,9 +39,10 @@ type Config struct {
 	Provider string
 
 	// APIKey defaults to OPENAI_API_KEY, read only when Provider is "openai"
-	// so the key never reaches another destination. With no key for
-	// the public endpoint, New and PrepareImage still succeed and SendImage
-	// fails before dispatch with an error wrapping llm.ErrNoAPIKey.
+	// and Endpoint is the public default so the key never reaches another
+	// destination. With no key for the public endpoint, New and PrepareImage
+	// still succeed and SendImage fails before dispatch with an error wrapping
+	// llm.ErrNoAPIKey.
 	APIKey string
 
 	// Endpoint defaults to the public /v1 base URL.
@@ -87,9 +88,10 @@ func New(config Config) (*Client, error) {
 		}
 		config.Provider = "openai"
 	}
-	// The openai key is read only for the openai destination, so a
-	// client for another provider never sends it elsewhere.
-	if config.APIKey == "" && config.Provider == "openai" {
+	// The openai key is read only for the public openai destination, so a
+	// client for another provider or custom endpoint never sends it elsewhere.
+	if config.APIKey == "" && config.Provider == "openai" &&
+		config.Endpoint == defaultEndpoint {
 		config.APIKey = os.Getenv("OPENAI_API_KEY")
 	}
 	var noKey error
