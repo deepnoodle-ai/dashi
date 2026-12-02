@@ -3,8 +3,8 @@
 Dashi is a root module plus four tagged sub-modules: `mcp`,
 `providers/bedrock`, `providers/google/gemini` and `cmd/dashi`. The list
 lives once, in `scripts/sync_module_versions.py`, and a test fails if a
-tracked `go.mod` is missing from it. Everything below assumes an up-to-date `main` and an
-authenticated `gh`.
+tracked `go.mod` is missing from it. Everything below assumes an up-to-date
+`main` and an authenticated `gh`.
 
 ## 1. Cut the changelog
 

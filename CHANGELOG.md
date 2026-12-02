@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-01
+
 ### Added
 
 - **Amazon Bedrock with Ergo 1.0** (`providers/bedrock`, a new module, and the
