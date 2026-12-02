@@ -136,9 +136,10 @@ func CanDeferTools(api string) bool {
 
 // Bind scopes the entry's claims to one API and endpoint and returns them as
 // documentation evidence. A tool search claim becomes unsupported on an API
-// that cannot defer tools (see CanDeferTools). An application can bind an entry to its own
-// endpoint, such as a proxy, and supply it in a client's Config.Models; the
-// catalog cannot know whether that endpoint behaves like the public one.
+// that cannot defer tools (see CanDeferTools). An application can bind an
+// entry to its own endpoint, such as a proxy, and supply it in a client's
+// Config.Models; the catalog cannot know whether that endpoint behaves like
+// the public one.
 func (e Entry) Bind(api, endpoint string) (llm.ModelInfo, error) {
 	if !slices.Contains(e.APIs, api) {
 		return llm.ModelInfo{}, fmt.Errorf(

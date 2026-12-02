@@ -2,6 +2,7 @@ package responses
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -236,6 +237,69 @@ func TestToolSearchOutputsPairInOrder(t *testing.T) {
 	if !slices.Equal(pairs, []string{"tsc_1=a", "tsc_2=b"}) {
 		t.Fatalf("pairs %v", pairs)
 	}
+}
+
+// TestToolSearchStreamPairsAndLoads streams a hosted search call and its
+// output, which carry no call_id. A completed stream decodes the terminal
+// response; an interrupted one rebuilds its output from the items seen. In
+// both, the output pairs with the call and loads the named function.
+func TestToolSearchStreamPairsAndLoads(t *testing.T) {
+	const (
+		callAdded = `{"type":"response.output_item.added","output_index":0,"item":{"type":"tool_search_call","id":"tsc_1","call_id":null,"execution":"server","status":"in_progress","arguments":{}}}`
+		callDone  = `{"type":"response.output_item.done","output_index":0,"item":{"type":"tool_search_call","id":"tsc_1","call_id":null,"execution":"server","status":"completed","arguments":{"paths":["get_weather"]}}}`
+		outAdded  = `{"type":"response.output_item.added","output_index":1,"item":{"type":"tool_search_output","id":"tso_1","call_id":null,"execution":"server","status":"in_progress","tools":[]}}`
+		outDone   = `{"type":"response.output_item.done","output_index":1,"item":{"type":"tool_search_output","id":"tso_1","call_id":null,"execution":"server","status":"completed","tools":[{"type":"function","name":"get_weather","defer_loading":true}]}}`
+		created   = `{"type":"response.created","response":{"id":"resp_1","object":"response","model":"fixture","status":"in_progress","output":[]}}`
+		completed = `{"type":"response.completed","response":{"id":"resp_1","object":"response","model":"fixture","status":"completed","output":[` +
+			`{"type":"tool_search_call","id":"tsc_1","call_id":null,"execution":"server","status":"completed","arguments":{"paths":["get_weather"]}},` +
+			`{"type":"tool_search_output","id":"tso_1","call_id":null,"execution":"server","status":"completed","tools":[{"type":"function","name":"get_weather","defer_loading":true}]}]}}`
+	)
+	wire := codec{origin: searchClient(t, llm.SupportSupported, llm.CapabilityAdjust).client.Origin("fixture")}
+	read := func(events ...string) (llm.Result, error) {
+		stream := "data: " + strings.Join(events, "\n\ndata: ") + "\n\n"
+		return wire.readStream(io.NopCloser(strings.NewReader(stream)), llm.Result{}, nil)
+	}
+	pairs := func(result llm.Result) []string {
+		var got []string
+		for _, c := range result.Message.Content {
+			if u := c.ProviderToolUse; u != nil {
+				got = append(got, "use "+u.ID)
+			}
+			if r := c.ProviderToolResult; r != nil {
+				got = append(got, "result "+r.CallID+"="+strings.Join(r.LoadedTools, ","))
+			}
+		}
+		return got
+	}
+	want := []string{"use tsc_1", "result tsc_1=get_weather"}
+	t.Run("completed", func(t *testing.T) {
+		result, err := read(created, callAdded, callDone, outAdded, outDone, completed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := pairs(result); !slices.Equal(got, want) {
+			t.Fatalf("content %v, want %v", got, want)
+		}
+	})
+	t.Run("interrupted after both items", func(t *testing.T) {
+		result, err := read(created, callAdded, callDone, outAdded, outDone)
+		if err == nil {
+			t.Fatal("interrupted stream succeeded")
+		}
+		if got := pairs(result); !slices.Equal(got, want) {
+			t.Fatalf("content %v, want %v", got, want)
+		}
+	})
+	t.Run("interrupted before the output finished", func(t *testing.T) {
+		result, err := read(created, callAdded, callDone, outAdded)
+		if err == nil {
+			t.Fatal("interrupted stream succeeded")
+		}
+		want := []string{"use tsc_1", "result tsc_1="}
+		if got := pairs(result); !slices.Equal(got, want) {
+			t.Fatalf("content %v, want %v", got, want)
+		}
+	})
 }
 
 // searchHistory is the recorded turn with its tool call answered.
