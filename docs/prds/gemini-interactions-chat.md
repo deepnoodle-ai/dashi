@@ -1,7 +1,8 @@
 # Run Gemini agents on the Interactions API
 
-Status: Draft\
-PRD PR: TBD  Implementation PR: TBD  Updated: 2026-12-02
+Status: In review\
+PRD PR: TBD  Implementation PR: TBD  Updated: 2026-12-02\
+Spec: [design/gemini-interactions-chat.md](../design/gemini-interactions-chat.md)
 
 ## Problem
 
@@ -16,9 +17,10 @@ search.
 ## Context
 
 - **Dashi today.** `gemini.New` speaks `generateContent` through Google's
-  Go SDK, with signed-part replay, streaming, provider tools, meters, error
-  reasons, and catalog facts. `gemini.NewInteractionsMedia` already calls
-  Interactions for images and video, with raw HTTP.
+  Go SDK, on the Gemini API (API key) or Vertex AI (Application Default
+  Credentials), with signed-part replay, streaming, provider tools, meters,
+  error reasons, and catalog facts. `gemini.NewInteractionsMedia` already
+  calls Interactions for images and video, with raw HTTP.
 - **Interactions** (https://ai.google.dev/api/interactions-api). A call
   returns a list of typed **steps**: `thought` (signed), `model_output`,
   `function_call`, and a call/result pair for each Google-run tool. With
@@ -26,11 +28,11 @@ search.
   model step unchanged, or Google returns 400. Usage, streaming events,
   tool choice, and errors have new shapes. There is no temperature and no
   thinking budget. Caching is implicit only.
-- **Vertex AI** also offers Interactions (global, us, and eu locations).
-- **Comparable libraries.** Google's SDKs default to `store: true`. Their
-  issues show broken `previous_interaction_id` chains, slower first text
-  with storage, and 400s on replay without signatures. Dashi's OpenAI
-  Responses client has the same shape (typed items, stateless replay).
+- **Vertex AI** offers Interactions on the same project and credentials
+  as `generateContent`, in the `global`, `us`, and `eu` locations only.
+- **Comparable libraries.** Google's SDKs default to `store: true`; their
+  issues show broken chains, slower first text, and replay 400s. Dashi's
+  OpenAI Responses client has the same shape (typed items, stateless).
 
 ## Users and job
 
@@ -55,14 +57,14 @@ does not know appear as opaque content, as on other providers.
 |---|---|---|
 | Streaming, tools, tool choice, media input | yes | yes |
 | Reasoning effort and summaries, signed replay | yes | yes |
-| Reasoning budget, temperature | yes | omitted with a warning |
+| Reasoning budget | yes | mapped to a thinking level, with a warning |
+| Temperature | yes | omitted with a warning |
 | Native `OutputSchema` | refused | refused |
 | Usage, Spend, implicit cache reads | yes | yes |
 | Google Search, URL context, code execution, file search | yes | yes |
 | Output citations | no | yes |
-| Remote MCP | no | yes, unauthenticated |
-| Vertex AI | yes | no (gap) |
-| Tool search | no | after the tool-search track |
+| Vertex AI (ADC) | yes | yes (global, us, eu) |
+| Remote MCP, tool search | no | later (issue, tool-search track) |
 
 ## Use cases
 
@@ -81,12 +83,18 @@ Acceptance:
 - [ ] The zero `InteractionsConfig` reads `GEMINI_API_KEY`, then
       `GOOGLE_API_KEY`, and calls `DefaultInteractionsEndpoint`. With no
       key, the first call fails before dispatch with `llm.ErrNoAPIKey`.
+- [ ] `InteractionsConfig{Vertex: true}` resolves `Project`, `Location`,
+      and `CredentialScope` as `gemini.Config` does and sends an ADC token.
+      A location other than `global`, `us`, or `eu` fails `NewInteractions`
+      with a message that lists them.
 - [ ] `client.API()` is `"google.interactions"`; the turn records it.
 - [ ] Streamed text, reasoning, and tool-call deltas reach live updates.
       Their indexes match the final message content.
 - [ ] Every request sends `store: false` and no `previous_interaction_id`.
 - [ ] `out.Spend` has input, cached, output, reasoning, and tool-use
-      tokens and a cost from the catalog for each catalog Gemini model.
+      tokens and a cost from the catalog for each catalog Gemini model on
+      the API-key endpoint. Vertex gets model facts from `Models`, as on
+      `gemini.New`.
 - [ ] A Start with an empty model gets the catalog default for "google".
 
 ### UC-2: Continue a multi-turn session with tools
@@ -97,10 +105,12 @@ reasoning, and Google Search on the Interactions client.
 Acceptance:
 - [ ] Each request carries the full history as steps. Model steps are
       the bytes Google sent, signatures included. No call returns 400.
-- [ ] A session that started on `gemini.New` continues on the
-      Interactions client. Text, tool calls, and tool results carry over;
-      reasoning and Google-run tool activity from the old API are omitted,
-      and each omission is a recorded content change.
+- [ ] A session that started on `gemini.New`, Anthropic, or OpenAI
+      continues on the Interactions client with no 400. Text, tool calls,
+      and tool results carry over; reasoning and Google-run tool activity
+      from the old destination are omitted, and each omission is a
+      recorded content change. Tool calls without an Interactions
+      signature follow the rule in "Replay and history".
 - [ ] A session continues from Interactions to another provider the same
       way.
 - [ ] A host replays a recorded Turn and gets the same facts.
@@ -111,40 +121,41 @@ Acceptance:
 - [ ] `Reasoning.Effort` sends `thinking_level`, fitted to the model's
       levels as on `generateContent`. `ReasoningSummary` sends
       `thinking_summaries` `auto` or `none`.
-- [ ] `Reasoning.BudgetTokens` and `Temperature` are omitted with a
-      warning on the request, because Interactions has no such fields.
+- [ ] `Reasoning.BudgetTokens` sends the nearest `thinking_level` (table in
+      the spec), fitted to the model's levels, with a reasoning adjustment
+      that records the budget and the level sent.
+- [ ] `Temperature` is omitted with an adjustment, because Interactions
+      has no such field.
 - [ ] A Start with `OutputSchema` completes through `dashi_submit_output`,
       as on `generateContent`.
 
-### UC-4: Google-run tools and remote MCP
+### UC-4: Google-run tools
 
 ```go
 search := gemini.NewGoogleSearchTool(gemini.GoogleSearchToolOptions{})
-docs, err := gemini.NewMCPTool(gemini.MCPToolOptions{
-    Name: "docs", URL: "https://mcp.example.com/mcp",
-})
-runner := dashi.Runner{Client: client, Tools: tool.List(search, docs)}
+runner := dashi.Runner{Client: client, Tools: tool.List(search, weather)}
 ```
 
 Acceptance:
-- [ ] Google Search, URL context, code execution, and file search tools
-      from the existing constructors work on both clients.
+- [ ] The existing Google Search, URL context, code execution, and file
+      search constructors work on both clients. Their tools keep recording
+      `API: "google.generate_content"`; the Interactions client accepts
+      that value as well as `google.interactions`.
 - [ ] Their steps record as provider tool use and result, with the same
       meters as on `generateContent` (web searches, URL fetches, code runs,
       file searches).
-- [ ] MCP steps record with `ServerName`. `NewMCPTool` fails on a name
-      with "-" or a URL that is not plain HTTPS. `gemini.New` refuses the
-      MCP tool before dispatch with a message that names Interactions.
 - [ ] URL, file, and place annotations on text become text citations.
 
 ### UC-5: A step Dashi does not know yet (typed passthrough)
 
-Google adds a step type, for example `tool_search_call`.
+Google adds a step type, for example `tool_search_call`. The tool-search
+track then adds only the request side (`tool_search`, `defer_loading`).
 
 Acceptance:
 - [ ] A new `<name>_call` / `<name>_result` step records as provider tool
-      use / result with `Type` set to the step type. Any other unknown step
-      records as opaque content. Neither fails the call.
+      use / result with `Type` set to the step type. `Name` is the step's
+      own `name` field when present, else `<name>`. Any other unknown
+      step records as opaque content. Neither fails the call.
 - [ ] Both replay to the same destination byte for byte.
 - [ ] On handoff to another destination, unknown provider tool activity is
       omitted with a content change. Unknown opaque content keeps today's
@@ -171,66 +182,72 @@ Acceptance:
 - Content from another API or provider follows the Runner's handoff rule:
   portable content carries over, reasoning and provider tool activity are
   omitted and recorded, unknown opaque content is refused.
-
-## Preparing for tool search
-
-Tool search adds `tool_search_call` and `tool_search_result` steps, which
-must replay unchanged. UC-5 gives every unknown step a typed record now, so
-the tool-search track adds only the request side (`tool_search`,
-`defer_loading`) and a display name. Shared notes coordinate the two tracks.
+- **Tool calls without an Interactions signature** (from `gemini.New` or
+  another provider) are sent as plain `function_call` steps. Google's
+  Interactions docs say function calls carry no signature; signatures live
+  on `thought` and Google-run tool steps. If the live check shows that
+  Google wants one, the client adds Google's documented validator-skip
+  signature to those steps only. Either way the turn does not fail.
 
 ## Requirements
 
 - R-1: `gemini.NewInteractions` returns an `llm.Client` that passes the
   Gemini module's contract tests (reminders, complete-versus-stream facts,
   catalog, missing key, key isolation, timeouts, tool ID remap, error
-  reasons) and the live agent probes.
+  reasons) and the live probes named in Success.
 - R-2: Prepare freezes the request body; Send dispatches those bytes.
 - R-3: The catalog lists `google.interactions` for each documented model,
   with the same prices, limits, and thinking levels.
 - R-4: A CLI settings destination may use `"api": "google.interactions"`.
   The built-in "google" destination stays on `generateContent`.
 - R-5: An `Example*` test, `docs/guides` (model calls, tools, packages),
-  and a CHANGELOG entry show the new client.
+  and a CHANGELOG entry show the new client. The guide says which
+  constructor to choose: `NewInteractions` for Interactions-only features,
+  `New` otherwise.
 
 ## Not in scope
 
-- Vertex AI Interactions. Its locations and auth differ; one issue tracks it.
+- Remote MCP (`mcp_server`). Replaying Google's own MCP result returns 400
+  today (python-genai#3313), and Google says Gemini 3 lacks it. Dashi's
+  `mcp` package already runs MCP servers as local tools. One issue tracks it.
+- Vertex express mode (API key on Vertex). `gemini.New` refuses an API key
+  with Vertex; both clients stay alike.
 - Tool search. The tool-search track adds it on top of UC-5.
 - Native `OutputSchema` (`response_format`). It stays refused, as on
   `generateContent`; one issue tracks it.
 - Stored interactions, `previous_interaction_id`, background runs, long
   output past the 65,536-token cap, managed agents (Deep Research).
-- Google Maps and computer use tools; MCP headers and credentials.
+- Google Maps and computer use tools.
 - Images, audio, or documents inside tool results (text only, as today).
 
 ## Decisions
 
 - **A separate constructor, `NewInteractions`**, as `NewInteractionsMedia`
   and the OpenAI `responses` / `completions` split do. Rejected: an API
-  field on `gemini.Config`, whose Vertex and `{model}:generateContent`
-  fields would not apply.
+  field on `gemini.Config`, whose `{model}:generateContent` endpoint field
+  would not apply.
 - **`generateContent` stays the default** for `gemini.New` and the CLI.
-  Revisit after the new path has run in real apps for one release.
-  Rejected: switching some models now, before live use.
+  Interactions becomes the default when (a) the Success probes pass on
+  both clients for one release, (b) an app runs Interactions for a release
+  with no replay 400 or decode failure, and (c) Google prices both APIs the
+  same. Rejected: switching some models now, before live use.
 - **Always stateless, no knob.** Dashi owns history; storage adds latency,
-  retention, and broken chains. Responses does the same. Rejected: a
-  `Store` field.
+  retention, and broken chains. Rejected: a `Store` field.
 - **Raw HTTP, not the Go SDK's Interactions client.** The pinned SDK lacks
   new step types, re-bills on automatic continuation, and fails a whole
   response on one unknown value. Byte-exact replay needs raw bytes.
-- **Default endpoint `/v1beta`**, because tool retrieval needs it. A `/v1`
-  endpoint works through `Endpoint`.
-- **API key only.** Vertex needs its own location and token rules.
+- **Default endpoint `/v1beta`.** The main purpose of this path is tool
+  retrieval, which is on `/v1beta` only, and Dashi is pre-release. A `/v1`
+  endpoint works through `Endpoint`. The guide says the default is beta.
+- **Vertex through the existing settings.** `InteractionsConfig` has the
+  same `Vertex`, `Project`, `Location`, and `CredentialScope` fields as
+  `gemini.Config`, and reuses its host and ADC code. The effort is small.
 - **Generic server tool steps.** Any `_call`/`_result` step pair is
   provider tool activity, so a session can move to another provider.
   Rejected: opaque for all unknown steps, which would block handoff.
-- **Omit, with a warning, what Interactions lacks** (temperature, budget),
-  so agents keep running. Rejected: failing the request.
-- **Native structured output stays refused.** Parity with
-  `generateContent`; the agent submit tool works on both.
-- **Remote MCP is included, unauthenticated only**, like the Anthropic and
-  OpenAI `NewMCPTool`. Tool definitions are recorded, so no tokens.
+- **Adjust what Interactions lacks.** A reasoning budget becomes the
+  nearest thinking level; temperature is omitted. Both are recorded, so
+  agents keep running. Rejected: failing the request.
 - **No long output.** `max_output_tokens` is fitted to the catalog limit,
   so `requires_continuation` occurs only past it.
 - **Text-only tool results, sent as a content list**, because a bare list
@@ -238,20 +255,31 @@ the tool-search track adds only the request side (`tool_search`,
 
 ## Success
 
-A Gemini agent switched to `NewInteractions` gives the same answers, tool
-calls, Spend, and live updates in the live probes, and multi-turn sessions
-replay with no 400s. `gemini.New` behaves exactly as before.
+These live probes pass on `gemini.New` and on `NewInteractions` with the
+same model, with recorded runs in the PR (the last two run on
+`NewInteractions` only):
+
+- `AgentTurn`: the model calls the same local tool and the turn ends.
+- `StructuredOutput`: the output validates against the schema.
+- `LiveFinalFacts`: complete and streamed calls report the same facts.
+- `LiveErrorReasons`: the context-window probe gets the same reason.
+- `MultiTurnReplay` (new): three turns with a tool call, reasoning, and
+  Google Search; no 400.
+- `ForeignHistory` (new): a session with tool calls from `gemini.New`
+  continues on Interactions; no 400.
+
+Spend on both clients uses the same catalog prices. `gemini.New`'s tests
+pass unchanged.
 
 ## Risks and open questions
 
 - Mixed Google-run tools and functions can return 400 asking for
-  `include_server_side_tool_invocations` (python-genai#2761). The live
-  check covers this mix; the request sends the field if Google needs it.
+  `include_server_side_tool_invocations` (python-genai#2761). The
+  `MultiTurnReplay` probe covers this mix; the request sends the field if
+  Google needs it.
 - Docs disagree on signatures on `function_call`. Byte-exact replay of
   every model step covers both readings.
-- Prices may differ by API. The catalog check compares Google's pricing
-  page before release.
-- Google says Gemini 3 lacks remote MCP, but its examples use it. Dashi
-  does not block it; the guide states Google's model support.
+- Prices may differ by API; the catalog check compares before release.
+- Vertex Interactions is newer; a manual check runs where ADC is set up.
 
 No question blocks the build.
