@@ -299,9 +299,17 @@ func TestToolSearchReplayKeepsOrDropsSearchItems(t *testing.T) {
 		t.Fatalf("no search: items %v tools %s", got, wireNames(tools))
 	}
 
-	// Without the omission policy the items are sent as they are.
+	// Without the omission policy the items are sent as they are while
+	// every loaded tool is offered.
 	_, _, input = prepareSearch(t, client, llm.Input{Messages: history, Tools: searchTools()})
 	if got := searchItems(input); len(got) != 2 {
 		t.Fatalf("items dropped without the omission policy: %v", got)
+	}
+	// A loaded tool is not offered: OpenAI would reject the replay, so
+	// Prepare fails first and names the fix.
+	_, err := client.Prepare(t.Context(), llm.Input{Model: "fixture", Messages: history, Tools: hidden})
+	if err == nil || !strings.Contains(err.Error(), "loaded get_weather") ||
+		!strings.Contains(err.Error(), "ProviderToolOmit") {
+		t.Fatalf("missing loaded tool without omit: %v", err)
 	}
 }
