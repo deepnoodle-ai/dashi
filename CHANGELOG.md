@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Tool search:** `tool.Definition.DeferLoading` and `tool.DeferLoading` defer
   tools; models load them with the `dashi_search_tools` tool. `ModelFact`
   records `LoadedTools` and `ToolSearch`, and the history carries the set.
+- **Gemini chat on the Interactions API**: `gemini.NewInteractions`, a stateless
+  `llm.Client` (`google.interactions`) with streaming, tools, signed replay,
+  citations, and Spend. Gemini tool calls can now move to another destination.
 
 ## [0.25.0] - 2026-12-01
 
