@@ -8,12 +8,15 @@ import (
 	"net/http/httptest"
 	"strings"
 
+	"github.com/deepnoodle-ai/dashi"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/providers/google/gemini"
 )
 
-// NewInteractions is a drop-in llm.Client, so a Runner takes it the same way
-// it takes gemini.New. Here a local server stands in for Google.
+// A Runner takes the Interactions client the same way it takes gemini.New:
+// the switch is the one constructor line. Here a local server stands in for
+// Google; without Endpoint and Provider the client calls Google with
+// GEMINI_API_KEY.
 func ExampleNewInteractions() {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -25,6 +28,7 @@ func ExampleNewInteractions() {
 	}))
 	defer server.Close()
 
+	// Was: client, err := gemini.New(gemini.Config{})
 	client, err := gemini.NewInteractions(gemini.InteractionsConfig{
 		Provider: "google",
 		APIKey:   "key",
@@ -33,20 +37,17 @@ func ExampleNewInteractions() {
 	if err != nil {
 		panic(err)
 	}
-	request, err := client.Prepare(context.Background(), llm.Input{
-		Model:    "gemini-3.8-flash",
-		Messages: []llm.Message{llm.UserMessage(llm.Text("What is the weather in Paris?"))},
+	runner := dashi.Runner{Client: client}
+	out, err := runner.Run(context.Background(), dashi.Turn{}, dashi.Start{
+		Agent: dashi.Agent{Model: "gemini-3.8-flash"},
+		Input: []llm.Message{llm.UserMessage(llm.Text("What is the weather in Paris?"))},
 	})
 	if err != nil {
 		panic(err)
 	}
-	result, err := client.Send(context.Background(), llm.Call{Request: request})
-	if err != nil {
-		panic(err)
-	}
 	fmt.Println(client.API())
-	fmt.Println(result.Message.Text())
-	fmt.Println("output tokens:", result.Usage.OutputTokens)
+	fmt.Println(out.Reply)
+	fmt.Println("output tokens:", out.Spend.Usage.OutputTokens)
 	// Output:
 	// stateless request: true
 	// google.interactions
