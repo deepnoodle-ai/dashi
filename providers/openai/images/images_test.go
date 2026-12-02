@@ -42,7 +42,7 @@ var tinyPNG = []byte{
 func testClient(t *testing.T, endpoint string,
 	capabilities media.ImageCapabilities) *Client {
 	t.Helper()
-	name := "gpt-image-1.5"
+	name := "gpt-image-2.5-sunburst"
 	client, err := New(Config{
 		Provider: "openai-test",
 		APIKey:   "test-key",
@@ -70,7 +70,7 @@ func testClient(t *testing.T, endpoint string,
 
 func imageInput(operation media.ImageOperation) media.ImageInput {
 	return media.ImageInput{
-		Model:     "gpt-image-1.5",
+		Model:     "gpt-image-2.5-sunburst",
 		Operation: operation,
 		Prompt:    []content.Block{content.TextBlock("A ceramic fox")},
 	}
@@ -109,7 +109,7 @@ func TestClientGenerateImageSendsPreparedJSON(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Errorf("decode JSON body: %v", err)
 		}
-		if body["model"] != "gpt-image-1.5" ||
+		if body["model"] != "gpt-image-2.5-sunburst" ||
 			body["prompt"] != "A ceramic fox" || body["n"] != float64(1) {
 			t.Errorf("prepared body changed during send: %#v", body)
 		}
@@ -139,7 +139,7 @@ func TestClientGenerateImageSendsPreparedJSON(t *testing.T) {
 		t.Fatalf("send image: %v", err)
 	}
 	if result.ResponseID != "req_123" ||
-		result.Requested.Model != "gpt-image-1.5" {
+		result.Requested.Model != "gpt-image-2.5-sunburst" {
 		t.Fatalf("result lost request provenance: %#v", result)
 	}
 	if len(result.Content) != 1 ||
@@ -668,7 +668,7 @@ func TestDecodeImageSourceRejectsFalseFormat(t *testing.T) {
 		encoded,
 		"",
 		"jpeg",
-		"gpt-image-1.5",
+		"gpt-image-2.5-sunburst",
 	); err == nil {
 		t.Fatal("declared JPEG with PNG bytes was accepted")
 	}
@@ -704,7 +704,7 @@ func TestDecodeImageResponseTreatsNullUsageAsUnreported(t *testing.T) {
 		base64.StdEncoding.EncodeToString(tinyPNG) + `"}]}`)
 	client := testClient(t, defaultEndpoint, media.ImageCapabilities{})
 	result, err := decodeImageResponse(raw, imageInput(media.ImageGenerate),
-		client.origin("gpt-image-1.5"), "req_1")
+		client.origin("gpt-image-2.5-sunburst"), "req_1")
 	if err != nil || result.RawUsage != nil {
 		t.Fatalf("raw usage %q, err %v", result.RawUsage, err)
 	}

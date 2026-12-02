@@ -100,16 +100,8 @@ func (o Options) fields(input media.ImageInput) (map[string]any, error) {
 		if input.Operation != media.ImageEdit {
 			return nil, errors.New("images: input fidelity requires an image edit")
 		}
-		switch gptImageModels[input.Model].fidelity {
-		case "fixed":
+		if gptImageModels[input.Model].fixedFidelity {
 			return nil, errors.New("images: GPT Image 2 input fidelity is fixed at high")
-		case "low":
-			if o.InputFidelity != "low" {
-				return nil, fmt.Errorf(
-					"images: %s accepts only low input fidelity",
-					input.Model,
-				)
-			}
 		}
 		fields["input_fidelity"] = o.InputFidelity
 	default:

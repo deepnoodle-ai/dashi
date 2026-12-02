@@ -54,29 +54,28 @@ func TestGPTImage26UsesCurrentImage2Limits(t *testing.T) {
 	}
 }
 
-func TestFixedSizeModelsIncludeDatedGPTImage15(t *testing.T) {
-	for _, name := range []string{
-		"gpt-image-1-mini",
-		"gpt-image-1.5",
-		"gpt-image-1.5-2025-12-16",
-	} {
-		if !validSize(name, media.Size{Width: 1536, Height: 1024}) ||
-			validSize(name, media.Size{Width: 1536, Height: 864}) {
-			t.Errorf("%s does not use the three fixed sizes", name)
-		}
-		if validQuality(name, "max") {
-			t.Errorf("%s accepted max quality", name)
-		}
-	}
-}
-
 func TestRetiredGPTImage1IsRejected(t *testing.T) {
 	err := validateModelOperation("gpt-image-1", media.ImageGenerate)
 	if err == nil || !strings.Contains(err.Error(), "2026-10-23") {
 		t.Fatalf("gpt-image-1 error = %v", err)
 	}
-	if err := validateModelOperation("gpt-image-1-mini", media.ImageGenerate); err != nil {
-		t.Fatalf("gpt-image-1-mini is served until 2026-12-01: %v", err)
+}
+
+func TestGPTImage1xRetiredOn20261201(t *testing.T) {
+	for _, name := range []string{
+		"gpt-image-1-mini",
+		"gpt-image-1.5",
+		"gpt-image-1.5-2025-12-16",
+		"chatgpt-image-latest",
+	} {
+		err := validateModelOperation(name, media.ImageGenerate)
+		if err == nil || !strings.Contains(err.Error(), "2026-12-01") ||
+			!strings.Contains(err.Error(), "gpt-image-2.6-sunburst") {
+			t.Errorf("%s error = %v", name, err)
+		}
+		if knownGPTImageModel(name) {
+			t.Errorf("%s is still listed as served", name)
+		}
 	}
 }
 

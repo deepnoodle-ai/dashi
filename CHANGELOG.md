@@ -24,6 +24,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **`images.Options.Background: "transparent"` now also rejects GIF and SVG
   output,** not only JPEG.
 
+### Removed
+
+- **`gpt-image-1-mini`, `gpt-image-1.5` (and `-2025-12-16`), and
+  `chatgpt-image-latest`** fail before sending: OpenAI shut them down on
+  2026-12-01. Use `gpt-image-2.6-sunburst` or `gpt-image-2.6-flare`.
+
 ## [0.24.0] - 2026-12-01
 
 ### Added

@@ -30,7 +30,7 @@ reference images, or a source video to extend by 7 s, as inline bytes or
 `gs://` URLs ([design](../docs/design/vertex-veo.md)). Grok supports scoped
 Files IDs as inputs and optional
 [provider-side output storage](https://docs.x.ai/developers/model-capabilities/imagine/files/outputs).
-Retired models (DALL-E, `gpt-image-1`, Imagen, Veo on the Gemini API, Vertex
+Retired models (DALL-E, GPT Image 1.x, Imagen, Veo on the Gemini API, Vertex
 Veo 2 and 3.0) are rejected before any request. xAI serves the retired
 `grok-imagine-image-quality` and `-pro` with Imagine 2.0, so Dashi sends them
 and records a model adjustment.
