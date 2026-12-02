@@ -435,11 +435,25 @@ func (s *replayState) trackLoadedFinish(v ToolView, out *tool.Outcome) {
 	}
 }
 
-// trackLoadedResult adds the tools the provider's own tool search loaded.
-func (s *replayState) trackLoadedResult(result *llm.Result) {
+// trackLoadedResult adds the function tools of the model call modelCall
+// that the provider's own tool search loaded. A name the call did not
+// offer as a function tool, such as an MCP connector's tool, stays out:
+// the loaded set names only tools Dashi runs.
+func (s *replayState) trackLoadedResult(modelCall string, result *llm.Result) {
+	var offered []tool.Definition
+	if fact := s.startedModelCalls[modelCall]; fact != nil {
+		offered = fact.Tools
+	}
 	for _, part := range result.Message.Content {
-		if part.ProviderToolResult != nil {
-			s.addLoaded(part.ProviderToolResult.LoadedTools...)
+		if part.ProviderToolResult == nil {
+			continue
+		}
+		for _, name := range part.ProviderToolResult.LoadedTools {
+			if slices.ContainsFunc(offered, func(d tool.Definition) bool {
+				return d.Name == name && d.ProviderTool == nil
+			}) {
+				s.addLoaded(name)
+			}
 		}
 	}
 }

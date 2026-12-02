@@ -386,19 +386,6 @@ func TestToolSearchReplayKeepsOrDropsSearchBlocks(t *testing.T) {
 		t.Fatalf("all loaded: tools %s", got)
 	}
 
-	// A deferred MCP connector may hold names Dashi cannot list, but the
-	// history does not show it ran refund_order, so the pair drops even
-	// beside the connector.
-	mcp, err := NewMCPTool(MCPToolOptions{Provider: "fixture", Name: "crm", URL: "https://crm.test/mcp"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	mcp.Definition.DeferLoading = true
-	withMCP := append(slices.Clone(hidden), mcp.Definition)
-	dropped("connector", llm.Input{
-		Tools: withMCP, OfferedLoadedTools: []string{"get_weather", "list_coupons", "get_stock", "track_order"},
-	}, "")
-
 	// Without the omission policy the blocks are sent as they are while
 	// every loaded tool is offered.
 	req, _ = prepareSearch(t, client, llm.Input{Messages: history, Tools: searchTools()})
@@ -407,7 +394,7 @@ func TestToolSearchReplayKeepsOrDropsSearchBlocks(t *testing.T) {
 	}
 	// A loaded tool is not offered: the provider would reject the search,
 	// so Prepare fails first and names the fix.
-	_, err = client.Prepare(t.Context(), llm.Input{
+	_, err := client.Prepare(t.Context(), llm.Input{
 		Model: "fixture", Messages: history, Tools: hidden,
 	})
 	if err == nil || !strings.Contains(err.Error(), "loaded refund_order") ||
@@ -444,8 +431,9 @@ func TestToolSearchRegexFixtureDecodes(t *testing.T) {
 
 // connectorHistory is a two-Turn history: turn 1 runs a provider search
 // that loads loaded and, when server is set, a call to the first loaded
-// tool that server's MCP connector ran; turn 2 asks again.
-func connectorHistory(t *testing.T, client *Client, server string, loaded ...string) []llm.Message {
+// tool that server's MCP connector ran; a loaded-tools message naming
+// record ends turn 1 when record is set; turn 2 asks again.
+func connectorHistory(t *testing.T, client *Client, server string, record []string, loaded ...string) []llm.Message {
 	t.Helper()
 	var refs []string
 	for _, name := range loaded {
@@ -469,24 +457,22 @@ func connectorHistory(t *testing.T, client *Client, server string, loaded ...str
 	if err != nil {
 		t.Fatal(err)
 	}
-	return []llm.Message{
-		llm.UserMessage(llm.Text("first")),
-		result.Message,
-		llm.UserMessage(llm.Text("second")),
+	history := []llm.Message{llm.UserMessage(llm.Text("first")), result.Message}
+	if record != nil {
+		history = append(history, llm.LoadedToolsMessage(record))
 	}
+	return append(history, llm.UserMessage(llm.Text("second")))
 }
 
 func TestToolSearchReplayBesideDeferredConnector(t *testing.T) {
 	omit := llm.ContentPolicy{ForeignProviderToolActivity: llm.ProviderToolOmit}
 	client := searchClient(t, llm.SupportSupported, Config{})
-	connector := func(server string) tool.Definition {
-		mcp, err := NewMCPTool(MCPToolOptions{Provider: "fixture", Name: server, URL: "https://" + server + ".test/mcp"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		mcp.Definition.DeferLoading = true
-		return mcp.Definition
+	mcp, err := NewMCPTool(MCPToolOptions{Provider: "fixture", Name: "crm", URL: "https://crm.test/mcp"})
+	if err != nil {
+		t.Fatal(err)
 	}
+	mcp.Definition.DeferLoading = true
+	tools := append(searchTools("get_weather"), mcp.Definition)
 	omitted := func(req llm.Request) int {
 		n := 0
 		for _, c := range req.Snapshot().ContentChanges {
@@ -496,31 +482,44 @@ func TestToolSearchReplayBesideDeferredConnector(t *testing.T) {
 		}
 		return n
 	}
-	// Turn 1 loaded the function tool send_email; turn 2 offers a deferred
-	// connector and no send_email. Nothing shows the connector holds
-	// send_email, so the search pair drops.
-	tools := append(searchTools("get_weather"), connector("crm"))
+	kept := func(name string, input llm.Input) {
+		t.Helper()
+		req, _ := prepareSearch(t, client, input)
+		if n := omitted(req); n != 0 || !bytes.Contains(req.Body(), []byte("srvtoolu_")) {
+			t.Fatalf("%s: omitted %d body %s", name, n, req.Body())
+		}
+	}
+
+	// Turn 1 loaded the function tool send_email, which Dashi's loaded set
+	// records; turn 2 offers a deferred connector and no send_email. The
+	// connector cannot hold a known function tool, so the pair drops.
 	req, _ := prepareSearch(t, client, llm.Input{
-		Messages: connectorHistory(t, client, "", "send_email"), Tools: tools, ContentPolicy: omit,
+		Messages: connectorHistory(t, client, "", []string{"send_email"}, "send_email"),
+		Tools:    tools, ContentPolicy: omit,
 	})
 	if n := omitted(req); n != 2 || bytes.Contains(req.Body(), []byte("srvtoolu_")) {
 		t.Fatalf("function tool: omitted %d body %s", n, req.Body())
 	}
-	// The search loaded only crm_lookup, which the crm connector ran: the
-	// connector still holds it, so the pair is kept.
-	req, _ = prepareSearch(t, client, llm.Input{
-		Messages: connectorHistory(t, client, "crm", "crm_lookup"), Tools: tools, ContentPolicy: omit,
+	// Without the omission policy, Prepare fails on it.
+	_, err = client.Prepare(t.Context(), llm.Input{
+		Model: "fixture", Tools: tools,
+		Messages: connectorHistory(t, client, "", []string{"send_email"}, "send_email"),
 	})
-	if n := omitted(req); n != 0 || !bytes.Contains(req.Body(), []byte("srvtoolu_")) {
-		t.Fatalf("connector tool: omitted %d body %s", n, req.Body())
+	if err == nil || !strings.Contains(err.Error(), "send_email") {
+		t.Fatalf("function tool, zero policy: %v", err)
 	}
-	// Another server's deferred connector does not hold crm_lookup, so
-	// the search drops.
-	req, _ = prepareSearch(t, client, llm.Input{
-		Messages: connectorHistory(t, client, "crm", "crm_lookup"), ContentPolicy: omit,
-		Tools: append(searchTools("get_weather"), connector("billing")),
+
+	// The search loaded two connector tools and the model called one.
+	// Dashi's loaded set holds no connector tool, so both count as the
+	// connector's: an agent turn keeps the pair, and a direct caller
+	// without the omission policy prepares without error.
+	history := connectorHistory(t, client, "crm", []string{"get_weather"}, "crm_lookup", "crm_note")
+	kept("agent turn", llm.Input{Messages: history, Tools: tools, ContentPolicy: omit})
+	kept("zero policy", llm.Input{Messages: history, Tools: tools})
+
+	// A direct caller with no loaded-tools message: an unlisted name is
+	// the connector's, so the pair is kept.
+	kept("no record", llm.Input{
+		Messages: connectorHistory(t, client, "", nil, "crm_lookup"), Tools: tools, ContentPolicy: omit,
 	})
-	if bytes.Contains(req.Body(), []byte("srvtoolu_")) {
-		t.Fatalf("other connector: body %s", req.Body())
-	}
 }

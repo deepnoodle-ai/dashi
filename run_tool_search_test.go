@@ -406,7 +406,9 @@ func TestProviderModeOffersLoadedFromProviderResult(t *testing.T) {
 	if !slices.Equal(in.OfferedLoadedTools, []string{"send_email"}) {
 		t.Fatalf("offered loaded %q", in.OfferedLoadedTools)
 	}
-	if got := modelStarts(out.Turn)[1].LoadedTools; !slices.Equal(got, []string{"send_email", "crm_lookup"}) {
+	// crm_lookup is not a runner tool (an MCP connector's, say), so the
+	// loaded set leaves it out: it holds only function tools.
+	if got := modelStarts(out.Turn)[1].LoadedTools; !slices.Equal(got, []string{"send_email"}) {
 		t.Fatalf("loaded %q", got)
 	}
 	// A hook hides send_email after the search loaded it: it is no longer

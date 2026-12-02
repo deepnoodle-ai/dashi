@@ -79,9 +79,6 @@ type toolSearchPair struct {
 // order, so the model keeps the tools it found. When that leaves no
 // deferred tool, the adapter offers no search tool, so every pair drops.
 //
-// toolsets names the servers of the request's deferred provider toolsets
-// (see missingTool).
-//
 // It returns the positions to drop, the request's tools, and, without the
 // omission policy, the search calls that loaded a tool the request does
 // not offer, with that tool's name: the provider would reject them, so
@@ -90,17 +87,17 @@ func toolSearchReplay(
 	input llm.Input,
 	origin content.Origin,
 	searchTool string,
-	toolsets []string,
 ) (map[providerToolPosition]bool, []tool.Definition, map[providerToolPosition]string) {
 	pairs := toolSearchPairs(input.Messages, origin)
 	omit := input.ContentPolicy.ForeignProviderToolActivity == llm.ProviderToolOmit
 	offered := searchTool != ""
+	functions := functionTools(input)
 	for {
 		drop := map[providerToolPosition]bool{}
 		missing := map[providerToolPosition]string{}
 		covered := map[string]bool{}
 		for _, pair := range pairs {
-			absent := missingTool(input, origin, toolsets, pair.loaded)
+			absent := missingTool(input, functions, pair.loaded)
 			if omit && (!offered || pair.name != searchTool || absent != "") {
 				drop[pair.use], drop[pair.result] = true, true
 				continue
@@ -159,40 +156,42 @@ func toolSearchPairs(messages []llm.Message, origin content.Origin) []toolSearch
 
 // missingTool returns the first name in loaded that input does not offer,
 // or "" when it offers all. A deferred provider-run toolset (such as
-// Anthropic's MCP connector) loads tools Dashi cannot list, so a name it
-// does not offer counts as held only when the history shows a tool use of
-// that name from origin by one of toolsets, the servers of the request's
-// deferred toolsets. Any other name counts as a function tool the request
-// does not offer, so the search drops rather than risk the provider's
-// rejection of a reference it cannot resolve.
-func missingTool(input llm.Input, origin content.Origin, toolsets []string, loaded []string) string {
+// Anthropic's MCP connector) loads tools Dashi cannot list, so beside one
+// an unlisted name counts as the toolset's, unless input shows it is a
+// function tool (see functionTools).
+func missingTool(input llm.Input, functions map[string]bool, loaded []string) string {
+	toolset := slices.ContainsFunc(input.Tools, func(d tool.Definition) bool {
+		return d.DeferLoading && d.ProviderTool != nil
+	})
 	for _, name := range loaded {
 		if slices.ContainsFunc(input.Tools, func(d tool.Definition) bool { return d.Name == name }) {
 			continue
 		}
-		if !toolsetUsed(input.Messages, origin, toolsets, name) {
+		if !toolset || functions[name] {
 			return name
 		}
 	}
 	return ""
 }
 
-// toolsetUsed reports whether messages hold a provider tool use of name
-// from origin that one of the servers in toolsets ran.
-func toolsetUsed(messages []llm.Message, origin content.Origin, toolsets []string, name string) bool {
-	if len(toolsets) == 0 {
-		return false
-	}
-	for _, m := range messages {
+// functionTools returns the names input shows are function tools, offered
+// or not: those a loaded-tools message names (Dashi's record holds only
+// function tools) and those of a function tool call.
+func functionTools(input llm.Input) map[string]bool {
+	names := map[string]bool{}
+	for _, m := range input.Messages {
 		for _, c := range m.Content {
-			u := c.ProviderToolUse
-			if u != nil && u.Origin == origin && u.Name == name &&
-				u.ServerName != "" && slices.Contains(toolsets, u.ServerName) {
-				return true
+			if c.Kind == llm.ContentLoadedTools {
+				for _, name := range c.LoadedTools {
+					names[name] = true
+				}
+			}
+			if c.ToolCall != nil {
+				names[c.ToolCall.Name] = true
 			}
 		}
 	}
-	return false
+	return names
 }
 
 // loadedInFull returns tools with each deferred tool named in loaded and
