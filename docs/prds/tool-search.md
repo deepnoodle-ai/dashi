@@ -1,7 +1,7 @@
 # Offer many tools without sending every definition on every call
 
 Status: Draft\
-PRD PR: #423  Implementation PR: #427 (part 1)  Updated: 2026-12-02\
+PRD PR: #423  Implementation PR: #427 (part 1)  Namespaces: #419  Updated: 2026-12-02\
 Spec: [`docs/design/tool-search.md`](../design/tool-search.md)
 
 ## Problem
@@ -12,14 +12,14 @@ fills the context window, and worsens tool choice. The workarounds
 (`Hide`, a custom `tool.Toolset`) reset the prompt cache. Five providers
 offer their own tool search, each with its own wire format.
 
-Provider search is free; loaded
-definitions bill as input after the cached prefix, so the cache
-survives. Dashi decodes Anthropic's search result as unknown content,
-which blocks handoff. Pydantic AI has the model we want: one flag,
-provider search where it exists, a local search tool elsewhere. Other
-libraries' issues show what to avoid: loaded tools lost after compaction
-or resume, bad search blocks failing later requests, edited replays,
-re-sorted tools, and calls to unloaded tools ending the run.
+Provider search is free; loaded definitions bill as input after the
+cached prefix, so the cache survives. Pydantic AI has the model we want:
+one flag, provider search where it exists, a local search tool
+elsewhere. Other libraries' issues show what to avoid: loaded tools lost
+after compaction or resume, bad search blocks failing later requests,
+edited replays, re-sorted tools, and calls to unloaded tools ending the
+run. On OpenAI a deferred function still shows its name and description:
+30 short tools cost 1,323 input tokens in full and 1,325 deferred.
 
 **Users.** Primary: a Go developer with many tools, who needs the model
 accurate and the prompt small and cacheable on any provider. Secondary: a
@@ -35,6 +35,10 @@ host that stores, replays, and bills turns.
   needs, run by the provider where it can and by Dashi elsewhere.
 - **Loaded tool:** a deferred tool whose full definition the model has
   received; it stays loaded for the rest of the conversation.
+- **Namespace** (OpenAI's term): a named, described group of deferred
+  tools. Where the provider supports namespaces, the model sees only the
+  group's name and description until it loads tools from it. Each
+  `tool.DeferLoading` set and each MCP server is one, without code.
 
 ## Per-provider behavior
 
@@ -54,11 +58,13 @@ runner := dashi.Runner{
 	Client: client,
 	Tools: tool.Join(
 		tool.List{lookupAccount, sendEmail}, // not deferred
-		tool.DeferLoading(crm),               // short descriptions only
-		tool.DeferLoading(mcpTools),          // every MCP tool
+		tool.DeferLoading(crm),               // namespace "crm" (name prefix)
+		tool.DeferLoading(billing, tool.WithNamespace(
+			"billing", "Invoices, payments, and refunds.")),
+		tool.DeferLoading(mcpTools),          // one namespace per server
 	),
 }
-// One tool: weather.Definition.DeferLoading = true
+// One tool: weather.Definition.DeferLoading = true (no namespace)
 // Optional Anthropic tuning; the zero value is BM25.
 client, _ := messages.New(messages.Config{
 	ToolSearchVariant: messages.ToolSearchVariantRegex,
@@ -66,7 +72,11 @@ client, _ := messages.New(messages.Config{
 ```
 
 No other setting exists. A call with at least one deferred tool offers
-tool search; a call without one sends the same bytes as today.
+tool search; a call without one sends the same bytes as today. Without
+`WithNamespace`, a set's namespace is its tools' shared name prefix up to
+`_` or `-` (`crm_get`, `crm_list`: `crm`), else `other_tools`; its description
+lists the tool names. An MCP server's namespace is its configured name,
+described by the server's own description, title, or instructions.
 
 ## Use cases
 
@@ -123,6 +133,20 @@ tool search; a call without one sends the same bytes as today.
 - [ ] The history replays to the same provider without a 400, every
       provider search block sent back unchanged.
 
+### UC-6: 30 short tools in three groups on OpenAI
+
+- [ ] The request sends three namespaces of deferred functions and no
+      flat deferred function; live input tokens drop well below flat
+      deferral (probe: 439 against 1,245), logged in `live-tests.md`.
+- [ ] The model loads `crm_refund` and calls it with `namespace: "crm"`;
+      Dashi binds the call by name; `LoadedTools` is `["crm_refund"]`.
+- [ ] Four MCP servers, all deferred, send four namespaces.
+- [ ] The Turn moves to Anthropic and back to OpenAI with no 400; each
+      call item Dashi builds for a namespaced tool names its namespace.
+- [ ] Anthropic requests are unchanged. On Mistral, `dashi_search_tools`
+      lists one line per namespace, and `names: ["crm"]` lists its tools
+      without loading them.
+
 ## Requirements
 
 - R-1: The loaded set is recorded, never derived from provider blocks.
@@ -146,6 +170,9 @@ tool search; a call without one sends the same bytes as today.
   `defer_loading_ignored` warning.
 - R-6: The cost estimate before a call counts deferred tools at the size
   the provider bills them, not at full definition size.
+- R-7: Tool names stay unique in a call; a namespace never changes a
+  tool's identity. A namespace affects deferred tools only, on providers
+  that support it, and never fails a call (R-5 applies).
 
 ## Interactions
 
@@ -168,16 +195,16 @@ tool search; a call without one sends the same bytes as today.
 ## Scope
 
 Required: the core concept and records, Dashi search for every provider,
-Anthropic Messages, and OpenAI Responses. Grok, Meta (#421), and Gemini
+Anthropic Messages, OpenAI Responses, and namespaces (#419). Grok, Meta (#421), and Gemini
 Interactions (#422) provider search are later stacked parts; each may
 move out without blocking the track.
 
 Not in scope:
-- Follow-ups: CLI tool search (#418); OpenAI namespaces (#419); inline
-  `tool_reference` results for Dashi search on Messages-format
+- Follow-ups: CLI tool search (#418); inline `tool_reference` results for Dashi search on Messages-format
   destinations such as Ollama (#420).
 - Automatic deferral above a tool count; a custom search function;
-  OpenAI's client-run search; removing a tool from the loaded set.
+  OpenAI's client-run search; removing a tool from the loaded set;
+  splitting a large group into several namespaces.
 - OpenRouter's `deferred_tools` protocol, Anthropic on Bedrock and
   Vertex: Dashi has no such path today.
 
@@ -209,11 +236,27 @@ Not in scope:
   mode stable and stops a search call meeting `any`, which no provider
   documents with deferred tools. Cost: that call has no cache hit.
 
+- **Each group is a namespace without code** (#419): flat deferral saves
+  nothing on OpenAI for short tools, and OpenAI trains its models on
+  namespaces and MCP servers. Rejected: namespaces only on request, as
+  in OpenAI's Agents SDK, which gives no saving by default.
+- **An MCP server is one namespace** (as Codex and OpenAI's deferred MCP
+  servers do). Rejected: one namespace per `DeferLoading(mcpTools)`,
+  which merges servers.
+- **One namespace per group, never split:** OpenAI advises under 10
+  tools, but a split needs names the model cannot read. Docs give the
+  advice. Rejected: chunks of 10.
+- **Namespace on `tool.Definition`,** so records and replay carry it
+  with no new fact. Rejected: a separate `llm.Input` list to keep in step.
+- **Dashi search shows groups as OpenAI does,** so every provider gets
+  the shorter listing. Rejected: one line per tool, as before.
+
 ## Success and risks
 
 Success: an agent with 100 or more deferred tools runs on Anthropic,
-OpenAI, and a Chat Completions provider with no provider-specific code,
-and input tokens per call drop by the size of the deferred schemas
-(measured on OpenAI). Risks: each Dashi search load resets the cache
-(accepted: loads are rare); Gemini Interactions is in preview, so shapes
-may change before its part.
+OpenAI, and a Chat Completions provider with no provider-specific code;
+input tokens per call drop by the deferred schemas, and on OpenAI by the
+descriptions too (measured). Risks: a large namespace can load most of
+its tools at once (live: 8 of 10 for one query); each Dashi search load
+resets the cache (accepted: loads are rare); Gemini Interactions is in
+preview, so shapes may change before its part.
