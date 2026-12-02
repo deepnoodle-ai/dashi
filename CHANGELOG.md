@@ -26,6 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **`images.Options.Background: "transparent"` now also rejects GIF and SVG
   output,** not only JPEG.
+- **xAI video edit and extension require `grok-imagine-video`**; the 1.5
+  models fail before sending. `DisableAudio` now works on classic
+  `grok-imagine-video` too.
 
 ### Removed
 

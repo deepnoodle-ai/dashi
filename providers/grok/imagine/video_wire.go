@@ -124,6 +124,9 @@ func videoWireBodyWithOptions(
 	return boundedJSON(body)
 }
 
+// videoModelClassic is the only model that edits and extends video.
+const videoModelClassic = "grok-imagine-video"
+
 // videoModelLite upscales 720p to reach 1080p and takes text and image input
 // only (https://docs.x.ai/developers/model-capabilities/video/generation).
 const videoModelLite = "grok-imagine-video-1.5-lite"

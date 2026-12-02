@@ -46,6 +46,14 @@ func videoTransformWireBody(
 		input.Operation != media.VideoExtend {
 		return nil, errors.New("imagine: unsupported video mode")
 	}
+	// Only classic grok-imagine-video lists video input in xAI's model
+	// metadata (2026-12-01), and the editing and extension pages name only it.
+	if input.Model != videoModelClassic {
+		return nil, fmt.Errorf(
+			"imagine: video edit and extension require grok-imagine-video, not %s",
+			input.Model,
+		)
+	}
 	if input.SourceVideo == nil {
 		return nil, errors.New("imagine: edit and extension require a source video")
 	}
@@ -144,10 +152,10 @@ func addVideoOptions(
 	if len(input.ReferenceImages) > 14 {
 		return errors.New("imagine: video accepts at most 14 reference images")
 	}
-	if input.Model == "grok-imagine-video" && len(input.ReferenceImages) > 7 {
+	if input.Model == videoModelClassic && len(input.ReferenceImages) > 7 {
 		return errors.New("imagine: grok-imagine-video accepts at most seven reference images")
 	}
-	if input.Model == "grok-imagine-video" && len(input.ReferenceImages) > 0 &&
+	if input.Model == videoModelClassic && len(input.ReferenceImages) > 0 &&
 		input.Settings.Duration > 10*time.Second {
 		return errors.New("imagine: grok-imagine-video reference-to-video is limited to 10 seconds")
 	}
@@ -162,11 +170,7 @@ func addVideoOptions(
 		!videoModel15(input.Model) {
 		return errors.New("imagine: last frame, keyframes, and voices require grok-imagine-video-1.5")
 	}
-	if input.Settings.DisableAudio && !videoModel15(input.Model) &&
-		input.Model != videoModelLite {
-		return errors.New("imagine: audio control requires grok-imagine-video-1.5 or grok-imagine-video-1.5-lite")
-	}
-	if input.Model == "grok-imagine-video" && input.FirstFrame != nil &&
+	if input.Model == videoModelClassic && input.FirstFrame != nil &&
 		len(input.ReferenceImages) > 0 {
 		return errors.New("imagine: grok-imagine-video cannot combine a first frame with references")
 	}
