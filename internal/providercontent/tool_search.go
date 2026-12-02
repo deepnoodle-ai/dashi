@@ -158,7 +158,9 @@ func toolSearchPairs(messages []llm.Message, origin content.Origin) []toolSearch
 // or "" when it offers all. A deferred provider-run toolset (such as
 // Anthropic's MCP connector) loads tools Dashi cannot list, so beside one
 // an unlisted name counts as the toolset's, unless input shows it is a
-// function tool (see functionTools).
+// function tool (see functionTools). A direct llm caller with no
+// loaded-tools message therefore keeps such a pair; it adds
+// llm.LoadedToolsMessage to get the drop or the Prepare error.
 func missingTool(input llm.Input, functions map[string]bool, loaded []string) string {
 	toolset := slices.ContainsFunc(input.Tools, func(d tool.Definition) bool {
 		return d.DeferLoading && d.ProviderTool != nil

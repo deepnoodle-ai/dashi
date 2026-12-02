@@ -128,7 +128,12 @@ order. A deferred MCP connector counts as holding any loaded name the
 request does not list, unless the history shows it is a function tool: a
 loaded-tools message names it (that set holds only function tools) or a
 function tool call does; then the pair drops. Without `ProviderToolOmit`,
-a pair that loaded a tool the request does not offer fails Prepare. Handoff, compaction, and hiding fall back
+a pair that loaded a tool the request does not offer fails Prepare. A
+direct `llm` caller has no runner record, so beside a deferred connector
+it must add `llm.LoadedToolsMessage` naming its loaded function tools to
+get the drop or the error; without one the pair is kept. Known limit
+(#434): a function tool loaded and hidden in the same Turn, never
+called, beside a connector, is taken as the connector's. Handoff, compaction, and hiding fall back
 to this. Dashi-mode providers need no adapter change: they never see a
 deferred tool.
 

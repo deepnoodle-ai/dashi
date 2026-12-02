@@ -523,3 +523,45 @@ func TestToolSearchReplayBesideDeferredConnector(t *testing.T) {
 		Messages: connectorHistory(t, client, "", nil, "crm_lookup"), Tools: tools, ContentPolicy: omit,
 	})
 }
+
+// TestToolSearchDirectCallerNamesLoadedFunctionTools pins the documented
+// rule for a direct llm caller beside a deferred MCP connector: without a
+// loaded-tools message, an unlisted loaded name counts as the connector's
+// and the pair is kept (a known limit). A caller that adds
+// llm.LoadedToolsMessage naming its loaded function tools gets the same
+// result as an agent turn: Prepare fails under the zero policy, and the
+// pair drops under ProviderToolOmit.
+func TestToolSearchDirectCallerNamesLoadedFunctionTools(t *testing.T) {
+	client := searchClient(t, llm.SupportSupported, Config{})
+	mcp, err := NewMCPTool(MCPToolOptions{Provider: "fixture", Name: "crm", URL: "https://crm.test/mcp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mcp.Definition.DeferLoading = true
+	// The search loaded send_email (a function tool) and crm_lookup (a
+	// connector tool); the next request no longer offers send_email.
+	tools := append(searchTools("get_weather"), mcp.Definition)
+	without := connectorHistory(t, client, "", nil, "send_email", "crm_lookup")
+	with := connectorHistory(t, client, "", []string{"send_email"}, "send_email", "crm_lookup")
+
+	// No loaded-tools message: the pair is kept (the known limit).
+	req, _ := prepareSearch(t, client, llm.Input{Messages: without, Tools: tools})
+	if !bytes.Contains(req.Body(), []byte("srvtoolu_")) {
+		t.Fatalf("no message: pair dropped: %s", req.Body())
+	}
+
+	// Loaded-tools message, zero policy: Prepare names the missing tool.
+	_, err = client.Prepare(t.Context(), llm.Input{Model: "fixture", Messages: with, Tools: tools})
+	if err == nil || !strings.Contains(err.Error(), "send_email") {
+		t.Fatalf("message, zero policy: %v", err)
+	}
+
+	// Loaded-tools message, ProviderToolOmit: the pair drops.
+	req, _ = prepareSearch(t, client, llm.Input{
+		Messages: with, Tools: tools,
+		ContentPolicy: llm.ContentPolicy{ForeignProviderToolActivity: llm.ProviderToolOmit},
+	})
+	if bytes.Contains(req.Body(), []byte("srvtoolu_")) {
+		t.Fatalf("message, omit: pair kept: %s", req.Body())
+	}
+}
