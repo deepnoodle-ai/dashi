@@ -130,7 +130,11 @@ func Adapt(
 				return fail(err.Error())
 			}
 			if c.Opaque != nil && c.Opaque.Origin != origin {
-				return fail("opaque content requires its original destination")
+				return fail(fmt.Sprintf(
+					"opaque %s content from %s requires its original destination",
+					c.Opaque.Type,
+					c.Opaque.Origin.API,
+				))
 			}
 			if c.ProviderToolUse != nil || c.ProviderToolResult != nil ||
 				c.ProviderToolApprovalRequest != nil ||

@@ -45,10 +45,13 @@ type Client struct {
 	Classify Classifier
 	// NoKey, when set, is returned by Post before dispatch. Constructors set
 	// it with NoAPIKey when the public endpoint has no key.
-	NoKey  error
-	scope  string
-	models map[string]llm.ModelInfo
-	policy llm.CapabilityPolicy
+	NoKey error
+	// KeepHTML encodes request bodies without escaping <, >, and &, so
+	// replayed provider JSON keeps its original bytes.
+	KeepHTML bool
+	scope    string
+	models   map[string]llm.ModelInfo
+	policy   llm.CapabilityPolicy
 }
 
 // NewClient snapshots configuration and derives a replay namespace from the
@@ -191,6 +194,9 @@ func (c Client) Prepare(
 	}
 	body["stream"] = requested.Stream
 	raw, err := json.Marshal(body)
+	if c.KeepHTML {
+		raw, err = MarshalKeepHTML(body)
+	}
 	if err != nil {
 		return llm.Request{}, err
 	}
@@ -450,6 +456,18 @@ func Overlay(
 	}
 	maps.Copy(result, fields)
 	return result, nil
+}
+
+// MarshalKeepHTML encodes value as json.Marshal does, but without escaping
+// <, >, and &.
+func MarshalKeepHTML(value any) ([]byte, error) {
+	var buffer bytes.Buffer
+	encoder := json.NewEncoder(&buffer)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buffer.Bytes(), []byte("\n")), nil
 }
 
 // Decode preserves JSON numbers when a provider object contains unknown fields.

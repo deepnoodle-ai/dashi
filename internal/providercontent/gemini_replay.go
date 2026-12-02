@@ -18,9 +18,7 @@ import (
 func checkGeminiReplay(c, original llm.Content, foreign bool) error {
 	o := c.Replay
 	if foreign {
-		return errors.New(
-			"providercontent: Gemini replay requires its original destination",
-		)
+		return checkGeminiForeignReplay(c)
 	}
 	if o.Unit != llm.OpaqueUnitContentBlock {
 		return errors.New("providercontent: Gemini replay requires a content block")
@@ -151,6 +149,35 @@ func checkGeminiReplay(c, original llm.Content, foreign bool) error {
 	return errors.New(
 		"providercontent: Gemini replay attachment has no supported canonical conversion",
 	)
+}
+
+// checkGeminiForeignReplay lets plain text and a function call move to
+// another destination, which strips the replay data. Their thought
+// signature belongs to the source model's reasoning, which a handoff omits
+// anyway; any other field may carry meaning and is refused.
+func checkGeminiForeignReplay(c llm.Content) error {
+	o := c.Replay
+	var fields map[string]json.RawMessage
+	if o.Unit != llm.OpaqueUnitContentBlock || o.Version != 1 || o.Partial ||
+		json.Unmarshal(o.Raw, &fields) != nil || fields == nil {
+		return errors.New("providercontent: Gemini replay requires its original destination")
+	}
+	switch {
+	case c.Block != nil && c.Block.Kind == content.KindText && o.Type == "text":
+		var saved string
+		if only(fields, "text", "thoughtSignature") &&
+			json.Unmarshal(fields["text"], &saved) == nil &&
+			saved == c.Block.Text.Text && len(c.Block.Text.Citations) == 0 {
+			return nil
+		}
+	case c.ToolCall != nil && o.Type == "function_call":
+		call, ok := geminiStrictObject(fields["functionCall"])
+		if only(fields, "functionCall", "thoughtSignature") && ok &&
+			only(call, "id", "name", "args") {
+			return nil
+		}
+	}
+	return errors.New("providercontent: Gemini replay requires its original destination")
 }
 
 // checkGeminiReasoningReplay classifies a Gemini thought part before an

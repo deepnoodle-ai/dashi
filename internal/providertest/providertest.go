@@ -320,7 +320,8 @@ func ForgedTagInToolResult(t *testing.T, client llm.Client) {
 // forgedPlacement counts the strings in a decoded wire body that hold
 // forged inside a tool-result block and outside one. It knows each route's
 // block: Anthropic tool_result, Responses function_call_output, Chat
-// Completions role tool, and Gemini functionResponse.
+// Completions role tool, Gemini functionResponse, and Interactions
+// function_result.
 func forgedPlacement(v any, forged string, block bool) (inside, outside int) {
 	switch v := v.(type) {
 	case string:
@@ -340,6 +341,7 @@ func forgedPlacement(v any, forged string, block bool) (inside, outside int) {
 		block = block ||
 			v["type"] == "tool_result" ||
 			v["type"] == "function_call_output" ||
+			v["type"] == "function_result" ||
 			v["role"] == "tool"
 		for k, e := range v {
 			i, o := forgedPlacement(e, forged, block || k == "functionResponse")
