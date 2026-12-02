@@ -146,11 +146,24 @@ func (c Client) Origin(model string) content.Origin {
 // Configured knowledge wins; otherwise the catalog supplies documented facts
 // when it covers this exact API and endpoint, so known models on public
 // endpoints get limits and prices without application setup.
+//
+// An API that can defer no tool (CanDefer nil) has no provider tool search,
+// so it reports llm.FeatureToolSearch unsupported whatever the model's
+// entry says. A model served by both OpenAI APIs thus runs the provider's
+// search on Responses and Dashi's on Chat Completions.
 func (c Client) ModelInfo(model string) (llm.ModelInfo, bool) {
-	if info, ok := c.models[model]; ok {
-		return info.Clone(), true
+	info, ok := c.models[model]
+	if ok {
+		info = info.Clone()
+	} else {
+		info, ok = catalog.Lookup(c.API, c.Endpoint, model)
 	}
-	return catalog.Lookup(c.API, c.Endpoint, model)
+	if c.CanDefer == nil {
+		if _, listed := info.Capabilities.Features[llm.FeatureToolSearch]; listed {
+			info.Capabilities.Features[llm.FeatureToolSearch] = llm.SupportUnsupported
+		}
+	}
+	return info, ok
 }
 
 // Policy reports the resolved capability policy, for provider rules that Fit

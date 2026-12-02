@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 
@@ -94,8 +95,17 @@ func checkReplay(c, original llm.Content, role llm.Role, foreign bool) error {
 			id, args = fields["id"], fields["input"]
 		case o.Origin.API == "openai.responses" &&
 			kind == "function_call":
+			// A deferred function that tool search loaded is called with
+			// a namespace equal to its own name, which says nothing more.
+			// A real namespace stays unfamiliar.
+			ns := fields
+			if _, ok := fields["namespace"]; ok &&
+				stringField(fields, "namespace") == stringField(fields, "name") {
+				ns = maps.Clone(fields)
+				delete(ns, "namespace")
+			}
 			known = only(
-				fields,
+				ns,
 				"type",
 				"id",
 				"call_id",

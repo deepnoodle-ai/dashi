@@ -5,6 +5,7 @@ package providers_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"github.com/deepnoodle-ai/dashi"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/providers/anthropic/messages"
+	"github.com/deepnoodle-ai/dashi/providers/openai/responses"
 	"github.com/deepnoodle-ai/dashi/tool"
 )
 
@@ -44,11 +46,7 @@ func TestLiveAnthropicToolSearch(t *testing.T) {
 		})
 	}
 	tools := liveSearchTools(t)
-	// The system prompt is long enough for Haiku's cache minimum.
-	system := "You help with a small online shop. Use tools for facts; never guess. " +
-		"Keep answers to one sentence.\n\n" + strings.Repeat(
-		"Shop policy: orders ship within two days; refunds need an order ID; "+
-			"weather questions use the weather tool; currency questions use the rates tool.\n", 120)
+	system := liveShopSystem
 	run := func(t *testing.T, client llm.Client, ask string) dashi.RunResult {
 		runner := dashi.Runner{Client: client, Tools: tools}
 		out, err := runner.Run(t.Context(), dashi.Turn{}, dashi.Start{
@@ -105,6 +103,106 @@ func TestLiveAnthropicToolSearch(t *testing.T) {
 			t.Fatalf("get_rate was not called: %v", results)
 		}
 	})
+}
+
+// liveShopSystem is long enough for each provider's cache minimum.
+var liveShopSystem = "You help with a small online shop. Use tools for facts; never guess. " +
+	"Keep answers to one sentence.\n\n" + strings.Repeat(
+	"Shop policy: orders ship within two days; refunds need an order ID; "+
+		"weather questions use the weather tool; currency questions use the rates tool.\n", 120)
+
+// OpenAI tool search qualification (docs/design/tool-search.md). Run with:
+// DASHI_LIVE_TEST=1 OPENAI_API_KEY=... go test -tags live ./providers \
+// -run TestLiveOpenAIToolSearch -v
+// gpt-6-luna, a few small paid calls: a turn that searches, loads, and
+// calls a deferred tool, with a later call reading the cache; and the
+// token saving of deferral: one call with 30 short tools deferred and one
+// with the same tools in full.
+func TestLiveOpenAIToolSearch(t *testing.T) {
+	if os.Getenv("DASHI_LIVE_TEST") != "1" {
+		t.Skip("set DASHI_LIVE_TEST=1 to make paid provider calls")
+	}
+	const model = "gpt-6-luna"
+	client := liveClient(t, "OPENAI", func(key string) (llm.Client, error) {
+		return responses.New(responses.Config{APIKey: key, Client: recordingClient(t)})
+	})
+	t.Run("turn", func(t *testing.T) {
+		runner := dashi.Runner{Client: client, Tools: liveSearchTools(t)}
+		out, err := runner.Run(t.Context(), dashi.Turn{}, dashi.Start{
+			Agent: dashi.Agent{Model: model, Instructions: liveShopSystem},
+			Input: []llm.Message{llm.UserMessage(llm.Text("What is the weather in Paris right now?"))},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Stop.Kind != dashi.StopCompleted {
+			t.Fatalf("stop = %+v", out.Stop)
+		}
+		starts, ran := liveToolSearchReport(t, out)
+		if !slices.Contains(ran, "get_weather") {
+			t.Fatalf("get_weather was not called: %v", ran)
+		}
+		last := starts[len(starts)-1]
+		if last.ToolSearch != dashi.ToolSearchModeProvider || !slices.Contains(last.LoadedTools, "get_weather") {
+			t.Fatalf("last call: mode %q loaded %q", last.ToolSearch, last.LoadedTools)
+		}
+		if read := last.Result.Usage.CacheReadInputTokens; read <= 0 {
+			t.Errorf("last call read no cache: %+v", last.Result.Usage)
+		}
+	})
+	t.Run("saving", func(t *testing.T) {
+		// 30 tools, the same in both calls; only defer_loading differs.
+		// The reply needs no tool. Short tools have two parameters; large
+		// ones twelve with long descriptions, since OpenAI defers only a
+		// function's parameters.
+		short := `{"type":"object","properties":{` +
+			`"order_id":{"type":"string","description":"The order ID."},` +
+			`"note":{"type":"string","description":"A short note for the log."}},` +
+			`"required":["order_id"]}`
+		var fields []string
+		for j := range 12 {
+			fields = append(fields, fmt.Sprintf(`"field_%d":{"type":"string","description":`+
+				`"Detailed description of field number %d, used to record extra order information for the shop log."}`, j, j))
+		}
+		large := `{"type":"object","properties":{` + strings.Join(fields, ",") + `}}`
+		for _, schema := range []struct{ name, json string }{{"short", short}, {"large", large}} {
+			var tools []tool.Definition
+			for i := range 30 {
+				tools = append(tools, tool.Definition{
+					Name:        fmt.Sprintf("shop_action_%02d", i),
+					Description: fmt.Sprintf("Run shop action number %d for an order.", i),
+					Schema:      json.RawMessage(schema.json),
+				})
+			}
+			full, deferred := liveInputTokens(t, client, model, tools, false), liveInputTokens(t, client, model, tools, true)
+			t.Logf("30 %s tools: input tokens in full %d, deferred %d (saved %d)",
+				schema.name, full, deferred, full-deferred)
+		}
+	})
+}
+
+// liveInputTokens sends one call offering tools, deferred or in full, and
+// returns its input tokens, cached or not.
+func liveInputTokens(t *testing.T, client llm.Client, model string, tools []tool.Definition, deferred bool) int {
+	t.Helper()
+	defs := slices.Clone(tools)
+	for i := range defs {
+		defs[i].DeferLoading = deferred
+	}
+	req, err := client.Prepare(t.Context(), llm.Input{
+		Model:    model,
+		Messages: []llm.Message{llm.UserMessage(llm.Text("Reply with the single word hello. Use no tool."))},
+		Tools:    defs,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := client.Send(t.Context(), llm.Call{Request: req})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := result.Usage
+	return u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens
 }
 
 // liveToolSearchReport logs each model call and returns, per call, the
