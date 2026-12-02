@@ -240,6 +240,11 @@ func (p *MediaClient) origin(api, endpoint, name string) content.Origin {
 // model it names. A Files API URI is readable only by the key that made it,
 // so this keeps one key's file from going out under another key, as
 // InteractionsMediaClient.videoPart does.
+//
+// A URI from the Interactions route (API InteractionsAPI) is rejected on
+// purpose, even with the same key. Its scope hashes the Interactions
+// endpoint, which this client cannot rebuild, and videoPart likewise
+// accepts only its own route. Pass such a file to the client that made it.
 func (p *MediaClient) ownsSource(source content.Source) bool {
 	o := source.Origin
 	if o.Provider != p.Provider() {
