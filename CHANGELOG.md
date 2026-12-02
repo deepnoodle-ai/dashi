@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Gemini chat on the Interactions API**: `gemini.NewInteractions`, a stateless
   `llm.Client` on the Gemini API, Vertex AI, and CLI settings, with streaming,
   tools, signed replay, and Spend. Gemini tool calls can move to other clients.
+- **Anthropic tool search:** Claude models run tool search themselves, with
+  `defer_loading` and `messages.Config.ToolSearchVariant` (BM25 or regex);
+  the MCP connector defers too. Adapters report `DeferLoadingIgnoredTools`.
 
 ### Fixed
 

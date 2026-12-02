@@ -89,6 +89,10 @@ sees short descriptions and loads full definitions through tool search (see
 runner := dashi.Runner{Client: client, Tools: tool.DeferLoading(mcpTools)}
 ```
 
+Anthropic's server-side connector defers the same way: set `DeferLoading`
+on the tool from `messages.NewMCPTool`, or wrap it in `tool.DeferLoading`,
+and Dashi sends `default_config.defer_loading`.
+
 ## Approve calls
 
 MCP tool calls pass the same `BeforeTool` hooks as every other tool. The
