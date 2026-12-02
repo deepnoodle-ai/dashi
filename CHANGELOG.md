@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-01
+
 ### Added
 
 - **Meta Muse Image (`muse-image-1.0`)** generation and editing in the new
