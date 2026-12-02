@@ -286,12 +286,16 @@ func searchTools(args json.RawMessage, offered []tool.Definition, loaded []strin
 	if in.Query != "" {
 		var candidates []tool.Definition
 		for _, d := range deferred {
-			if !slices.Contains(loaded, d.Name) && !slices.Contains(newly, d.Name) {
+			if !slices.Contains(loaded, d.Name) {
 				candidates = append(candidates, d)
 			}
 		}
 		found := toolsearch.Rank(candidates, in.Query, searchQueryLoads)
-		newly = append(newly, found...)
+		for _, name := range found {
+			if !slices.Contains(newly, name) {
+				newly = append(newly, name)
+			}
+		}
 		noMatch = len(found) == 0
 	}
 	var lines []string
@@ -319,6 +323,9 @@ func searchTools(args json.RawMessage, offered []tool.Definition, loaded []strin
 		rest := max(len(names)-maxListedTools, 0)
 		names = names[:min(len(names), maxListedTools)]
 		text := "No tool matched the query. Deferred tools not loaded: " + strings.Join(names, ", ")
+		if len(newly) > 0 {
+			text = "The query matched no other tool. Deferred tools not loaded: " + strings.Join(names, ", ")
+		}
 		if rest > 0 {
 			text += fmt.Sprintf(" (and %d more)", rest)
 		}

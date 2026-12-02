@@ -203,6 +203,12 @@ func TestDashiSearchNamesUnknownAndNoMatch(t *testing.T) {
 			tool.Call{ID: "s3", Name: dashi.SearchToolsTool, Args: []byte(`{}`)},
 			tool.Call{ID: "s4", Name: dashi.SearchToolsTool, Args: []byte(`{"names":["send_email"]}`)},
 		),
+		dashitest.CallTools(
+			tool.Call{ID: "s5", Name: dashi.SearchToolsTool, Args: []byte(`{"names":["refund"],"query":"refund an order"}`)},
+		),
+		dashitest.CallTools(
+			tool.Call{ID: "s6", Name: dashi.SearchToolsTool, Args: []byte(`{"names":["get_weather"],"query":"zebra"}`)},
+		),
 		dashitest.Reply("done"),
 	)
 	out := runSearch(t, client, searchTools(t, runs), dashi.Hooks{}, llm.Settings{})
@@ -210,6 +216,15 @@ func TestDashiSearchNamesUnknownAndNoMatch(t *testing.T) {
 	if !strings.Contains(text, "Loaded: send_email") || !strings.Contains(text, "No tool is named: nope.") ||
 		!strings.Contains(text, "Already available; call directly: lookup.") {
 		t.Fatalf("names result %q", text)
+	}
+	text, _ = toolResultText(t, out.Turn, "s5")
+	if !strings.Contains(text, "Loaded: refund.") || strings.Contains(text, "matched no") {
+		t.Fatalf("names and query on one tool %q", text)
+	}
+	text, _ = toolResultText(t, out.Turn, "s6")
+	if !strings.Contains(text, "Loaded: get_weather.") || !strings.Contains(text, "The query matched no other tool.") ||
+		strings.Contains(text, "No tool matched") {
+		t.Fatalf("names with a query that matched nothing %q", text)
 	}
 	text, _ = toolResultText(t, out.Turn, "s2")
 	if !strings.Contains(text, "No tool matched") || !strings.Contains(text, "refund, get_weather") ||
