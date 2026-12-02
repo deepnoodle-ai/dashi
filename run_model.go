@@ -85,6 +85,12 @@ func (r *runtime) modelPurpose(s *replayState, purpose ModelPurpose, plan *Conte
 					"tool name is reserved for structured output",
 				), false
 			}
+			if t.Definition.Name == SearchToolsTool {
+				return r.stop(
+					StopFailed,
+					"tool name is reserved for tool search",
+				), false
+			}
 			defs = append(defs, t.Definition.Clone())
 		}
 	}
@@ -192,6 +198,16 @@ func (r *runtime) modelPurpose(s *replayState, purpose ModelPurpose, plan *Conte
 		input.Settings.ToolChoice = nil
 		input.Settings.ParallelTools = nil
 	}
+	// Tool search runs after the hooks: they see every tool, deferred ones
+	// flagged, and hide from that list. The fact records the offered tools;
+	// input.Tools becomes the wire list.
+	loaded := loadedToolsAt(s, r.history)
+	var search toolSearchPlan
+	if purpose == "" {
+		search = r.applyToolSearch(&input, defs, loaded)
+		defs = search.offered
+		budgetWarnings = append(budgetWarnings, search.warnings...)
+	}
 	if purpose == "" && len(s.OutputSchema) > 0 {
 		if err := validateOutputToolChoice(input.Settings); err != nil {
 			return r.stop(StopFailed, err.Error()), false
@@ -251,6 +267,9 @@ func (r *runtime) modelPurpose(s *replayState, purpose ModelPurpose, plan *Conte
 			StopFailed,
 			"prepared request changed original model input",
 		), false
+	}
+	if names := snapshot.DeferLoadingIgnoredTools; len(names) > 0 {
+		budgetWarnings = append(budgetWarnings, deferLoadingIgnored(names))
 	}
 	if r.activeMediaEstimateUnavailable(s, snapshot.Input) {
 		// Content preparation and provider acceptance govern this candidate.
@@ -340,6 +359,8 @@ func (r *runtime) modelPurpose(s *replayState, purpose ModelPurpose, plan *Conte
 		Tools:                defs,
 		Hidden:               hidden,
 		HiddenReplies:        hiddenReplies,
+		LoadedTools:          loaded,
+		ToolSearch:           search.mode,
 	}
 	if o := r.commit(Step{
 		Kind:     StepModelCallStarted,

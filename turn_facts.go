@@ -190,8 +190,15 @@ type ModelFact struct {
 	// ModelDecision.HiddenReply of the hook that hid it. Absent names use
 	// the default.
 	HiddenReplies map[string]string `json:"hidden_replies,omitempty"`
-	Result        *llm.Result       `json:"result,omitempty"`
-	Error         string            `json:"error,omitempty"`
+	// LoadedTools names the deferred tools the model loaded before this
+	// call started: the full set, in first-load order. It may name a tool
+	// this call does not offer; such a name changes nothing.
+	LoadedTools []string `json:"loaded_tools,omitempty"`
+	// ToolSearch says who runs tool search for this call. It is empty when
+	// the call offered no deferred tool.
+	ToolSearch ToolSearchMode `json:"tool_search,omitempty"`
+	Result     *llm.Result    `json:"result,omitempty"`
+	Error      string         `json:"error,omitempty"`
 	// ErrorReason is a stable, optional model failure code. It is absent on
 	// older records and does not replace the human-readable Error.
 	ErrorReason llm.ErrorReason `json:"error_reason,omitempty"`

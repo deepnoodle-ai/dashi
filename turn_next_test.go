@@ -265,6 +265,7 @@ func nextRows() []nextRow {
 				"failed/untrusted stop with provider tool approval",
 				"failed/native output_schema is not supported in agent turns",
 				"failed/tool name is reserved for structured output",
+				"failed/tool name is reserved for tool search",
 			},
 			stop: failed("provider rejected the request"),
 			want: NextFix,

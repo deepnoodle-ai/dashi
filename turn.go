@@ -200,6 +200,16 @@ const (
 	// records it. Either way it is in that turn's RunResult and
 	// TurnView.Warnings.
 	WarningSummaryFallback WarningCode = "summary_fallback"
+	// WarningDeferLoadingIgnored means tools with
+	// tool.Definition.DeferLoading set were sent in full, because the
+	// destination cannot defer them, such as a provider tool on a call
+	// where Dashi runs tool search. The call's start step records it.
+	WarningDeferLoadingIgnored WarningCode = "defer_loading_ignored"
+	// WarningDeferredToolsDropped means a call whose tool choice was not
+	// auto offered no tool search, so deferred tools that were not loaded
+	// were dropped from it. They stay callable. The call's start step
+	// records it.
+	WarningDeferredToolsDropped WarningCode = "deferred_tools_dropped"
 
 	// BuildHistory reports the warnings below, which no turn records.
 	// Package session passes them on in RunResult.SessionWarnings.

@@ -65,13 +65,15 @@ func IsSummary(m llm.Message) bool {
 		strings.HasPrefix(text, compactiontext.FallbackNote)
 }
 
-// authoritative returns the system and developer messages of messages, in
-// order. A summary never replaces them, so operator instructions keep their
-// role after compaction.
+// authoritative returns the system and developer messages of messages, and
+// the last loaded-tools message, in order. The replacement history keeps
+// them ahead of the summary, so the next Turn still knows which deferred
+// tools the model loaded.
 func authoritative(messages []llm.Message) []llm.Message {
+	last := lastLoadedTools(messages)
 	var out []llm.Message
-	for _, m := range messages {
-		if m.Role == llm.RoleSystem || m.Role == llm.RoleDeveloper {
+	for i, m := range messages {
+		if m.Role == llm.RoleSystem || m.Role == llm.RoleDeveloper || i == last {
 			out = append(out, m)
 		}
 	}
@@ -79,16 +81,31 @@ func authoritative(messages []llm.Message) []llm.Message {
 }
 
 // withoutAuthoritative copies messages and removes system and developer
-// messages. The replacement history keeps them, so the summary request does
-// not need them.
+// messages and loaded-tools messages. The replacement history keeps those
+// it needs, so the summary request does not need them.
 func withoutAuthoritative(messages []llm.Message) []llm.Message {
 	out := make([]llm.Message, 0, len(messages))
 	for _, m := range messages {
-		if m.Role != llm.RoleSystem && m.Role != llm.RoleDeveloper {
+		if m.Role != llm.RoleSystem && m.Role != llm.RoleDeveloper && !isLoadedTools(m) {
 			out = append(out, m)
 		}
 	}
 	return out
+}
+
+// isLoadedTools reports a loaded-tools message (llm.LoadedToolsMessage).
+func isLoadedTools(m llm.Message) bool {
+	return len(m.Content) == 1 && m.Content[0].Kind == llm.ContentLoadedTools
+}
+
+// lastLoadedTools returns the index of the last loaded-tools message, or -1.
+func lastLoadedTools(messages []llm.Message) int {
+	for i := len(messages) - 1; i >= 0; i-- {
+		if isLoadedTools(messages[i]) {
+			return i
+		}
+	}
+	return -1
 }
 
 // usedTokens counts the tokens one model call used: all input, cached input

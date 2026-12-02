@@ -127,6 +127,12 @@ func (r *runtime) tools(s *replayState) (RunResult, bool) {
 				}
 				continue
 			}
+			if v.Call.Name == SearchToolsTool {
+				if o := r.runSearchTools(v.Call, true); o != nil {
+					return *o, true
+				}
+				continue
+			}
 			if !tooldef.SafeRepeat(v.Definition) {
 				fact := &ToolFact{
 					Call:   v.Call,
@@ -183,6 +189,7 @@ func (r *runtime) tools(s *replayState) (RunResult, bool) {
 			validationErr := validateToolCall(v.Definition, v.Call)
 			if validationErr == nil &&
 				v.Call.Name != SubmitOutputTool &&
+				v.Call.Name != SearchToolsTool &&
 				v.Definition.Kind != tool.KindExternal &&
 				v.Definition.Kind != tool.KindProviderTool &&
 				r.runner.Tools != nil {
@@ -272,7 +279,10 @@ func (r *runtime) tools(s *replayState) (RunResult, bool) {
 				Kind:         DecisionAllow,
 				RulesVersion: "dashi-output-v1",
 			}
-			if call.Name != SubmitOutputTool {
+			if call.Name == SearchToolsTool {
+				// Tool search changes nothing, so no hook decides it.
+				verdict.RulesVersion = searchToolsRules
+			} else if call.Name != SubmitOutputTool {
 				var o *RunResult
 				call, verdict, o = r.authorizeTool(
 					ctx,
@@ -315,6 +325,12 @@ func (r *runtime) tools(s *replayState) (RunResult, bool) {
 		}
 		if ctx.Err() != nil {
 			return r.contextStop(), true
+		}
+		if v.Call.Name == SearchToolsTool {
+			if o := r.runSearchTools(v.Call, false); o != nil {
+				return *o, true
+			}
+			continue
 		}
 		if v.Call.Name == SubmitOutputTool {
 			if o := r.commit(Step{

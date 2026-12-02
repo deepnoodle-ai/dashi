@@ -115,6 +115,7 @@ func (s *replayState) recordResult(
 ) error {
 	s.latestResult = result
 	s.latestModelCall = modelCall
+	s.trackLoadedResult(result)
 	if !actionable {
 		return nil
 	}
