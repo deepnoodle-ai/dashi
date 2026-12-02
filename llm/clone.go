@@ -116,6 +116,7 @@ func (i Input) clone() Input {
 	i.OutputSchema = slices.Clone(i.OutputSchema)
 	i.Settings = i.Settings.clone()
 	i.OfferedLoadedTools = slices.Clone(i.OfferedLoadedTools)
+	i.LoadedFunctionTools = slices.Clone(i.LoadedFunctionTools)
 	return i
 }
 

@@ -390,7 +390,7 @@ func TestProviderModeOffersLoadedFromProviderResult(t *testing.T) {
 				ID: "srv1", Name: "tool_search", Type: "server_tool_use", Origin: origin, Input: json.RawMessage(`{}`),
 			}, Replay: &llm.Opaque{Version: 1, Origin: origin, Type: "server_tool_use", Unit: llm.OpaqueUnitContentBlock, Raw: json.RawMessage(`{}`)}},
 			llm.Content{Kind: llm.ContentProviderToolResult, ProviderToolResult: &llm.ProviderToolResult{
-				CallID: "srv1", Type: "tool_search_tool_result", Origin: origin, LoadedTools: []string{"send_email"},
+				CallID: "srv1", Type: "tool_search_tool_result", Origin: origin, LoadedTools: []string{"send_email", "crm_lookup"},
 			}, Replay: &llm.Opaque{Version: 1, Origin: origin, Type: "tool_search_tool_result", Unit: llm.OpaqueUnitContentBlock, Raw: json.RawMessage(`{}`)}},
 			llm.Content{Kind: llm.ContentToolCall, ToolCall: &tool.Call{ID: "c1", Name: "send_email", Args: []byte(`{"id":"x"}`)}},
 		),
@@ -406,8 +406,33 @@ func TestProviderModeOffersLoadedFromProviderResult(t *testing.T) {
 	if !slices.Equal(in.OfferedLoadedTools, []string{"send_email"}) {
 		t.Fatalf("offered loaded %q", in.OfferedLoadedTools)
 	}
-	if got := modelStarts(out.Turn)[1].LoadedTools; !slices.Equal(got, []string{"send_email"}) {
+	if got := modelStarts(out.Turn)[1].LoadedTools; !slices.Equal(got, []string{"send_email", "crm_lookup"}) {
 		t.Fatalf("loaded %q", got)
+	}
+	// crm_lookup is not a runner tool (an MCP connector's, say), so only
+	// send_email is a known function tool.
+	if !slices.Equal(in.LoadedFunctionTools, []string{"send_email"}) {
+		t.Fatalf("loaded function tools %q", in.LoadedFunctionTools)
+	}
+
+	// A hook hides send_email after the search loaded it: it is no longer
+	// offered but is still named a function tool, so the adapter drops the
+	// search even beside a deferred connector.
+	hide := dashi.Hooks{BeforeModel: []dashi.ModelHook{{
+		Name: "hide",
+		Func: func(_ context.Context, plan dashi.ModelPlan) (dashi.ModelDecision, error) {
+			if plan.Turn.ModelCalls == 0 {
+				return dashi.ModelDecision{}, nil
+			}
+			return dashi.ModelDecision{Hide: []string{"send_email"}}, nil
+		},
+	}}}
+	client = searchClient{dashitest.NewClient(search, dashitest.Reply("done")), true}
+	runSearch(t, client, searchTools(t, runs), hide, llm.Settings{})
+	in = client.Inputs()[1]
+	if slices.Contains(toolNames(in.Tools), "send_email") || len(in.OfferedLoadedTools) != 0 ||
+		!slices.Equal(in.LoadedFunctionTools, []string{"send_email"}) {
+		t.Fatalf("hidden: wire %q offered %q functions %q", toolNames(in.Tools), in.OfferedLoadedTools, in.LoadedFunctionTools)
 	}
 }
 

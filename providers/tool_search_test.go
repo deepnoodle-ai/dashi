@@ -142,10 +142,17 @@ func TestAnthropicToolSearchHistoryHandsOff(t *testing.T) {
 		result.Message,
 		llm.UserMessage(llm.Text("thanks")),
 	}
-	// Same origin: the search blocks replay unchanged.
-	again, err := claude.Prepare(t.Context(), llm.Input{Model: "requested", Messages: history})
+	// Same origin, the loaded tool offered: the search blocks replay
+	// unchanged.
+	weather := []tool.Definition{{Name: "get_weather", Description: "Weather.", Schema: json.RawMessage(`{"type":"object"}`)}}
+	again, err := claude.Prepare(t.Context(), llm.Input{Model: "requested", Messages: history, Tools: weather})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Without it, Anthropic would reject the search's reference, so Prepare
+	// fails first.
+	if _, err := claude.Prepare(t.Context(), llm.Input{Model: "requested", Messages: history}); err == nil {
+		t.Fatal("same-origin replay accepted a search for a tool not offered")
 	}
 	if !strings.Contains(string(again.Body()), `"tool_search_tool_result"`) {
 		t.Fatalf("same-origin replay dropped the search: %s", again.Body())

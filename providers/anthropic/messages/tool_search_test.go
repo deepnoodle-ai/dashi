@@ -265,6 +265,23 @@ func TestToolSearchProviderToolsAndSupport(t *testing.T) {
 	}
 }
 
+func TestToolSearchConfigUnsupportedTurnsItOff(t *testing.T) {
+	// A gateway that does not implement tool search lists it in
+	// Config.Unsupported: ModelInfo reports it unsupported, so a runner
+	// picks Dashi mode, and Prepare sends every tool in full, reported.
+	client := searchClient(t, llm.SupportSupported, Config{Unsupported: []llm.Feature{llm.FeatureToolSearch}})
+	info, ok := client.ModelInfo("fixture")
+	if !ok || info.Capabilities.Features[llm.FeatureToolSearch] != llm.SupportUnsupported {
+		t.Fatalf("model info %+v", info.Capabilities.Features)
+	}
+	req, tools := prepareSearch(t, client, llm.Input{Tools: searchTools("get_weather")})
+	got := wireNames(tools)
+	if strings.Contains(got, "deferred") || strings.Contains(got, "tool_search") ||
+		!slices.Equal(req.Snapshot().DeferLoadingIgnoredTools, []string{"get_weather"}) {
+		t.Fatalf("tools %s ignored %v", got, req.Snapshot().DeferLoadingIgnoredTools)
+	}
+}
+
 // searchHistory decodes a recorded search turn and answers its tool call.
 func searchHistory(t *testing.T, client *Client, fixture string) []llm.Message {
 	t.Helper()
@@ -369,10 +386,44 @@ func TestToolSearchReplayKeepsOrDropsSearchBlocks(t *testing.T) {
 		t.Fatalf("all loaded: tools %s", got)
 	}
 
-	// Without the omission policy the blocks are sent as they are.
+	// A deferred MCP connector may hold names Dashi cannot list, but not a
+	// loaded tool the caller names a function tool: refund_order is hidden,
+	// so the pair drops even beside the connector.
+	mcp, err := NewMCPTool(MCPToolOptions{Provider: "fixture", Name: "crm", URL: "https://crm.test/mcp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mcp.Definition.DeferLoading = true
+	withMCP := append(slices.Clone(hidden), mcp.Definition)
+	dropped("connector", llm.Input{
+		Tools: withMCP, OfferedLoadedTools: []string{"get_weather", "list_coupons", "get_stock", "track_order"},
+		LoadedFunctionTools: loaded,
+	}, "")
+	// A loaded name the caller does not know as a function tool may be
+	// the connector's, so the pair is kept.
+	req, _ = prepareSearch(t, client, llm.Input{
+		Messages: history, Tools: withMCP, ContentPolicy: omit,
+		OfferedLoadedTools:  []string{"get_weather", "list_coupons", "get_stock", "track_order"},
+		LoadedFunctionTools: []string{"get_weather", "list_coupons", "get_stock", "track_order"},
+	})
+	if n := len(req.Snapshot().ContentChanges); n != 0 || !bytes.Contains(req.Body(), []byte("srvtoolu_")) {
+		t.Fatalf("connector name: changes %d", n)
+	}
+
+	// Without the omission policy the blocks are sent as they are while
+	// every loaded tool is offered.
 	req, _ = prepareSearch(t, client, llm.Input{Messages: history, Tools: searchTools()})
 	if !bytes.Contains(req.Body(), []byte("srvtoolu_")) {
 		t.Fatal("blocks dropped without the omission policy")
+	}
+	// A loaded tool is not offered: the provider would reject the search,
+	// so Prepare fails first and names the fix.
+	_, err = client.Prepare(t.Context(), llm.Input{
+		Model: "fixture", Messages: history, Tools: hidden,
+	})
+	if err == nil || !strings.Contains(err.Error(), "loaded refund_order") ||
+		!strings.Contains(err.Error(), "ProviderToolOmit") {
+		t.Fatalf("missing loaded tool without omit: %v", err)
 	}
 }
 

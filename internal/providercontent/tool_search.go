@@ -79,22 +79,30 @@ type toolSearchPair struct {
 // order, so the model keeps the tools it found. When that leaves no
 // deferred tool, the adapter offers no search tool, so every pair drops.
 //
-// It returns the positions to drop and the request's tools.
+// It returns the positions to drop, the request's tools, and, without the
+// omission policy, the search calls that loaded a tool the request does
+// not offer, with that tool's name: the provider would reject them, so
+// preparation fails there instead.
 func toolSearchReplay(
 	input llm.Input,
 	origin content.Origin,
 	searchTool string,
-) (map[providerToolPosition]bool, []tool.Definition) {
+) (map[providerToolPosition]bool, []tool.Definition, map[providerToolPosition]string) {
 	pairs := toolSearchPairs(input.Messages, origin)
 	omit := input.ContentPolicy.ForeignProviderToolActivity == llm.ProviderToolOmit
 	offered := searchTool != ""
 	for {
 		drop := map[providerToolPosition]bool{}
+		missing := map[providerToolPosition]string{}
 		covered := map[string]bool{}
 		for _, pair := range pairs {
-			if omit && (!offered || pair.name != searchTool || !offersAll(input.Tools, pair.loaded)) {
+			absent := missingTool(input, pair.loaded)
+			if omit && (!offered || pair.name != searchTool || absent != "") {
 				drop[pair.use], drop[pair.result] = true, true
 				continue
+			}
+			if absent != "" {
+				missing[pair.use] = absent
 			}
 			for _, name := range pair.loaded {
 				covered[name] = true
@@ -105,7 +113,7 @@ func toolSearchReplay(
 			offered = false
 			continue
 		}
-		return drop, tools
+		return drop, tools, missing
 	}
 }
 
@@ -145,21 +153,24 @@ func toolSearchPairs(messages []llm.Message, origin content.Origin) []toolSearch
 	return pairs
 }
 
-// offersAll reports whether tools holds every name in loaded. A deferred
-// provider-run toolset (such as Anthropic's MCP connector) loads tools
-// Dashi cannot list, so it is taken to hold any name.
-func offersAll(tools []tool.Definition, loaded []string) bool {
-	if slices.ContainsFunc(tools, func(d tool.Definition) bool {
+// missingTool returns the first name in loaded that input does not offer,
+// or "" when it offers all. A deferred provider-run toolset (such as
+// Anthropic's MCP connector) loads tools Dashi cannot list, so it is taken
+// to hold any name except those in input.LoadedFunctionTools, which the
+// caller knows are function tools.
+func missingTool(input llm.Input, loaded []string) string {
+	toolset := slices.ContainsFunc(input.Tools, func(d tool.Definition) bool {
 		return d.DeferLoading && d.ProviderTool != nil
-	}) {
-		return true
-	}
+	})
 	for _, name := range loaded {
-		if !slices.ContainsFunc(tools, func(d tool.Definition) bool { return d.Name == name }) {
-			return false
+		if slices.ContainsFunc(input.Tools, func(d tool.Definition) bool { return d.Name == name }) {
+			continue
+		}
+		if !toolset || slices.Contains(input.LoadedFunctionTools, name) {
+			return name
 		}
 	}
-	return true
+	return ""
 }
 
 // loadedInFull returns tools with each deferred tool named in loaded and

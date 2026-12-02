@@ -67,11 +67,30 @@ type toolSearchPlan struct {
 	warnings []Warning
 }
 
+// knownFunctionTools returns names, the runner's function tools for this
+// call, plus the function tools earlier model calls of the Turn offered.
+func knownFunctionTools(s *replayState, names []string) []string {
+	known := slices.Clone(names)
+	for _, id := range s.modelOrder {
+		fact := s.startedModelCalls[id]
+		if fact == nil {
+			continue
+		}
+		for _, d := range fact.Tools {
+			if d.ProviderTool == nil && !slices.Contains(known, d.Name) {
+				known = append(known, d.Name)
+			}
+		}
+	}
+	return known
+}
+
 // applyToolSearch turns the tools left after hooks (defs, deferred ones
 // flagged) into the wire list in input.Tools, given the deferred tools the
-// model already loaded. Only the destination model picks the mode; tool
-// choice never does. A call without a deferred tool is unchanged.
-func (r *runtime) applyToolSearch(input *llm.Input, defs []tool.Definition, loaded []string) toolSearchPlan {
+// model already loaded and the function tools the runner knows (functions),
+// offered or not. Only the destination model picks the mode; tool choice
+// never does. A call without a deferred tool is unchanged.
+func (r *runtime) applyToolSearch(input *llm.Input, defs []tool.Definition, loaded, functions []string) toolSearchPlan {
 	plan := toolSearchPlan{offered: defs}
 	if !slices.ContainsFunc(defs, func(d tool.Definition) bool { return d.DeferLoading }) {
 		return plan
@@ -80,6 +99,14 @@ func (r *runtime) applyToolSearch(input *llm.Input, defs []tool.Definition, load
 	if info, ok := r.runner.Client.ModelInfo(input.Model); ok &&
 		info.Capabilities.Features[llm.FeatureToolSearch] == llm.SupportSupported {
 		plan.mode = ToolSearchModeProvider
+		// A provider search that loaded a function tool this call does not
+		// offer must drop, even beside a deferred MCP connector.
+		input.LoadedFunctionTools = nil
+		for _, name := range loaded {
+			if slices.Contains(functions, name) {
+				input.LoadedFunctionTools = append(input.LoadedFunctionTools, name)
+			}
+		}
 	}
 	if plan.mode == ToolSearchModeDashi {
 		// Dashi cannot defer a tool the provider runs: it goes in full.

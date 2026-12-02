@@ -53,7 +53,7 @@ func Adapt(
 	if input.ContentPolicy.ForeignProviderToolActivity == llm.ProviderToolOmit {
 		omittableProviderTool = completedForeignProviderTool(input, origin)
 	}
-	droppedSearch, tools := toolSearchReplay(input, origin, capability.ToolSearchTool)
+	droppedSearch, tools, missingSearchTool := toolSearchReplay(input, origin, capability.ToolSearchTool)
 	out := input
 	out.Tools = tools
 	out.Messages = make([]llm.Message, 0, len(input.Messages))
@@ -141,6 +141,12 @@ func Adapt(
 				)
 				omittedProviderTool = true
 				continue
+			}
+			if name, ok := missingSearchTool[providerToolPosition{mi, ci}]; ok {
+				return fail(fmt.Sprintf(
+					"the history has a tool search that loaded %s, which this request does not offer; set ProviderToolOmit to drop the search",
+					name,
+				))
 			}
 			if err := checkReferences(*c, origin); err != nil {
 				return fail(err.Error())

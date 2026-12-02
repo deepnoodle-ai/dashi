@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"slices"
@@ -187,8 +188,23 @@ func (*Client) API() string {
 }
 
 // ModelInfo returns an independent snapshot; false means the model is unknown.
+// Features in Config.Unsupported are reported unsupported, so a caller
+// that reads them (such as the runner choosing who runs tool search)
+// agrees with Prepare.
 func (p *Client) ModelInfo(model string) (llm.ModelInfo, bool) {
-	return p.client.ModelInfo(model)
+	info, ok := p.client.ModelInfo(model)
+	if !ok || len(p.unsupported) == 0 {
+		return info, ok
+	}
+	features := maps.Clone(info.Capabilities.Features)
+	if features == nil {
+		features = map[llm.Feature]llm.Support{}
+	}
+	for _, f := range p.unsupported {
+		features[f] = llm.SupportUnsupported
+	}
+	info.Capabilities.Features = features
+	return info, true
 }
 
 // Prepare validates r and encodes it as a Messages request without contacting
@@ -224,7 +240,8 @@ func (p *Client) Prepare(
 	}
 	// Tools that cannot be deferred go in full; a deferred tool left
 	// means the request offers Anthropic's tool search.
-	r = p.client.FitDeferLoading(r)
+	info, _ := p.ModelInfo(r.Model)
+	r = providercontent.FitDeferLoading(r, info.Capabilities.Features[llm.FeatureToolSearch], canDefer)
 	var searchTool string
 	if slices.ContainsFunc(r.Tools, deferred) {
 		searchTool = p.toolSearch[1]
