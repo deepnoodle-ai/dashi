@@ -136,7 +136,19 @@ func (r *runtime) applyToolSearch(input *llm.Input, defs []tool.Definition, load
 		return plan
 	}
 	if plan.mode == ToolSearchModeProvider {
-		input.Tools = defs
+		// Wire copies carry each namespace's final name and description;
+		// the fact keeps the definitions as the toolset gave them.
+		var merged []string
+		input.Tools, merged = toolsearch.Namespaces(defs)
+		if len(merged) > 0 {
+			plan.warnings = append(plan.warnings, Warning{
+				Code: WarningNamespaceMerged,
+				Message: fmt.Sprintf(
+					"tools with one namespace name had different descriptions, so the first was used: %s",
+					strings.Join(merged, ", "),
+				),
+			})
+		}
 		input.OfferedLoadedTools = nil
 		for _, name := range loaded {
 			if slices.ContainsFunc(defs, func(d tool.Definition) bool {

@@ -210,6 +210,11 @@ const (
 	// were dropped from it. They stay callable. The call's start step
 	// records it.
 	WarningDeferredToolsDropped WarningCode = "deferred_tools_dropped"
+	// WarningNamespaceMerged means deferred tools that share a namespace
+	// name (tool.Definition.Namespace) had different nonempty
+	// descriptions; the call sent one namespace with the first. The
+	// call's start step records it.
+	WarningNamespaceMerged WarningCode = "namespace_merged"
 
 	// BuildHistory reports the warnings below, which no turn records.
 	// Package session passes them on in RunResult.SessionWarnings.

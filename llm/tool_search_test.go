@@ -92,3 +92,34 @@ func TestEstimateCountsDeferredToolsWithoutSchemas(t *testing.T) {
 		t.Fatalf("loaded=%d full=%d: a loaded tool counts in full", loaded, full)
 	}
 }
+
+// A deferred tool in a namespace bills neither its schema nor its
+// description until it loads; the namespace's description is sent.
+func TestEstimateLeavesOutNamespacedDescriptions(t *testing.T) {
+	description := strings.Repeat("Long description words. ", 200)
+	estimate := func(namespace tool.Namespace) int {
+		input := Input{
+			Model:    "fixture",
+			Messages: []Message{UserMessage(Text("hi"))},
+			Tools: []tool.Definition{{
+				Name: "big", Description: description, Schema: json.RawMessage(`{"type":"object"}`),
+				DeferLoading: true, Namespace: namespace,
+			}},
+		}
+		body, _ := json.Marshal(input)
+		request, err := NewRequest(RequestSnapshot{
+			Origin:           content.Origin{Provider: "test", API: "test.chat", Model: "fixture", Scope: "fixture"},
+			Input:            input,
+			Body:             body,
+			CapabilityPolicy: CapabilityAdjust,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return EstimatedInputTokens(request)
+	}
+	flat, grouped := estimate(tool.Namespace{}), estimate(tool.Namespace{Name: "big_tools", Description: "Big."})
+	if grouped > flat-len(description)/4+50 {
+		t.Fatalf("grouped=%d flat=%d: the description still counts", grouped, flat)
+	}
+}
