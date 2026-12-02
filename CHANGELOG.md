@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Tool search:** `tool.Definition.DeferLoading` and `tool.DeferLoading` defer
+  tools; models load them with the `dashi_search_tools` tool. `ModelFact`
+  records `LoadedTools` and `ToolSearch`, and the history carries the set.
+
 ## [0.25.0] - 2026-12-01
 
 ### Added

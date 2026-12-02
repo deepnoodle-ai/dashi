@@ -16,7 +16,7 @@ Task-oriented guides for building with Dashi. To build an agent, start with
 - [Prompt caching](prompt-caching.md): caching by default, cache lifetimes and
   keys, one-hour write pricing, and keeping the prefix stable.
 - [Tools](tools.md): defining typed tools, returning outcomes, reporting
-  progress, and adding provider tools.
+  progress, deferring tools behind tool search, and adding provider tools.
 - [Hooks](hooks.md): checking or changing model calls, tool calls, and final
   replies.
 - [Coding tools](coding-tools.md): read, search, edit, and shell tools for one
