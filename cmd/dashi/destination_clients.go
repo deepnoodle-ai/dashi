@@ -123,7 +123,13 @@ func newDestinationClient(d configuredDestination, lookup func(string) (string, 
 			client, err = mistral.New(mistral.Config{APIKey: key, Endpoint: d.Definition.Endpoint, Client: transport})
 		case "bedrock":
 			// No custom client, so missing AWS credentials fail before dispatch.
-			client, err = bedrock.New(bedrock.Config{APIKey: key, Endpoint: d.Definition.Endpoint})
+			// The built-in endpoint is left empty, so the AWS SDK's region
+			// (AWS_REGION or the profile) picks it.
+			endpoint := d.Definition.Endpoint
+			if endpoint == bedrock.DefaultEndpoint {
+				endpoint = ""
+			}
+			client, err = bedrock.New(bedrock.Config{APIKey: key, Endpoint: endpoint})
 		case "meta":
 			client, err = meta.New(meta.Config{APIKey: key, Endpoint: d.Definition.Endpoint, Client: transport})
 		case "deepinfra":

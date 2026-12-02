@@ -143,3 +143,50 @@ func TestRequiredCredentialsGateAllAdapters(t *testing.T) {
 		})
 	}
 }
+
+// The built-in Bedrock destination takes its endpoint from the AWS region
+// when there is no bearer token, so requests go where AWS_REGION points.
+func TestBedrockDestinationFollowsAWSRegion(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE"} {
+		path := dir + "/" + name
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(name, path)
+	}
+	t.Setenv("AWS_BEARER_TOKEN_BEDROCK", "")
+	t.Setenv("AWS_PROFILE", "")
+	t.Setenv("AWS_SESSION_TOKEN", "")
+	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
+	t.Setenv("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "secret")
+	t.Setenv("AWS_REGION", "us-west-2")
+	var host atomic.Value
+	saved := http.DefaultTransport
+	http.DefaultTransport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		host.Store(r.URL.Host)
+		return nil, fmt.Errorf("fixture transport")
+	})
+	t.Cleanup(func() { http.DefaultTransport = saved })
+	d := builtinDestinations()["bedrock"]
+	client, err := newDestinationClient(d, func(string) (string, bool) { return "", false }, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := client.Prepare(t.Context(), llm.Input{
+		Model:    d.Definition.DefaultModel,
+		Messages: []llm.Message{llm.UserMessage(llm.Text("Hi"))},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = client.Send(t.Context(), llm.Call{Request: request})
+	if got, _ := host.Load().(string); got != "bedrock-runtime.us-west-2.amazonaws.com" {
+		t.Fatalf("request host = %q, want the us-west-2 endpoint", got)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
