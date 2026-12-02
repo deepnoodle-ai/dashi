@@ -53,3 +53,29 @@ func TestRankPrefersBetterMatches(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestRankLoadsOnlyStrongHits(t *testing.T) {
+	var defs []tool.Definition
+	for _, d := range [][2]string{
+		{"refund_customer", "Refund money to a customer's card."},
+		{"refund_order", "Refund a customer's order."},
+		{"refund_invoice", "Refund a paid invoice."},
+		{"refund_ticket", "Refund an event ticket."},
+		{"refund_product", "Refund a returned product."},
+		{"refund_shipping", "Refund the shipping fee for a delivery."},
+		{"get_weather", "Current weather for a city."},
+	} {
+		defs = append(defs, tool.Definition{Name: d[0], Description: d[1], Schema: []byte(`{}`)})
+	}
+	if got := Rank(defs, "refund the customer's order", 5); !slices.Equal(got, []string{"refund_order"}) {
+		t.Fatalf("got %q, want only refund_order", got)
+	}
+	// Stop words alone match nothing.
+	if got := Rank(defs, "the a to for", 5); got != nil {
+		t.Fatalf("stop words matched %q", got)
+	}
+	// Close scores all load, up to the limit.
+	if got := Rank(defs, "refund", 3); len(got) != 3 {
+		t.Fatalf("got %q, want three refund tools", got)
+	}
+}

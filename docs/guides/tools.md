@@ -83,10 +83,12 @@ sends the same request as before.
 | Every other destination: Chat Completions, Mistral, OpenRouter, DeepInfra, Ollama, Grok, Meta, Bedrock, Gemini | `dashi`: the `dashi_search_tools` tool |
 
 `dashi_search_tools` (`dashi.SearchToolsTool`) lists the deferred tools
-that are not loaded. It takes `query`, words that rank deferred tools by
-name, description, and argument text and load the best five, or `names`,
-exact tools to load. A query with no match lists the deferred tool names so
-the model can try again. Later calls send loaded tools in full after the
+that are not loaded. It takes `query` or `names`. A query ranks deferred
+tools by name, description, and argument text, ignoring common words such
+as "the". It loads each hit that scores at least half the top score, at
+most five, so a query with one clear match loads one tool. `names` loads
+exact tools. A query with no match lists the deferred tool names so the
+model can try again. Later calls send loaded tools in full after the
 other tools, in load order, so the start of the list never changes. The
 search is a recorded tool step with `tool_started` and `tool_finished`
 updates; no hook runs for it, and its outcome's `Data` is

@@ -94,6 +94,8 @@ tool search; a call without one sends the same bytes as today.
 - [ ] The next call appends `refund` after the existing tools, whose
       order is unchanged.
 - [ ] `names: ["refund"]` loads `refund` without a query.
+- [ ] "refund the customer's order" among several `refund_*` tools loads
+      only the clear match.
 - [ ] A query with no match returns deferred tool names (at most 200) so
       the model can retry.
 - [ ] Calling `refund` without searching first runs it and loads it
@@ -194,6 +196,11 @@ Not in scope:
   breaks handoff.
 - **Dashi search takes names too** (as Gemini's does) **and skips
   hooks** (it changes nothing, as provider search does).
+- **A Dashi query loads only strong hits:** BM25 without common English
+  stop words; a hit loads if it scores at least half the top score, at
+  most five. Loads last for the conversation, so each extra load is sent
+  on every later call. Rejected: the top five with a positive score,
+  which loaded five `refund_*` tools for one refund.
 - **The history carries the loaded set** (R-1): no host code, and the
   model never loses a tool it found. Rejected: a Start field the host
   copies from `TurnView`; deriving the set from provider blocks, which

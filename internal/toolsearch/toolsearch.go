@@ -52,12 +52,15 @@ const (
 	b  = 0.75
 )
 
-// Rank returns the names of up to limit definitions that match query,
-// best first. A definition matches when any query word is in its name
-// (split on "_", "-", and case changes), its description, or its argument
-// names and descriptions. Ties keep the order of defs.
+// Rank returns the names of up to limit definitions that match query
+// strongly, best first. It scores each definition with BM25 over its name
+// (split on "_", "-", and case changes), its description, and its argument
+// names and descriptions, ignoring common English words such as "the" and
+// "to". It returns only definitions whose score is at least half the top
+// score, so a query with one clear match returns one name. Ties keep the
+// order of defs.
 func Rank(defs []tool.Definition, query string, limit int) []string {
-	terms := unique(Words(query))
+	terms := unique(contentWords(Words(query)))
 	if len(terms) == 0 || len(defs) == 0 || limit <= 0 {
 		return nil
 	}
@@ -66,7 +69,7 @@ func Rank(defs []tool.Definition, query string, limit int) []string {
 	total := 0
 	df := map[string]int{}
 	for i, d := range defs {
-		words := definitionWords(d)
+		words := contentWords(definitionWords(d))
 		docs[i] = map[string]int{}
 		for _, w := range words {
 			docs[i][w]++
@@ -102,7 +105,35 @@ func Rank(defs []tool.Definition, query string, limit int) []string {
 	slices.SortStableFunc(hits, func(x, y scored) int { return cmp.Compare(y.score, x.score) })
 	var out []string
 	for _, h := range hits[:min(limit, len(hits))] {
+		if h.score < hits[0].score/2 {
+			break
+		}
 		out = append(out, defs[h.index].Name)
+	}
+	return out
+}
+
+// stopWords are common English words that say nothing about which tool a
+// query needs. "s" and "t" come from splitting "customer's" and "don't".
+var stopWords = map[string]bool{}
+
+func init() {
+	for _, w := range strings.Fields(`a about after all also an and any are as at be
+		been before but by can could did do does for from get had has have how i if
+		in into is it its me my no not of on or our please s should so some t than
+		that the their them then there these they this to up us use was we were what
+		when where which who will with would you your`) {
+		stopWords[w] = true
+	}
+}
+
+// contentWords returns words without stop words.
+func contentWords(words []string) []string {
+	out := words[:0:0]
+	for _, w := range words {
+		if !stopWords[w] {
+			out = append(out, w)
+		}
 	}
 	return out
 }

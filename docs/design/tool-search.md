@@ -104,7 +104,9 @@ names only. The short description (PRD Concepts) ends at `. `, `!`,
 `names` load the matching deferred tools; unknown names are listed back.
 `query` ranks unloaded deferred tools with BM25 over the name split on
 `_`, `-`, and case, the description, and argument names and
-descriptions; the top five with a positive score load. Neither argument:
+descriptions, ignoring common English stop words ("the", "to"); each
+hit scoring at least half the top score loads, at most five, so a query
+with one clear match loads one tool. Neither argument:
 an error result asking for one. The text result lists the newly loaded
 names; a query with no match lists the first 200 unloaded deferred tool
 names, in toolset order, and the count of the rest. The outcome's `Data`
