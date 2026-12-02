@@ -6,27 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-## [0.24.0] - 2026-12-01
-
 ### Added
 
-- **Amazon Bedrock with Ergo 1.0** (`providers/bedrock`, a new module, and the
-  CLI's `bedrock`): Responses via a Bedrock API key or AWS SigV4, with
-  `global.amazon.ergo-1.0` and `us.amazon.ergo-1.0` in the catalog.
-- **Meta Muse Image (`muse-image-1.0`) generation and editing** in the new
-  `providers/meta/images` package, with up to 10 edit images (inline,
-  URL, or Meta file ID), WebP/PNG/JPEG output, and typed `Options` for
-  reasoning strength, temperature, built-in planning tools, and end-user ID.
-  Muse reads size only as an aspect ratio, so the prepared request records an
-  adjustment.
-- **Vertex Veo last frames, reference images, and extension**
-  (`gemini.NewVertexVideoJobs`): `LastFrame` with a first frame, up to three
-  `ReferenceImages` (8 s, not on Lite), and `SourceVideo` with
-  `media.VideoExtend`, which adds 7 s. Inputs may be inline bytes or `gs://`
-  URLs, which Vertex reads and Dashi never fetches.
-- **GPT Image 2.6 SVG output** (`OutputMIMEType: "image/svg+xml"`), with the
-  SVG author model and effort in the new `images.Options.SVG`, which SVG
-  output requires. The author's `svg_usage` is kept in `RawUsage`.
+- **Meta Muse Image (`muse-image-1.0`)** generation and editing in the new
+  `providers/meta/images` package. Muse reads `Size` only as an aspect ratio,
+  and the prepared request records an adjustment.
+- **Vertex Veo `LastFrame`, `ReferenceImages`, and extension** in
+  `gemini.NewVertexVideoJobs`. Inputs are inline bytes or `gs://` URLs.
+- **GPT Image 2.6 SVG output** (`OutputMIMEType: "image/svg+xml"`), which
+  needs the SVG author model in the new `images.Options.SVG`.
 - **Markup-guided editing on GPT Image 2.5 and 2.6** through
   `images.Options.Markup`, a transparent PNG over the first image.
 - **GIF frame controls** `images.Options.FrameCount` and `FrameDurationMS`.
@@ -35,6 +23,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **`images.Options.Background: "transparent"` now also rejects GIF and SVG
   output,** not only JPEG.
+
+## [0.24.0] - 2026-12-01
+
+### Added
+
+- **Amazon Bedrock with Ergo 1.0** (`providers/bedrock`, a new module, and the
+  CLI's `bedrock`): Responses via a Bedrock API key or AWS SigV4, with
+  `global.amazon.ergo-1.0` and `us.amazon.ergo-1.0` in the catalog.
 
 ### Fixed
 
