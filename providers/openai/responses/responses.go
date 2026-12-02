@@ -198,6 +198,15 @@ func (p *Client) Prepare(
 	if !p.sendsCacheLifetime(r.Model) {
 		limits = uncachedLimits
 	}
+	// The API's own ladder stops at xhigh. "max" is sent only to a model
+	// whose evidence lists it; any other model adjusts to xhigh.
+	if info, ok := p.client.ModelInfo(r.Model); ok &&
+		slices.Contains(info.Capabilities.ReasoningEfforts, "max") {
+		limits.ReasoningEfforts = append(
+			slices.Clone(limits.ReasoningEfforts),
+			"max",
+		)
+	}
 	// These public compatible APIs have no qualified summary opt-in mapping.
 	// Custom Responses routes retain the documented protocol with unknown
 	// support unless the application supplies exact destination evidence.
@@ -429,7 +438,6 @@ var apiLimits = llm.Capabilities{
 		"medium",
 		"high",
 		"xhigh",
-		"max",
 	},
 	MaxTemperature: 2,
 }
