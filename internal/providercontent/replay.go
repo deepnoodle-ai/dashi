@@ -95,12 +95,12 @@ func checkReplay(c, original llm.Content, role llm.Role, foreign bool) error {
 			id, args = fields["id"], fields["input"]
 		case o.Origin.API == "openai.responses" &&
 			kind == "function_call":
-			// A deferred function that tool search loaded is called with
-			// a namespace equal to its own name, which says nothing more.
-			// A real namespace stays unfamiliar.
+			// A function that tool search loaded is called with its
+			// namespace: its own name, or the group it was loaded from.
+			// Tool names are unique in a request and calls bind by name,
+			// so the namespace says nothing more, and handoff drops it.
 			ns := fields
-			if _, ok := fields["namespace"]; ok &&
-				stringField(fields, "namespace") == stringField(fields, "name") {
+			if _, ok := fields["namespace"]; ok {
 				ns = maps.Clone(fields)
 				delete(ns, "namespace")
 			}

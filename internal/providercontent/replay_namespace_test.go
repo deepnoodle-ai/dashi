@@ -8,16 +8,16 @@ import (
 	"github.com/deepnoodle-ai/dashi/llm"
 )
 
-// A Responses call to a function loaded by tool search names itself as
-// its namespace, which moves to another provider; a real namespace does
-// not.
+// A Responses call to a function loaded by tool search names its
+// namespace, its own name or its group; either moves to another provider,
+// since calls bind by name.
 func TestForeignResponsesCallNamespace(t *testing.T) {
 	origin := content.Origin{Provider: "openai", API: "openai.responses", Model: "m"}
 	other := content.Origin{Provider: "anthropic", API: "anthropic.messages", Model: "m"}
 	for _, tc := range []struct {
 		namespace string
 		ok        bool
-	}{{"lookup", true}, {"crm", false}} {
+	}{{"lookup", true}, {"crm", true}} {
 		messages := toolExchange("call_1")
 		messages[0].Content[0].Replay = &llm.Opaque{
 			Version: 1, Origin: origin, Type: "function_call", Unit: llm.OpaqueUnitItem,

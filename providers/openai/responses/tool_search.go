@@ -14,9 +14,9 @@ import (
 // The wire tool ({"type":"tool_search"}) has no name of its own.
 const toolSearchTool = "tool_search"
 
-// canDefer reports whether Responses can send d deferred: a function tool.
-// Provider tools, including the MCP tool, go in full; namespaces are not
-// built (issue #419).
+// canDefer reports whether Responses can send d deferred: a function tool,
+// alone or inside its namespace. Provider tools, including the MCP tool,
+// go in full.
 func canDefer(d tool.Definition) bool {
 	return d.ProviderTool == nil
 }

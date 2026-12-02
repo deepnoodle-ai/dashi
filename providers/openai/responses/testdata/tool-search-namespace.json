@@ -1,0 +1,921 @@
+{
+ "access_programs": null,
+ "background": false,
+ "billing": {
+  "payer": "developer"
+ },
+ "completed_at": 1796253988,
+ "created_at": 1796253987,
+ "error": null,
+ "frequency_penalty": 0.0,
+ "id": "resp_022c3339f4f589c2016b10a92348f487d2bef9fff6d84ee41a",
+ "image": {
+  "context_compression": "disabled"
+ },
+ "incomplete_details": null,
+ "input_transformations": [],
+ "instructions": null,
+ "max_output_tokens": null,
+ "max_tool_calls": null,
+ "model": "gpt-6-luna",
+ "moderation": null,
+ "object": "response",
+ "output": [
+  {
+   "arguments": {
+    "paths": [
+     "weather"
+    ],
+    "query": "current weather conditions forecast for city Paris"
+   },
+   "call_id": null,
+   "execution": "server",
+   "id": "tsc_022c3339f4f589c2016b10a923944c87d2bbc0fa0e07aabe50",
+   "status": "completed",
+   "type": "tool_search_call"
+  },
+  {
+   "call_id": null,
+   "execution": "server",
+   "id": "tso_022c3339f4f589c2016b10a923cbe887d2a8a2a57df505b2e4",
+   "status": "completed",
+   "tools": [
+    {
+     "description": "Weather forecasts and conditions for cities.",
+     "name": "weather",
+     "tools": [
+      {
+       "defer_loading": true,
+       "description": "Returns the get weather for the given value.",
+       "name": "get_weather",
+       "output_schema": null,
+       "parameters": {
+        "additionalProperties": false,
+        "properties": {
+         "limit": {
+          "type": "integer"
+         },
+         "value": {
+          "description": "The input.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "value"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      },
+      {
+       "defer_loading": true,
+       "description": "Returns the get forecast for the given value.",
+       "name": "get_forecast",
+       "output_schema": null,
+       "parameters": {
+        "additionalProperties": false,
+        "properties": {
+         "limit": {
+          "type": "integer"
+         },
+         "value": {
+          "description": "The input.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "value"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ],
+     "type": "namespace"
+    }
+   ],
+   "type": "tool_search_output"
+  },
+  {
+   "arguments": "{\"value\":\"Paris\"}",
+   "call_id": "call_b3ea1358d0f748c08da9eef82f009121",
+   "id": "fc_022c3339f4f589c2016b10a9241db087d284132eda7501bde3",
+   "name": "get_weather",
+   "namespace": "weather",
+   "status": "completed",
+   "type": "function_call"
+  }
+ ],
+ "parallel_tool_calls": false,
+ "presence_penalty": 0.0,
+ "previous_response_id": null,
+ "prompt_cache_key": null,
+ "prompt_cache_retention": "24h",
+ "reasoning": {
+  "context": "all_turns",
+  "effort": "medium",
+  "mode": "standard",
+  "summary": null
+ },
+ "safety_identifier": null,
+ "service_tier": "default",
+ "status": "completed",
+ "store": false,
+ "temperature": 1.0,
+ "text": {
+  "format": {
+   "type": "text"
+  },
+  "verbosity": "medium"
+ },
+ "tool_choice": "auto",
+ "tool_usage": {
+  "image_gen": {
+   "input_tokens": 0,
+   "input_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 0
+   },
+   "output_tokens": 0,
+   "output_tokens_details": {
+    "image_tokens": 0,
+    "text_tokens": 0
+   },
+   "total_tokens": 0
+  },
+  "web_search": {
+   "num_requests": 0
+  }
+ },
+ "tools": [
+  {
+   "description": null,
+   "parameters": null,
+   "type": "tool_search"
+  },
+  {
+   "description": "Weather forecasts and conditions for cities.",
+   "name": "weather",
+   "tools": [
+    {
+     "defer_loading": true,
+     "description": "Returns the get weather for the given value.",
+     "name": "get_weather",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the get forecast for the given value.",
+     "name": "get_forecast",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the get uv index for the given value.",
+     "name": "get_uv_index",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the get air quality for the given value.",
+     "name": "get_air_quality",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the get wind for the given value.",
+     "name": "get_wind",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the get humidity for the given value.",
+     "name": "get_humidity",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the get sunrise for the given value.",
+     "name": "get_sunrise",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the get sunset for the given value.",
+     "name": "get_sunset",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the get rain chance for the given value.",
+     "name": "get_rain_chance",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the get alerts for the given value.",
+     "name": "get_alerts",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    }
+   ],
+   "type": "namespace"
+  },
+  {
+   "description": "Look up, track, and refund shop orders.",
+   "name": "orders",
+   "tools": [
+    {
+     "defer_loading": true,
+     "description": "Returns the get order for the given value.",
+     "name": "get_order",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the track order for the given value.",
+     "name": "track_order",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the refund order for the given value.",
+     "name": "refund_order",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the cancel order for the given value.",
+     "name": "cancel_order",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the list orders for the given value.",
+     "name": "list_orders",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the order invoice for the given value.",
+     "name": "order_invoice",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the order items for the given value.",
+     "name": "order_items",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the order notes for the given value.",
+     "name": "order_notes",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the reorder for the given value.",
+     "name": "reorder",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the order status for the given value.",
+     "name": "order_status",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    }
+   ],
+   "type": "namespace"
+  },
+  {
+   "description": "Currency rates and conversions.",
+   "name": "money",
+   "tools": [
+    {
+     "defer_loading": true,
+     "description": "Returns the get rate for the given value.",
+     "name": "get_rate",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the convert amount for the given value.",
+     "name": "convert_amount",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the list currencies for the given value.",
+     "name": "list_currencies",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the rate history for the given value.",
+     "name": "rate_history",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the get fee for the given value.",
+     "name": "get_fee",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the card fee for the given value.",
+     "name": "card_fee",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the bank fee for the given value.",
+     "name": "bank_fee",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the fx margin for the given value.",
+     "name": "fx_margin",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the crypto rate for the given value.",
+     "name": "crypto_rate",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    },
+    {
+     "defer_loading": true,
+     "description": "Returns the gold price for the given value.",
+     "name": "gold_price",
+     "output_schema": null,
+     "parameters": {
+      "additionalProperties": false,
+      "properties": {
+       "limit": {
+        "type": "integer"
+       },
+       "value": {
+        "description": "The input.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "strict": false,
+     "type": "function"
+    }
+   ],
+   "type": "namespace"
+  }
+ ],
+ "top_logprobs": 0,
+ "top_p": 0.98,
+ "truncation": "disabled",
+ "usage": {
+  "input_tokens": 666,
+  "input_tokens_details": {
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_12h_tokens": 0,
+    "ttl_30m_tokens": 0
+   },
+   "cached_tokens": 0
+  },
+  "output_tokens": 47,
+  "output_tokens_details": {
+   "reasoning_tokens": 29
+  },
+  "total_tokens": 713
+ },
+ "user": null,
+ "metadata": {}
+}
