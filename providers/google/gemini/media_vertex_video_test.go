@@ -127,7 +127,7 @@ func TestVertexVideoConstruction(t *testing.T) {
 				t.Fatal(err)
 			}
 			if p.config.Endpoint != tc.endpoint || p.Provider() != "google-vertex" ||
-				!p.adc {
+				p.auth == nil {
 				t.Fatalf("config = %+v", p.config)
 			}
 			if p.config.CredentialScope != "project:"+p.config.Project {
@@ -227,7 +227,7 @@ func TestVertexVideoConstruction(t *testing.T) {
 			Provider: "p", Project: "proj",
 			Endpoint: "https://" + host + "/v1beta1/projects/proj/locations/us-central1/publishers/google/models/{model}:predictLongRunning",
 		})
-		if err != nil || !p.adc {
+		if err != nil || p.auth == nil {
 			t.Errorf("Vertex host %s: %v", host, err)
 		}
 	}
@@ -238,8 +238,8 @@ func TestVertexVideoConstruction(t *testing.T) {
 		Endpoint: "http://127.0.0.1:9/v1/projects/proj/locations/us-central1/publishers/google/models/{model}:predictLongRunning",
 		Client:   &http.Client{},
 	})
-	if err != nil || p.adc {
-		t.Fatalf("custom host with client: %v, adc %v", err, p != nil && p.adc)
+	if err != nil || p.auth != nil {
+		t.Fatalf("custom host with client: %v, adc %v", err, p != nil && p.auth != nil)
 	}
 }
 
@@ -1018,7 +1018,7 @@ func TestVertexVideoCredentials(t *testing.T) {
 	}
 	p.client = &http.Client{Transport: rewriteTransport{target}}
 	var detections int
-	p.detect = func() (*auth.Credentials, error) {
+	p.auth.detect = func() (*auth.Credentials, error) {
 		detections++
 		if detections == 1 {
 			return nil, errors.New("no ADC")
@@ -1067,9 +1067,8 @@ func TestVertexVideoCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	supplied.detect = func() (*auth.Credentials, error) {
-		t.Error("detected ADC with a supplied Client")
-		return nil, errors.New("unexpected")
+	if supplied.auth != nil {
+		t.Fatal("a supplied Client got Dashi's ADC")
 	}
 	request, _ = supplied.PrepareVideo(t.Context(), vertexInput(media.VideoSettings{}))
 	if _, err := supplied.SubmitVideo(t.Context(), request); err != nil {
