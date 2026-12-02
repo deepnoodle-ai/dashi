@@ -43,6 +43,9 @@ const (
 	maxListedTools = 200
 	// searchQueryLoads is how many tools one query loads at most.
 	searchQueryLoads = 5
+	// maxWarnedTools is how many dropped tools a deferred_tools_dropped
+	// warning names.
+	maxWarnedTools = 10
 )
 
 // searchToolsSchema is the argument schema of SearchToolsTool.
@@ -118,11 +121,15 @@ func (r *runtime) applyToolSearch(input *llm.Input, defs []tool.Definition, load
 			plan.offered = defs
 		}
 		if len(dropped) > 0 {
+			names := strings.Join(dropped[:min(len(dropped), maxWarnedTools)], ", ")
+			if len(dropped) > maxWarnedTools {
+				names += fmt.Sprintf(" (and %d more)", len(dropped)-maxWarnedTools)
+			}
 			plan.warnings = append(plan.warnings, Warning{
 				Code: WarningDeferredToolsDropped,
 				Message: fmt.Sprintf(
-					"tool choice %s offers no tool search, so deferred tools that are not loaded were dropped from this call: %s",
-					choice.Mode, strings.Join(dropped, ", "),
+					"tool choice %s: dropped %d deferred tools that are not loaded: %s",
+					choice.Mode, len(dropped), names,
 				),
 			})
 		}
@@ -233,9 +240,15 @@ func searchToolsDefinition(listed []tool.Definition) tool.Definition {
 	}
 }
 
-// searchTools runs one SearchToolsTool call over the call's deferred tools,
-// given the tools already loaded.
-func searchTools(args json.RawMessage, deferred []tool.Definition, loaded []string) tool.Outcome {
+// searchTools runs one SearchToolsTool call over the deferred tools among
+// the call's offered tools, given the tools already loaded.
+func searchTools(args json.RawMessage, offered []tool.Definition, loaded []string) tool.Outcome {
+	var deferred []tool.Definition
+	for _, d := range offered {
+		if d.DeferLoading {
+			deferred = append(deferred, d)
+		}
+	}
 	var in struct {
 		Query string   `json:"query"`
 		Names []string `json:"names"`
@@ -248,17 +261,18 @@ func searchTools(args json.RawMessage, deferred []tool.Definition, loaded []stri
 			Output: new(tool.TextOutput("Pass query (words describing the tool you need) or names (exact tool names to load).")),
 		}
 	}
-	var newly, already, unknown []string
-	isDeferred := func(name string) bool {
-		return slices.ContainsFunc(deferred, func(d tool.Definition) bool { return d.Name == name })
+	var newly, already, available, unknown []string
+	has := func(defs []tool.Definition, name string) bool {
+		return slices.ContainsFunc(defs, func(d tool.Definition) bool { return d.Name == name })
 	}
 	for _, name := range in.Names {
 		switch {
-		case slices.Contains(newly, name), slices.Contains(already, name):
-		case !isDeferred(name):
-			if !slices.Contains(unknown, name) {
-				unknown = append(unknown, name)
-			}
+		case slices.Contains(newly, name), slices.Contains(already, name),
+			slices.Contains(available, name), slices.Contains(unknown, name):
+		case has(offered, name) && !has(deferred, name):
+			available = append(available, name)
+		case !has(deferred, name):
+			unknown = append(unknown, name)
 		case slices.Contains(loaded, name):
 			already = append(already, name)
 		default:
@@ -284,8 +298,11 @@ func searchTools(args json.RawMessage, deferred []tool.Definition, loaded []stri
 	if len(already) > 0 {
 		lines = append(lines, "Already loaded: "+strings.Join(already, ", ")+".")
 	}
+	if len(available) > 0 {
+		lines = append(lines, "Already available; call directly: "+strings.Join(available, ", ")+".")
+	}
 	if len(unknown) > 0 {
-		lines = append(lines, "No deferred tool is named: "+strings.Join(unknown, ", ")+".")
+		lines = append(lines, "No tool is named: "+strings.Join(unknown, ", ")+".")
 	}
 	if noMatch {
 		// The first maxListedTools deferred tools not yet loaded, in
@@ -330,13 +347,8 @@ func (r *runtime) runSearchTools(call tool.Call, started bool) *RunResult {
 		o := r.stop(StopFailed, err.Error())
 		return &o
 	}
-	var deferred []tool.Definition
-	for _, d := range state.startedModelCalls[state.modelCallOfTool[call.ID]].Tools {
-		if d.DeferLoading {
-			deferred = append(deferred, d)
-		}
-	}
-	out := searchTools(call.Args, deferred, state.loadedTools)
+	offered := state.startedModelCalls[state.modelCallOfTool[call.ID]].Tools
+	out := searchTools(call.Args, offered, state.loadedTools)
 	return r.commit(Step{
 		Kind: StepToolFinished,
 		Tool: &ToolFact{Call: call, Outcome: &out},

@@ -165,11 +165,36 @@ func TestDashiSearchLoadsByQueryAndSkipsHooks(t *testing.T) {
 	}
 }
 
+// The search shows in Runner.Stream as tool_decision, tool_started, and
+// tool_finished steps, like any tool (UC-2).
+func TestDashiSearchStreamsToolSteps(t *testing.T) {
+	client := dashitest.NewClient(
+		dashitest.CallTool("s1", dashi.SearchToolsTool, `{"names":["refund"]}`),
+		dashitest.Reply("done"),
+	)
+	runner := dashi.Runner{Client: client, Tools: searchTools(t, map[string]*atomic.Int32{})}
+	var kinds []dashi.StepKind
+	for event, err := range runner.Stream(t.Context(), dashi.Turn{}, dashi.Start{
+		Agent: dashi.Agent{Model: "fixture"},
+		Input: []llm.Message{llm.UserMessage(llm.Text("help"))},
+	}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if event.Step != nil && event.Step.Tool != nil && event.Step.Tool.Call.Name == dashi.SearchToolsTool {
+			kinds = append(kinds, event.Step.Kind)
+		}
+	}
+	if !slices.Equal(kinds, []dashi.StepKind{dashi.StepToolDecision, dashi.StepToolStarted, dashi.StepToolFinished}) {
+		t.Fatalf("search steps streamed: %q", kinds)
+	}
+}
+
 func TestDashiSearchNamesUnknownAndNoMatch(t *testing.T) {
 	runs := map[string]*atomic.Int32{}
 	client := dashitest.NewClient(
 		dashitest.CallTools(
-			tool.Call{ID: "s1", Name: dashi.SearchToolsTool, Args: []byte(`{"names":["send_email","nope"]}`)},
+			tool.Call{ID: "s1", Name: dashi.SearchToolsTool, Args: []byte(`{"names":["send_email","nope","lookup"]}`)},
 			tool.Call{ID: "s2", Name: dashi.SearchToolsTool, Args: []byte(`{"query":"zebra"}`)},
 			tool.Call{ID: "s3", Name: dashi.SearchToolsTool, Args: []byte(`{}`)},
 			tool.Call{ID: "s4", Name: dashi.SearchToolsTool, Args: []byte(`{"names":["send_email"]}`)},
@@ -178,7 +203,8 @@ func TestDashiSearchNamesUnknownAndNoMatch(t *testing.T) {
 	)
 	out := runSearch(t, client, searchTools(t, runs), dashi.Hooks{}, llm.Settings{})
 	text, _ := toolResultText(t, out.Turn, "s1")
-	if !strings.Contains(text, "Loaded: send_email") || !strings.Contains(text, "No deferred tool is named: nope") {
+	if !strings.Contains(text, "Loaded: send_email") || !strings.Contains(text, "No tool is named: nope.") ||
+		!strings.Contains(text, "Already available; call directly: lookup.") {
 		t.Fatalf("names result %q", text)
 	}
 	text, _ = toolResultText(t, out.Turn, "s2")
