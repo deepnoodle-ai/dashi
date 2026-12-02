@@ -18,8 +18,8 @@ import (
 	"github.com/deepnoodle-ai/dashi/model"
 )
 
-// InteractionsAPI identifies the Gemini Interactions image and Omni video
-// route.
+// InteractionsAPI identifies the Gemini Interactions API, which serves chat
+// (NewInteractions), image, and video (NewInteractionsMedia).
 const InteractionsAPI = "google.interactions"
 
 // DefaultInteractionsEndpoint is the API-key Interactions destination.

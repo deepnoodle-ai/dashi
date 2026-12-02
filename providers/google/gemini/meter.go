@@ -3,6 +3,7 @@ package gemini
 import (
 	"encoding/json"
 	"maps"
+	"strings"
 
 	"github.com/deepnoodle-ai/dashi/llm"
 )
@@ -172,4 +173,57 @@ func usageWithMeters(usage *llm.Usage, counts map[string]int) *llm.Usage {
 // present reports whether a raw JSON field was sent with a value.
 func present(raw json.RawMessage) bool {
 	return len(raw) > 0 && string(raw) != "null"
+}
+
+// stepMeters counts the provider tool work one Interactions step records.
+// The rules follow metadataMeters, read from steps instead of metadata:
+//
+//   - Each non-empty query in google_search_call.arguments.queries is one
+//     MeterWebSearch, and a response with a search is one
+//     MeterGroundedPrompt. When steps carry no queries, the decoder falls
+//     back to usage.grounding_tool_count.
+//   - Each url_context_result entry is one MeterURLContext.
+//   - Each code_execution_call is one MeterCodeExecution.
+//   - A response with a file_search_call is one MeterFileSearch.
+//   - Any other server-run <name>_call, such as google_maps_call or
+//     tool_search_call, counts one llm.UnrecognizedMeter(type), so it shows
+//     as unpriced, not free, until it is priced.
+func stepMeters(raw json.RawMessage, counts map[string]int) {
+	var step struct {
+		Type      string `json:"type"`
+		Arguments struct {
+			Queries []string `json:"queries"`
+		} `json:"arguments"`
+		Result json.RawMessage `json:"result"`
+	}
+	if json.Unmarshal(raw, &step) != nil {
+		return
+	}
+	switch step.Type {
+	case "google_search_call":
+		queries := 0
+		for _, query := range step.Arguments.Queries {
+			if query != "" {
+				queries++
+			}
+		}
+		if queries > 0 {
+			counts[llm.MeterWebSearch] += queries
+			counts[llm.MeterGroundedPrompt] = 1
+		}
+	case "url_context_result":
+		var entries []json.RawMessage
+		if json.Unmarshal(step.Result, &entries) == nil && len(entries) > 0 {
+			counts[llm.MeterURLContext] += len(entries)
+		}
+	case "code_execution_call":
+		counts[llm.MeterCodeExecution]++
+	case "file_search_call":
+		counts[llm.MeterFileSearch] = 1
+	case "function_call":
+	default:
+		if strings.HasSuffix(step.Type, "_call") {
+			counts[llm.UnrecognizedMeter(step.Type)]++
+		}
+	}
 }

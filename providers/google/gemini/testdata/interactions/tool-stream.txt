@@ -1,0 +1,30 @@
+event: interaction.created
+data: {"interaction":{"object":"interaction","model":"gemini-3.8-flash"},"event_type":"interaction.created"}
+
+event: interaction.status_update
+data: {"status":"in_progress","event_type":"interaction.status_update"}
+
+event: step.start
+data: {"index":0,"step":{"type":"thought"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":0,"delta":{"signature":"EugCCuUCAVjVB3swhb+ReNOXiOhFgOiiUSE12msu36gFSRRTmiWovKEJaJYGd9kuCmnBvVC0LKjgBPg2v6PuWKsRECr7SI+5sf2yHj1w8B3vEOANLYr79OwR3IfxIAFLDQg7Q5ZizCH7hEKZXUAgYLcdlv/KXEKq25Jf7P/XdsI7iTTdMsQKIawqgGy3pjx/6fwLxf1jOmm4JXI1ownFMdD3IB8/yk/Wi1OU7lssEzw7KJ5zZIN92zKgKeJU3eSakCFHFpQ7cqHy/5T1ewTu9KwRF8sLno+iErc2lghGtaU1uP1z8Hl8sKDTK9IV5LtZwdCYZPlTX3qXwNQSNvpHHq/8ESAhfFXLwOdvzmNOAxSF8luSdh64FwHbdfX4mrsjvCnEwfgfjYLrXm8sBHHZhGfI7XBqOdbnIQfjVm0Gw6WhckISi4MMpB/BfiZ36ILuJkNEwLKCVnH0Liek3qvJ2Ezcgu/K3zK/K8OJ","type":"thought_signature"},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":0,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":1,"step":{"id":"call_18257193982644219457","type":"function_call","name":"get_weather","arguments":{}},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":1,"delta":{"arguments":"{\"city\":\"Paris\"}","type":"arguments_delta"},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":1,"event_type":"step.stop"}
+
+event: interaction.completed
+data: {"interaction":{"status":"requires_action","usage":{"total_tokens":108,"total_input_tokens":56,"input_tokens_by_modality":[{"modality":"text","tokens":56}],"total_cached_tokens":0,"total_output_tokens":16,"total_tool_use_tokens":0,"total_thought_tokens":36,"initial_input_tokens":56},"created":"2026-12-02T22:15:52Z","updated":"2026-12-02T22:15:52Z","service_tier":"standard","object":"interaction","model":"gemini-3.8-flash"},"event_type":"interaction.completed"}
+
+event: done
+data: [DONE]
+
