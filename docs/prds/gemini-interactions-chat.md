@@ -1,7 +1,7 @@
 # Run Gemini agents on the Interactions API
 
 Status: In review\
-PRD PR: TBD  Implementation PR: TBD  Updated: 2026-12-02\
+PRD PR: #417  Implementation PR: TBD  Updated: 2026-12-02\
 Spec: [design/gemini-interactions-chat.md](../design/gemini-interactions-chat.md)
 
 ## Problem
