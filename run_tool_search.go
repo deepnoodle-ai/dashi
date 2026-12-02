@@ -147,9 +147,12 @@ func (r *runtime) applyToolSearch(input *llm.Input, defs []tool.Definition, load
 		}
 		return plan
 	}
+	// The search tool lists every deferred tool, loaded or not, so its
+	// description stays the same as tools load and the cached prompt
+	// matches up to the loaded tools appended after it.
 	var listed []tool.Definition
 	for _, d := range defs {
-		if d.DeferLoading && !isLoaded(d) {
+		if d.DeferLoading {
 			listed = append(listed, d)
 		}
 	}
@@ -209,9 +212,9 @@ func deferLoadingIgnored(names []string) Warning {
 	}
 }
 
-// searchToolsDefinition returns SearchToolsTool, listing the deferred tools
-// that are not loaded by name and short description, or by name alone past
-// maxListedTools.
+// searchToolsDefinition returns SearchToolsTool, listing every deferred
+// tool, loaded or not, in toolset order by name and short description, or
+// by name alone past maxListedTools.
 func searchToolsDefinition(listed []tool.Definition) tool.Definition {
 	var b strings.Builder
 	b.WriteString("Load the full definition of a deferred tool before you call it. " +

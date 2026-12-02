@@ -141,8 +141,12 @@ func TestDashiSearchLoadsByQueryAndSkipsHooks(t *testing.T) {
 	if !strings.Contains(search, "refund: Refund an order.") || strings.Contains(search, "Only on request") {
 		t.Fatalf("search description %q", search)
 	}
-	if strings.Contains(inputs[1].Tools[1].Description, "refund:") {
-		t.Fatal("a loaded tool is still listed")
+	// The description lists every deferred tool, loaded or not, so it does
+	// not change when a tool loads and the cached prompt still matches.
+	for i, in := range inputs[1:] {
+		if in.Tools[1].Name != dashi.SearchToolsTool || in.Tools[1].Description != search {
+			t.Fatalf("call %d: search description changed after a load: %q", i+2, in.Tools[1].Description)
+		}
 	}
 	starts := modelStarts(out.Turn)
 	for i, want := range [][]string{nil, {"refund"}, {"refund"}} {

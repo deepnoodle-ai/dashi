@@ -189,8 +189,7 @@ type ModelFact struct {
 	//     provider's search tool, which the adapter adds, is not in it.
 	//   - In ToolSearchModeDashi, deferred tools keep the flag, also those
 	//     not sent because they are not loaded. Deferred provider tools have
-	//     the flag cleared. SearchToolsTool is last when a deferred tool is
-	//     not loaded.
+	//     the flag cleared. SearchToolsTool is last.
 	//   - On a call whose tool choice is not auto, it also holds the
 	//     deferred tools that were dropped, and never SearchToolsTool.
 	Tools []tool.Definition `json:"tools,omitempty"`

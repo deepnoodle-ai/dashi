@@ -82,8 +82,8 @@ sends the same request as before.
 | Models whose catalog entry marks `llm.FeatureToolSearch` | `provider`: the provider's own tool search (Anthropic and OpenAI in later releases) |
 | Every other destination: Chat Completions, Mistral, OpenRouter, DeepInfra, Ollama, Grok, Meta, Bedrock, Gemini | `dashi`: the `dashi_search_tools` tool |
 
-`dashi_search_tools` (`dashi.SearchToolsTool`) lists the deferred tools
-that are not loaded. It takes `query` or `names`. A query ranks deferred
+`dashi_search_tools` (`dashi.SearchToolsTool`) lists every deferred
+tool, loaded or not, in toolset order. It takes `query` or `names`. A query ranks deferred
 tools by name, description, and argument text, ignoring common words such
 as "the". It loads each hit that scores at least half the top score, at
 most five, so a query with one clear match loads one tool. `names` loads
@@ -115,8 +115,10 @@ keeps the set. A chat display skips messages whose content has Kind
 - The cost estimate before a call leaves out the schemas of deferred tools
   that are not loaded. Loaded definitions count as input tokens.
 
-Dashi search changes the tool list when a tool loads, which resets the
-cached prompt once per load. The saving comes from schemas never sent.
+A load appends the tool after `dashi_search_tools`, whose description
+does not change, so the tool list up to that point stays the same. The
+cached prompt after it resets once per load. The saving comes from
+schemas never sent.
 
 ## Defining tools
 

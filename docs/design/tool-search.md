@@ -26,7 +26,7 @@ offer (hidden, unselected, or no longer deferred), with no wire effect.
 `ModelFact.Tools` keeps its meaning: every tool offered (dispatch binds
 calls to these), not the wire list. Deferred tools keep the flag, in
 Dashi mode also those not sent; `dashi_search_tools` is last in Dashi mode
-while a deferred tool is not loaded; the provider's search tool is not in
+on every `auto` call; the provider's search tool is not in
 it; tools a non-`auto` call dropped stay in it. `ToolSearch` is empty
 when the call offered no deferred tool.
 
@@ -99,7 +99,8 @@ as it handles `dashi_submit_output`. Schema:
 ```
 
 Its description says to call it before using a listed tool, then lists
-`name: short description` per unloaded deferred tool; past 200 tools,
+`name: short description` per deferred tool, loaded or not, in toolset
+order, so the description does not change as tools load; past 200 tools,
 names only. The short description (PRD Concepts) ends at `. `, `!`,
 `?`, or a newline and is cut at a word boundary.
 
