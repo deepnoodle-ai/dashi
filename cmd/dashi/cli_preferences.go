@@ -339,6 +339,10 @@ func (p *cliPreferences) destinationReadiness(d configuredDestination) (status, 
 	}
 	if value == "" && (d.Definition.CredentialEnv != "" || len(d.BuiltinAliases) != 0) && d.ID != "ollama" {
 		name := credentialNames(d)[0]
+		if d.ID == "bedrock" && len(d.BuiltinAliases) != 0 {
+			// Bedrock also signs with AWS credentials when there is no token.
+			name += " or AWS credentials"
+		}
 		return "needs " + name, "", name
 	}
 	return "", "", ""
