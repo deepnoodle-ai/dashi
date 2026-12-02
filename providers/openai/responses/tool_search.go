@@ -23,6 +23,16 @@ func canDefer(d tool.Definition) bool {
 
 func deferred(d tool.Definition) bool { return d.DeferLoading }
 
+// reasoningOff reports whether r reaches the wire with reasoning effort
+// none, after fitting to limits. A request that does not fit keeps its
+// own effort; the real fit reports the problem later.
+func (p *Client) reasoningOff(r llm.Input, limits llm.Capabilities) bool {
+	if fitted, _, err := p.client.Fit(r, limits, nil); err == nil {
+		r = fitted
+	}
+	return r.Settings.Reasoning != nil && r.Settings.Reasoning.Effort == "none"
+}
+
 // toolSearchItemID is the ID of a tool search item: its call_id in client
 // mode, else its item id. Hosted search sends call_id null.
 func toolSearchItemID(raw json.RawMessage) (id, callID string, err error) {

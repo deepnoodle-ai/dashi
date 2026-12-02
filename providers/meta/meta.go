@@ -1,6 +1,11 @@
 // Package meta configures Meta's Responses endpoint so signed reasoning can
 // survive tool turns. The web search provider tool is adapted from Dive's
 // tool_web_search.go (65c393f), Apache-2.0.
+//
+// Muse models run tool search themselves over deferred function tools, as
+// on OpenAI Responses. Meta rejects tool search with reasoning effort none,
+// so such a request sends deferred tools in full and reports them in
+// llm.RequestSnapshot.DeferLoadingIgnoredTools.
 package meta
 
 import (
