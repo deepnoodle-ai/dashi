@@ -81,7 +81,8 @@ sends the same request as before.
 |---|---|
 | Anthropic Messages: Claude 4.5 and later on the public endpoint (the catalog marks `llm.FeatureToolSearch`) | `provider`: Anthropic's tool search |
 | OpenAI Responses: GPT-5.4 and later on the public endpoint, except `gpt-5.4-nano` and `gpt-5.5-pro` (the catalog marks `llm.FeatureToolSearch`) | `provider`: OpenAI's hosted tool search |
-| Every other destination: Chat Completions (also for those GPT models), Mistral, OpenRouter, DeepInfra, Ollama, Grok, Meta, Bedrock, Gemini | `dashi`: the `dashi_search_tools` tool |
+| Meta Responses: Muse Wonder, Spark, and Ember on the public endpoint (the catalog marks `llm.FeatureToolSearch`) | `provider`: Meta's hosted tool search |
+| Every other destination: Chat Completions (also for those GPT models), Mistral, OpenRouter, DeepInfra, Ollama, Grok, Bedrock, Gemini | `dashi`: the `dashi_search_tools` tool |
 
 On Anthropic, deferred tools go with `defer_loading`, and Dashi adds the
 search tool. The variant is a client setting; the zero value is BM25
@@ -156,6 +157,14 @@ like a tool gets `_tools` appended.
 Keep each namespace under 10 tools, as OpenAI advises: a search without a
 query loads the whole namespace (live: all 40 tools of a 40-tool server).
 Split a large MCP server as [MCP](mcp.md#many-servers) shows.
+
+Meta uses the same Responses wire, items, and replay rule. Meta rejects
+tool search with reasoning effort `none`, so such a call sends deferred
+tools in full with a `defer_loading_ignored` warning (no catalog Muse model
+accepts `none`; this applies to models you describe yourself). Meta's
+JSON-schema limit needs no rule: agent turns get structured output through
+`dashi_submit_output`, and the Meta client refuses `llm.Input.OutputSchema`. xAI limits its tool search to
+alpha users (a 403 for others), so Grok runs Dashi's search.
 
 `dashi_search_tools` (`dashi.SearchToolsTool`) lists every deferred
 tool, loaded or not, in toolset order. It takes `query` or `names`. A query ranks deferred

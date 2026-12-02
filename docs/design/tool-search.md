@@ -159,11 +159,13 @@ adapter adds `{"type":"tool_search"}`. `tool_search_call` decodes as
 `LoadedTools` from `tools[].name`; both replay as received, same origin
 only. Deferred `mcp` provider tools go in `DeferLoadingIgnoredTools`.
 
-**Grok and Meta (later part).** Same items; Grok args `{query, limit}`.
-Meta rejects its tool search with JSON-schema output or reasoning effort
-`none`; then the adapter sends deferred tools in full, adds no
-`tool_search`, and lists them in `DeferLoadingIgnoredTools` (R-5).
-Until this part, Meta uses Dashi search.
+**Grok and Meta.** Meta: same items and replay rule as OpenAI; the
+catalog marks every Muse chat model. Meta rejects its tool search with
+reasoning effort `none`; then the adapter sends deferred tools in full,
+adds no `tool_search`, and lists them in `DeferLoadingIgnoredTools`
+(R-5). JSON-schema output never reaches Meta's wire (turns use
+`dashi_submit_output`; the client refuses `OutputSchema`). xAI's tool search (args `{query, limit}`) is for
+alpha users only, so Grok uses Dashi search.
 
 **Gemini Interactions (last part).** `defer_loading` and
 `short_description` on functions; `tool_search_call` and
