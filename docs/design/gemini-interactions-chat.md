@@ -164,14 +164,15 @@ history going to another provider needs no new code.
 - **`model_output` regrouping.** Consecutive contents with the same
   `step_index` and `step` are one step, sent once when blocks `0..n-1`
   are all present and unedited; if any is edited, the encoder sends a
-  plain `model_output` step from the blocks' display copies, with
-  `ContentChangeStripReplay`.
+  plain `model_output` step from the blocks' display copies.
 - **Same origin** (provider, `google.interactions`, model, scope): send
   `Replay.Raw` unchanged if the display copy is unedited. Edited text, or
-  an edited `function_call` without a `signature`, drops the replay and
-  sends the display copy (`ContentChangeStripReplay`); an edited signed
+  an edited `function_call` without a `signature` (sent with the skip
+  value), drops the replay and sends the display copy; an edited signed
   `function_call` fails Prepare, which says to remove the replay data.
-  Reasoning and provider tool activity have no editable copy.
+  Reasoning and provider tool activity have no editable copy. These edits
+  record no content change: `llm` allows `ContentChangeStripReplay` only
+  for replay data from another destination.
 - **Foreign origin**, including `gemini.New`'s history: the existing
   `Adapt` rules apply (reasoning omitted with
   `ContentChangeOmitReasoning`, completed provider tool
