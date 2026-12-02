@@ -1,7 +1,7 @@
 # Offer many tools without sending every definition on every call
 
 Status: Draft\
-PRD PR: TBD  Implementation PR: TBD  Updated: 2026-12-02\
+PRD PR: #423  Implementation PR: TBD  Updated: 2026-12-02\
 Spec: [`docs/design/tool-search.md`](../design/tool-search.md)
 
 ## Problem
