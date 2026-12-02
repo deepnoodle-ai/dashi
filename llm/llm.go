@@ -929,7 +929,8 @@ func count(conds ...bool) int {
 // message that names the full set of deferred tools the model loaded before
 // it, in first-load order. Agent turns end their messages with one, so the
 // next Turn reads the set from its history; the last one in a history wins.
-// Preparation drops it, so a model never sees it.
+// Preparation drops it, so a model never sees it. A chat display skips a
+// message whose only content has Kind ContentLoadedTools.
 func LoadedToolsMessage(names []string) Message {
 	return Message{
 		Role: RoleUser,

@@ -23,8 +23,10 @@ import (
 // recorded result shows nothing.
 //
 // When the Turn's model calls had loaded deferred tools, the messages end
-// with the loaded-tools message (llm.LoadedToolsMessage) naming the full
-// set, so the next Turn reads it from its history.
+// with the loaded-tools message (llm.LoadedToolsMessage): a user-role
+// message whose only content has Kind llm.ContentLoadedTools and names the
+// full loaded set. The next Turn reads the set from its history. It is never
+// sent to a model. A chat display skips it.
 func TurnMessagesFull(t Turn) ([]llm.Message, error) {
 	return publicTurnMessages(t, nil, false, true)
 }
@@ -67,7 +69,8 @@ func turnMessagesWithHistory(t Turn, history []llm.Message) ([]llm.Message, erro
 // TurnMessages returns this Turn's model context with recorded replacements.
 // Source messages remain available through TurnMessagesFull and the immutable facts.
 // Like TurnMessagesFull, it ends with the loaded-tools message when the
-// Turn's model calls had loaded deferred tools.
+// Turn's model calls had loaded deferred tools. A chat display skips that
+// message (Content[0].Kind == llm.ContentLoadedTools).
 func TurnMessages(t Turn) ([]llm.Message, error) { return publicTurnMessages(t, nil, true, true) }
 
 // publicTurnMessages returns owned messages. withLoaded ends them with the

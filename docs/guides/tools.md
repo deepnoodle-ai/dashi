@@ -99,7 +99,10 @@ Each call records the deferred tools loaded before it in
 runs, after argument validation, and loads it. `TurnMessages` ends with a
 loaded-tools message (`llm.LoadedToolsMessage`) that holds the full set, so
 the next Turn, compaction, and a move to another provider keep it with no
-host code. Preparation drops that message; the model never sees it.
+host code. Preparation drops that message; the model never sees it. It
+also appears in `Session.History` and `NextHistory`, so a saved history
+keeps the set. A chat display skips messages whose content has Kind
+`llm.ContentLoadedTools`.
 
 - `Agent.Tools` selects first; a tool it leaves out is not searchable.
 - A `BeforeModel` hide removes a deferred or loaded tool from the search
