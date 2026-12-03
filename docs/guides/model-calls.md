@@ -39,13 +39,23 @@ Running the example makes a paid request.
 For independent public reasoning-summary requests, see
 [reasoning summaries](reasoning-summaries.md).
 
-## Native structured output on OpenAI
+## Native structured output on OpenAI and Gemini
 
 For a direct call that needs one JSON object, set `llm.Input.OutputSchema`.
-The Responses and Chat Completions clients send OpenAI's strict JSON Schema
-format, then check the finished reply locally. `Result.Output` contains the
+The OpenAI Responses and Chat Completions clients send OpenAI's strict JSON
+Schema format; both Gemini clients send Google's JSON Schema response format.
+Each checks the finished reply locally. `Result.Output` contains the
 validated JSON object; `Result.Message` and `Result.Raw` still describe the
 provider response.
+
+Google constrains decoding to a subset of JSON Schema and ignores the rest
+(such as `minLength` or `pattern`), so a reply can still fail Dashi's check
+with a protocol error. Gemini also accepts tools beside a schema, which Google calls a
+preview: a reply that calls a tool has no `Output` yet, and the schema
+shapes the answer that follows the tool results. In live checks Gemini 4
+answered after tool results, while `gemini-3.8-flash` and
+`gemini-3.1-flash-lite` on Interactions called the tool again every time;
+with those models, make the last call without tools.
 
 ```go
 schema := json.RawMessage(`{
@@ -73,7 +83,8 @@ if err := json.Unmarshal(result.Output, &value); err != nil {
 }
 ```
 
-Preparation rejects schemas that the first strict route cannot express. Each
+On the OpenAI clients, preparation rejects schemas that OpenAI's strict
+format cannot express. Each
 object must name all its properties in `required` and set
 `additionalProperties:false`; nested types may pair one type with `null`.
 The subset allows `type`, `properties`, `required`, `additionalProperties`,
@@ -84,9 +95,10 @@ emit optional fields that this route rejects; use a strict-compatible schema
 here.
 An empty `OutputSchema` keeps ordinary model-call behavior.
 
-This route does not combine a schema with current-call tools or an agent turn.
-For other providers, native output is not yet qualified and `Prepare` rejects
-the request. A custom Responses or Chat Completions endpoint, including the
+The OpenAI clients do not combine a schema with current-call tools; the Gemini
+clients do. Neither applies to an agent turn, which uses its own output
+contract. For other providers, native output is not yet qualified and
+`Prepare` rejects the request. A custom Responses or Chat Completions endpoint, including the
 OpenRouter, Mistral, and DeepInfra clients, requires matching
 `Config.Models` evidence that explicitly supports structured output. Unknown
 model support on the public OpenAI endpoint follows the capability policy;
@@ -151,8 +163,7 @@ client, err := gemini.NewInteractions(gemini.InteractionsConfig{}) // was gemini
 Every request is stateless: `store:false` with the whole history, each model
 step sent back as Google returned it. Interactions has no temperature or
 reasoning token budget, so temperature is omitted and a budget becomes a
-thinking level, each recorded as an adjustment. Native `OutputSchema` is
-refused, as on generateContent. The default endpoint is the beta (`/v1beta`)
+thinking level, each recorded as an adjustment. The default endpoint is the beta (`/v1beta`)
 route, which Google's tool search needs
 ([deferred tools](tools.md#deferred-tools-and-tool-search)); set `Endpoint`
 for `/v1`.

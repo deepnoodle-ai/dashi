@@ -280,9 +280,6 @@ func (p *InteractionsClient) Prepare(
 			err,
 		)
 	}
-	if len(input.OutputSchema) > 0 {
-		return llm.Request{}, wire.unsupported("output_schema is not supported by this route")
-	}
 	if input.Settings.ParallelTools != nil {
 		return llm.Request{}, wire.unsupported("parallel tool setting; remove ParallelTools")
 	}
@@ -383,6 +380,9 @@ func (p *InteractionsClient) Send(
 		if callErr == nil {
 			callErr = providerhttp.Complete(wire.origin.Provider, resp.Body)
 		}
+		if callErr == nil && len(prepared.Input().OutputSchema) > 0 {
+			callErr = validateOutput(wire.origin.Provider, &result, prepared.Input().OutputSchema)
+		}
 		return result, callErr
 	}
 	raw, err := providerhttp.ReadResponse(wire.origin.Provider, resp.Body)
@@ -392,6 +392,9 @@ func (p *InteractionsClient) Send(
 	result, callErr = wire.decode(raw, r.Requested, nil)
 	if callErr == nil {
 		callErr = providerhttp.Complete(wire.origin.Provider, resp.Body)
+	}
+	if callErr == nil && len(prepared.Input().OutputSchema) > 0 {
+		callErr = validateOutput(wire.origin.Provider, &result, prepared.Input().OutputSchema)
 	}
 	return result, callErr
 }

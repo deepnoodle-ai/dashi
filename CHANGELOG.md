@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **Gemini structured output:** `gemini.New` and `gemini.NewInteractions`
+  accept `llm.Input.OutputSchema` natively, alone or with tools, and fill a
+  locally validated `Result.Output`.
 - **Tool search:** `tool.Definition.DeferLoading` and `tool.DeferLoading` defer
   tools; models load them with the `dashi_search_tools` tool. `ModelFact`
   records `LoadedTools` and `ToolSearch`, and the history carries the set.

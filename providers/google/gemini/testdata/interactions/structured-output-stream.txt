@@ -1,0 +1,30 @@
+event: interaction.created
+data: {"interaction":{"object":"interaction","model":"gemini-3.1-flash-lite"},"event_type":"interaction.created"}
+
+event: interaction.status_update
+data: {"status":"in_progress","event_type":"interaction.status_update"}
+
+event: step.start
+data: {"index":0,"step":{"type":"thought"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":0,"delta":{"signature":"ErYBCrMBAVjVB3v4ToRsvuwhn+Rr0tBPpUislgysiTGAJuLC1V5XT92wrUG0L2yR5B/jtETcb94vBl7AIAuGqz3jrN5ntg86mP/m3z7Ql7RTo/pbCLhmMkaak+tJNS3FPB6HU0hH4d8odrQbfaKI+figor/0DHdXYVIrI0QOP2B2p4maxJoaNwG6tibz1MN5r5mZh0kP3CckTMiCvl/IKiX/eoJLUIzbk+qTJl6dgPxWAkr4vMiWses=","type":"thought_signature"},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":0,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":1,"step":{"type":"model_output"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":1,"delta":{"text":"{\n  \"city\": \"Paris\",\n  \"country\": \"France\"\n}","type":"text"},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":1,"event_type":"step.stop"}
+
+event: interaction.completed
+data: {"interaction":{"status":"completed","usage":{"total_tokens":31,"total_input_tokens":12,"input_tokens_by_modality":[{"modality":"text","tokens":12}],"total_cached_tokens":0,"total_output_tokens":19,"total_tool_use_tokens":0,"total_thought_tokens":0,"initial_input_tokens":12},"created":"2026-12-03T12:28:19Z","updated":"2026-12-03T12:28:19Z","service_tier":"standard","object":"interaction","model":"gemini-3.1-flash-lite"},"event_type":"interaction.completed"}
+
+event: done
+data: [DONE]
+
