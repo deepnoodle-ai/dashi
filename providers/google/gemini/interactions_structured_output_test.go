@@ -70,11 +70,13 @@ func TestInteractionsStructuredOutputResponses(t *testing.T) {
 	cases := []struct {
 		name    string
 		fixture string
+		stream  bool
 		output  string
 		fail    bool
 	}{
 		{
-			name: "partial JSON across deltas and steps",
+			name:   "partial JSON across deltas and steps",
+			stream: true,
 			fixture: "data: " + `{"event_type":"step.start","index":0,"step":{"type":"model_output"}}` + "\n\n" +
 				"data: " + `{"event_type":"step.delta","index":0,"delta":{"type":"text","text":"{\"city\":\"Pa"}}` + "\n\n" +
 				"data: " + `{"event_type":"step.delta","index":0,"delta":{"type":"text","text":"ris\","}}` + "\n\n" +
@@ -113,7 +115,7 @@ func TestInteractionsStructuredOutputResponses(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			_, client := newInteractionsServer(t, 200, tc.fixture)
-			input := structuredHello(tc.fixture[0] == 'd')
+			input := structuredHello(tc.stream)
 			input.Tools = []tool.Definition{weatherTool}
 			result, _, err := interactionsCall(t, client, input)
 			if tc.fail {

@@ -83,7 +83,8 @@ if err := json.Unmarshal(result.Output, &value); err != nil {
 }
 ```
 
-Preparation rejects schemas that the first strict route cannot express. Each
+On the OpenAI clients, preparation rejects schemas that OpenAI's strict
+format cannot express. Each
 object must name all its properties in `required` and set
 `additionalProperties:false`; nested types may pair one type with `null`.
 The subset allows `type`, `properties`, `required`, `additionalProperties`,
@@ -94,9 +95,10 @@ emit optional fields that this route rejects; use a strict-compatible schema
 here.
 An empty `OutputSchema` keeps ordinary model-call behavior.
 
-This route does not combine a schema with current-call tools or an agent turn.
-For other providers, native output is not yet qualified and `Prepare` rejects
-the request. A custom Responses or Chat Completions endpoint, including the
+The OpenAI clients do not combine a schema with current-call tools; the Gemini
+clients do. Neither applies to an agent turn, which uses its own output
+contract. For other providers, native output is not yet qualified and
+`Prepare` rejects the request. A custom Responses or Chat Completions endpoint, including the
 OpenRouter, Mistral, and DeepInfra clients, requires matching
 `Config.Models` evidence that explicitly supports structured output. Unknown
 model support on the public OpenAI endpoint follows the capability policy;

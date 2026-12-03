@@ -23,7 +23,8 @@ import (
 // no Output and no error. Google documents tools with a schema as a preview
 // for Gemini 4 and Gemini 3.8 Flash. In live checks on 2026-12-03, Gemini 4
 // answered after tool results; gemini-3.8-flash and gemini-3.1-flash-lite on
-// Interactions called the tool again each time.
+// Interactions called the tool again each time, and gemini-3.8-flash on
+// generateContent did so when the tool result text was JSON.
 
 // jsonMIMEType is the response MIME type that turns on the schema.
 const jsonMIMEType = "application/json"

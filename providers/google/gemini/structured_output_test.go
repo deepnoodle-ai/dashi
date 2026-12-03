@@ -86,6 +86,11 @@ func TestStructuredOutputResponses(t *testing.T) {
 			output: `{"label":"ok"}`,
 		},
 		{
+			name:   "remark before code execution is not the answer",
+			chunks: []string{`{"candidates":[{"content":{"role":"model","parts":[{"text":"Let me compute."},{"executableCode":{"language":"PYTHON","code":"print('ok')"}},{"codeExecutionResult":{"outcome":"OUTCOME_OK","output":"ok\n"}},{"text":"{\"label\":\"ok\"}"}]},"finishReason":"STOP"}]}`},
+			output: `{"label":"ok"}`,
+		},
+		{
 			name:   "function call has no answer yet",
 			chunks: []string{`{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"id":"c1","name":"lookup","args":{}}}]},"finishReason":"STOP"}]}`},
 		},
