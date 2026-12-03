@@ -543,8 +543,16 @@ func DuplicateToolID(parts []llm.Content) error {
 	return nil
 }
 
+// providerToolTail reports whether only tool results and approval responses
+// follow the message at from, which holds an unfinished provider tool call.
+// messages is the input before adaptation, so it skips the loaded-tools
+// message, which Adapt drops before the wire.
 func providerToolTail(messages []llm.Message, from int) bool {
 	for _, message := range messages[from+1:] {
+		if len(message.Content) == 1 &&
+			message.Content[0].Kind == llm.ContentLoadedTools {
+			continue
+		}
 		if message.Role != llm.RoleUser {
 			return false
 		}

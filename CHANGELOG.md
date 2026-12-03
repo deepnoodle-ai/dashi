@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Tool search after a loaded tool:** a reply that calls tool search beside
+  a client tool, or pauses mid-search, no longer makes the next call fail
+  once the Turn has a loaded deferred tool.
+
 ## [0.27.0] - 2026-12-03
 
 ### Added
