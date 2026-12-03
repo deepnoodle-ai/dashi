@@ -228,6 +228,10 @@ func stepMeters(raw json.RawMessage, counts map[string]int) {
 	case "tool_search_call":
 		// No separate charge: its prompt is total_tool_use_tokens, billed
 		// as input (https://ai.google.dev/gemini-api/docs/tool-retrieval#pricing).
+	case "mcp_server_tool_call":
+		// No separate charge: Google's pricing lists none (read 2026-12-03),
+		// and the server's results reach the model as total_tool_use_tokens,
+		// billed as input.
 	default:
 		if strings.HasSuffix(step.Type, "_call") {
 			counts[llm.UnrecognizedMeter(step.Type)]++

@@ -15,7 +15,8 @@ const toolSearchTool = "tool_search"
 
 // canDeferInteractions reports whether Interactions can send d deferred:
 // function tools only. Google also defers a whole mcp_server, but Dashi
-// sends no MCP server on this API, so provider tools go in full
+// sends NewMCPTool in full, like every provider tool, and reports a
+// deferred copy in DeferLoadingIgnoredTools
 // (https://ai.google.dev/gemini-api/docs/tool-retrieval#configuration).
 func canDeferInteractions(d tool.Definition) bool {
 	return d.ProviderTool == nil

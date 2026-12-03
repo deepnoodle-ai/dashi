@@ -1,0 +1,99 @@
+event: interaction.created
+data: {"interaction":{"object":"interaction","model":"gemini-4-hydrogen"},"event_type":"interaction.created"}
+
+event: interaction.status_update
+data: {"status":"in_progress","event_type":"interaction.status_update"}
+
+event: step.start
+data: {"index":0,"step":{"id":"call_17120324255961266743","signature":"","type":"mcp_server_tool_call","name":"weather_service:get_weather","server_name":"weather_service"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":0,"delta":{"signature":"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","type":"mcp_server_tool_call","name":"weather_service:get_weather","server_name":"weather_service","arguments":{"endDate":"2025-05-12","location":"London","startDate":"2025-05-12"}},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":0,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":1,"step":{"call_id":"call_17120324255961266743","signature":"","type":"mcp_server_tool_result","name":"weather_service:get_weather","server_name":"weather_service"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":1,"delta":{"signature":"CAIS4QIBWNUHe9Ht8XmpYa4O7xdHo8LPqBUs5uZuRdcziWSPNbfksthoUmCZCnyUrAIQp1o6bZOWhGkqsK8QTBAqKl6NdRIlCIsXv58KUMmB80I0deBzTvdYpaBEwUxUXbFN5GGZZbI2vFhfFDX7Id5xXP8vb7JgMgvLZ+bFe9ukMJhD7kwri/+RSP4kcgViuHW89Op40IIuER2ygPTuaicr9kSrCI8kJMv5jLNPBrM2VK0WALMj5/q31Xp5DzsTtE5nWtnff3zqncqfn6CwO8C8iwkwVmIY8TDi7UgcX2ig98Dw2ogT0bVAOg74xW5ERTdKVBO1yr38K8TRgHJtH55QyyVw7/fyDN6Y3RGX0Povlh1WfE0kLyYteOzfqYxtlx0yMs+hlUSRJUcaH1K/t47ydoLruoMM2xIDoYjcdsri9xRzP4rvas132siLbuIdFmHyv11xB5Z6iNOb+HIndUdEVZga8g==","type":"mcp_server_tool_result","name":"weather_service:get_weather","server_name":"weather_service","result":{"call_tool_result_json":"{\"content\":[{\"type\":\"text\",\"text\":\"Forecast failed with status 400\"}],\"isError\":true}","is_error":true,"result":"Forecast failed with status 400"}},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":1,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":2,"step":{"id":"call_9182124397896739897","signature":"","type":"mcp_server_tool_call","name":"weather_service:get_weather","server_name":"weather_service"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":2,"delta":{"signature":"CAISswUBWNUHey3jUkvq90Csny5zPGMA4eyox3NRPxYYYTkXwXzxIO1JKJ759Rmop9cDqV9zRQvPxxxDPiYdnzRbwDzxnYxBTJrqmwbK73glMKnCy+LIeva3lyf8F7dlOSEiqBlPAniXSvJyYbQY1bXxIpLg8QhRCL+jUK6nqJos8kFDIYXFivbAL9svKyZvejicLWLpSRtX7cr54MsAsY/tQW0PGhoUPU4HbKvpBduKhc2e5nLQz2VJpJ5Op0Jdzi9nbx6O2jfUM3M3Ti3qSHMGBfilQKsrdeHDgSYdrHi36GPEr5fYQrLtgqNlIeHIyO37QHsm8gYDghFRlgfydjwrzOrcIWUlvSzCFg6doUWBWJCnXnSrz9j6OlUJhc81sw16b1Ki3mOVMeM2Q/NbrU+JN9aQFir1jJv0R426AUIFpl4+cA6MnQNeyCzfogcNphw9jA5Gnw+2U3HSCp4ZlO1o0YR1jWryX9WwSbN7QF7vSH8mMU+80oin51yEnkkxQo72fv7FJlWbhevXx/xkYQJkLopXQKJQL56k43evIcMPh99Hp8FPxKGE4v850ORb458fH4FpiPsbZXyPmOOT2Y6knDiV/JKbPuPdLAvo8YXwBoDCHU6JBL38B5PMizDkkg0PJ9RTAETdMGn6PD67YZol9XgVs2YX7iRITjg5sBov60OYe2/Q3SaiEDXIWm9hl7qwH0WRE3N5+lnQ54HyYIqC3w7z0gOhqoIyMlxp+uSFNuCMBIjYhKOObFdRsK4dN1RJ0Pv5bCSWV1Od5AmxsenZ8+4Sh++zdHR9yiMonEBHZ+/AwAH8fwh4l+pNbYmABB/rzbWI3h0z+Cazi8xCnyvXugKhsYy64K4exHvRN8BUFLJFvfRcUliuEFmBNyExQyvz7SZfF1vPx2o++ZQIuT+8PATPA7Sj","type":"mcp_server_tool_call","name":"weather_service:get_weather","server_name":"weather_service","arguments":{"endDate":"2025-12-05","location":"London","startDate":"2025-12-05"}},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":2,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":3,"step":{"call_id":"call_9182124397896739897","signature":"","type":"mcp_server_tool_result","name":"weather_service:get_weather","server_name":"weather_service"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":3,"delta":{"signature":"CAIS4AIBWNUHe4HU2sHADwrQnmYMXmbW1PnY4g2GQ9E/4dyP2B0nat1pTNqPP6cj+WrJ+kvdI+i99E0EBEhOMt2sp0/VLv4vdl4LEU+e4epnklb++JiQX3UhOvgM7MWPsJhOXEecQ6iA81h3qsHYRcw73PQrNtyCWZ/KQ7oeFR4FAM12J9o4ExDaF+nbHFkvFGFyUH7BpjJWRaySbNIVbz03eUMH6dNvpQ6CHTQ/5BdzLKPuQIXQJZ0vZQySfvJOOYKoEBjeDTFHDgFCUCk1BmSLKPStxq/YLcKy2DNqjkH5kvmFc7D5733KsJ+yCvY8KevgGB1M2Xh7oTd/h3WUE42yqbNDYafR73F4SyvBgQPUPmo8Xc46yboRKKS4s/WyJ0GQnYbeW2n3tG9B185mmBC6NXot6zU8iskcQixyg1nN73QrLhHOf2V/JhW5cUXHBGvs/9C1coAAX/ZamJyIBtn0yLQE","type":"mcp_server_tool_result","name":"weather_service:get_weather","server_name":"weather_service","result":{"call_tool_result_json":"{\"content\":[{\"type\":\"text\",\"text\":\"Forecast failed with status 400\"}],\"isError\":true}","is_error":true,"result":"Forecast failed with status 400"}},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":3,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":4,"step":{"id":"call_15889593892457315026","signature":"","type":"mcp_server_tool_call","name":"weather_service:get_weather","server_name":"weather_service"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":4,"delta":{"signature":"CAISswgBWNUHe9qgd2r5e5k25lLVUKRL5NF6vnf8G2W3rXr5xUHmmA1jIq737uLWdhxuTcMUuf6c1OIs5TuPvDLY2zDShC9Qjf/t9hiNPIfL9uHG6L/z7h4Wdp7wVT4IObXqJt3xvHNf5DgNU83W31FePPMPBZvYFI+cv+XnjNHGNYLefh7oMLhtxGzp0tpwpELyiB8jXe1oTIt5kdyV1UToURUlvf5iOavwmNOScNWuTYv7lt572S6/1slvqXHvL2LHWpU9Qtxm5cLoOuYtE1vzFsgUTmq/kFZ9IMFxijUEv06YK2fi/YskfU02Ddtie7biq4A0muYj19UUGMrBxR7+42elNH6tHpjyt0KO8rBmWXp9ja1fdc1dIKKM2uwgtU3wuR3X8pfWzQ+mOok0NhSWPyVvw5kr9M0TUWemkdiIsmUGGCSkFSINeRPD+PWVnSeO/kOo6QFd4nkS+ayfQe9+9c9Szp4VGXTIljI4O1DY/4VKjjlx1nLZC0BDfiiW/2u/XTakvndyLado6oeTlYq9hunSTuBknR0LJlOmynGxeEIw98p/ZfhCGh8ycGOJUONbGI72SDs1BHCgq/IPY8Oy3F+dkiBl4k5Fy9cviSrPMyqoT3Aq5GuyjXbhenNJdaVB2sGROyTznqiS7ukHNQ+zMvTb9ZKv0/zYEE41l9Z8scuBNZNwx73utEWq9+yJdLg2vN+WBIwHHpbSdlTkrUefdaQQzLqlnQ0LHVYwFs+yjDaNmLGj759eQk1rhG+dr47iiT15mGOKSGh9urWwrsv7mdeUnhu1n3fDgdXnMjwsRj5Gie4zIuq8URWUxyQPjpGq4ynWeSpiRf5b0fq7X3DM1/67cDSnf9LBAAww6NA8POcWpxOTFX/Kl6+lRjOce6Vl+Vf1YJ9mazno5w5q5BhCbbE1WbFDvXy7IxmVN3EnmR/cmGhA11mj7yjZkyF2u1hLLj0PK1E7beArjsEbYmO9UR0B2gSAad3jG23sfh58zZdRpeyrokMRs/GL/pJjXQNdrZ4Qq866uI3e7L/6ruZqfmqrQO2o9PvvT8qIvwuUihPIJQ3DoehQg8Z71xSdDfPQSMI6dJt2TZAuvt1Ti1U3+g+wwbev7+RXdxTVMrIgXwtnDg75T1B2rz1VhaV/nQjTU1TkPSpf/pz0fwDYmmiJpOD2J2+qvC5fy72WU8iuFYCtffSi5mPEJnx/FOaapJlgPtz62makmx1zpty82RXFLZz38YD4tU+y+LKnfnCUMYvOgK/U2oK8n7yZvR4kZVl1toT6pCCbMSIBjcRtIr56HlIdxZ+mJg3rBiNWgh10JuiJrFz93UB+qK+XIidOMsAmY/i56lZHsvpmMMuwrNHsAgmQdsF6IaFktMlnL5rjOlExY35GaN26xOVTKmRdlnLcQuQrGfbk/JDEj/HM55pzSBpuZPfW","type":"mcp_server_tool_call","name":"weather_service:get_weather","server_name":"weather_service","arguments":{"endDate":"2025-05-12","location":"London, UK","startDate":"2025-05-12"}},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":4,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":5,"step":{"call_id":"call_15889593892457315026","signature":"","type":"mcp_server_tool_result","name":"weather_service:get_weather","server_name":"weather_service"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":5,"delta":{"signature":"CAISxwIBWNUHe59u7UaHE3VHAH8nVfnkU+7zc9bEh2XIl0gQ8Ae9fRxctC8qKJ3ADcwEFtAjJ6gyi0194zT2sx20LtD62HIhO0JVpo0l7wgjZbxLLPHwTKeIJPb7bePyQd75fQv1+UaCsGCq06woJR6YqEclKthM9p9hitBF0Tmlv/N5Bwqz4bKqDLkJGmETSGvdCVT1bKJGOCtkmQzdSvYfm224O2c4Ro8du687AuQxsULwenaL+5Lr4PvodAhgR+AE1pzQuEGwiyVpvgUDmPYf6WbYcdCDXhNTfJDP7/T0aZ1zuDy3lueUXMDl2YIHJ+HvOZbpUW/PEELChAHT3db/VVb/NgVHf1f0fU9hjo2X4lUEpgzAOFr6wJn2Yj7WMUGJRPPBEsx4yQcH2XafEyIvq6aXrhS+Um3s0kMZxGd4giQzWpEJC9/Sb/o=","type":"mcp_server_tool_result","name":"weather_service:get_weather","server_name":"weather_service","result":{"call_tool_result_json":"{\"content\":[{\"type\":\"text\",\"text\":\"Location not found\"}],\"isError\":true}","is_error":true,"result":"Location not found"}},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":5,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":6,"step":{"type":"thought"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":6,"delta":{"signature":"EvIHCu8HAVjVB3ujol7GM2Gy8MFwVAk3hZ444lXNHBN1d/GVJiDZ5OraWZt/8v7CECBZpRfRyOtSQJcQtxzclkkU3biHzFOb7wZ7SC4Jd148Tzrf4nmc9vSv9NWQWxm/Z4rA+EhgY+PcMH2EHpavUJQ/6I9Im95VdORdYm7GyX/rgD2FkUOqIaj03pQH1R+FVksNRFkuFuidt03udOgjzRsrNSvsliHq7eOs3goSt5fz1zCOypUxaq11Ff5KZiLIfqH9PatabN0VQPEhcjQponbSJtrbybhPj4N6jaTf8o2P/LJY/uBmioI5pj23ECnjYABY4Be394l2/ToTMIQHK1dBfWTQdT7NmE+fJgfQlP2HwmpZmYKh/72ozyg5slq/se3fkvRa6LOWaEZdjUa1ETa0xWgnGDURuUMbxl1y78HJD0M4pUyL1CwQoEankYVN5VaD9C91U3efYjw6O/Wb7XGh0ZofVoT6OUYPcZkYjH9qWeNSDQIGFzkkImvxG6fpu3MTSjzvrqiLg1RZu9GWycQ5uTchflVocfCxh8HfJZP/hrXBK/SXezKqhMqVpuEOjekqe+wXmJ2MVzj0wdJ23eReFd+mdlWU8wPjkr8UVwQ0Mi/AKK2AH7M0tAAzo/z64YzoNEsaRoq0Od2C3LGKyoq1/y0IuML3rN//YyWGqTNTc5iaMh0EUVHwlpRCUNEJn/GJCJUjUtiRSZoWjuMBC1IAXxF1SOalocUHsDHawgsTCnygPtIW06MSGreQpmDPI8EGRSkuHnwlxlHyUqrfpe9AE8rxi8Y6AXIM9U/qLiLm97GGpzD7uwItYPqB3zZbAq9EkIoFx+Q0hTnCPUBZ/ea71CuPqgImLfn4no3+3ZGx905k1ImUQUgZQiLdXTkQhAf7+nE8T6YifAMvrylGN+7r1kFOX5gjOrKug/sbNk7NpVzGn0ltucYXepJ/jYorvtsO7HZQskRY172G7tTE/LZoo3ILPrnILXZVo7i02vU7EwvJ+dB70T32R2KtLb4+QIN7zIBn8fENexYUFTBO29uWXs1NMijPW0JIs6fkg3aCjw6uVWWpsg2tMK+m3zDDkrmkvgPOi5jZtPEIiVU+kAYZ38k1j6zt5Mp5tmAgX5wFPwcmZWsCH+lDHdKKsWf0CbG5KzMnrJSPA4BpRW/l5ILJMOjPyXM0IWqTrNCcSJapg7pPXjsbS+Om1t1lrkwYmu308BcWFkkKFPdHZYikm13sgoiG9UCjbYPtoI9ViXY3okJQisaLfrmlu14I2Q+7mzouy9032rTgNmkv5Iw/jUnKPhfTS5xuU735ghEcEl23UPJpELd4+ZGAQrNMK8cOl+CLaqc=","type":"thought_signature"},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":6,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":7,"step":{"type":"model_output"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":7,"delta":{"text":"I was unable to retrieve the temperature for London on **12-05-20","type":"text"},"event_type":"step.delta"}
+
+event: step.delta
+data: {"index":7,"delta":{"text":"25**. \n\nBoth possible date interpretations (`2025-05-12` and `2025-1","type":"text"},"event_type":"step.delta"}
+
+event: step.delta
+data: {"index":7,"delta":{"text":"2-05`) were queried using `weather_service:get_weather`, and both returned an error: ","type":"text"},"event_type":"step.delta"}
+
+event: step.delta
+data: {"index":7,"delta":{"text":"`Forecast failed with status 400`. This typically occurs because the requested date is outside the supported forecast window of the Open-Meteo","type":"text"},"event_type":"step.delta"}
+
+event: step.delta
+data: {"index":7,"delta":{"text":" forecast API (which only covers recent days and upcoming forecasts, not historical dates further back).\n\nBecause no historical archive tool","type":"text"},"event_type":"step.delta"}
+
+event: step.delta
+data: {"index":7,"delta":{"text":" is available here, I cannot provide the temperature for London on that date.","type":"text"},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":7,"event_type":"step.stop"}
+
+event: interaction.completed
+data: {"interaction":{"status":"completed","usage":{"total_tokens":5396,"total_input_tokens":480,"input_tokens_by_modality":[{"modality":"text","tokens":480}],"total_cached_tokens":0,"total_output_tokens":295,"output_tokens_by_modality":[{"modality":"text","tokens":295}],"total_tool_use_tokens":3745,"tool_use_tokens_by_modality":[{"modality":"text","tokens":3745}],"total_thought_tokens":876,"initial_input_tokens":480},"created":"2026-12-03T12:54:31Z","updated":"2026-12-03T12:54:31Z","service_tier":"standard","object":"interaction","model":"gemini-4-hydrogen"},"event_type":"interaction.completed"}
+
+event: done
+data: [DONE]
+

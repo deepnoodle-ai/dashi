@@ -118,6 +118,8 @@ func budgetAdjustment(
 // decoding.
 type interactionsCodec struct {
 	origin content.Origin
+	// vertex reports a Vertex AI destination, which refuses remote MCP.
+	vertex bool
 	// media reports whether the request carries media, so errors reported in
 	// its response can be classified as media rejections.
 	media bool
@@ -528,6 +530,9 @@ func (wire interactionsCodec) modelStep(c llm.Content) (any, error) {
 		if c.Replay == nil {
 			return nil, wire.unsupported("provider tool activity needs its original step")
 		}
+		if c.Replay.Type == "mcp_server_tool_result" {
+			return mcpResultReplay(c.Replay.Raw), nil
+		}
 		return json.RawMessage(c.Replay.Raw), nil
 	}
 	return nil, wire.unsupported("content kind %q in model message", c.Kind)
@@ -664,4 +669,32 @@ func equalValues(a, b any) bool {
 		return ok && slices.EqualFunc(x, y, equalValues)
 	}
 	return a == b
+}
+
+// mcpResultReplay returns a remote MCP result step for replay. Google
+// refuses its own step with a 400 when the result's structured_content
+// holds a "$ref" (python-genai#3313), so that field is dropped; the
+// call_tool_result_json beside it keeps the whole result. Any other step
+// goes unchanged.
+func mcpResultReplay(raw json.RawMessage) json.RawMessage {
+	var step map[string]json.RawMessage
+	if json.Unmarshal(raw, &step) != nil {
+		return raw
+	}
+	var result map[string]json.RawMessage
+	if json.Unmarshal(step["result"], &result) != nil ||
+		!bytes.Contains(result["structured_content"], []byte(`"$ref"`)) {
+		return raw
+	}
+	delete(result, "structured_content")
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		return raw
+	}
+	step["result"] = encoded
+	out, err := json.Marshal(step)
+	if err != nil {
+		return raw
+	}
+	return out
 }
