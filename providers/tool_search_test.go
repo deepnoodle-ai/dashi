@@ -649,6 +649,30 @@ func TestGrokIgnoresConfiguredToolSearch(t *testing.T) {
 	}
 }
 
+// A Responses client for xAI's endpoint under another provider name is
+// still Grok: configured tool search is ignored and deferred tools go in
+// full.
+func TestXAIEndpointIgnoresConfiguredToolSearch(t *testing.T) {
+	const endpoint = "https://api.x.ai/v1/responses"
+	claimed := responsesSearchClient(t, "openai", endpoint)
+	info, _ := claimed.ModelInfo("fixture")
+	client := newResponses(t, responses.Config{
+		Provider: "xai-proxy", APIKey: "test", Endpoint: endpoint, CapabilityPolicy: llm.CapabilityAdjust,
+		Models: map[string]llm.ModelInfo{"fixture": info},
+	})
+	input := modelInput()
+	input.Model = "fixture"
+	input.Tools = []tool.Definition{{Name: "refund", Description: "Refund.", Schema: json.RawMessage(`{"type":"object"}`), DeferLoading: true}}
+	req, err := client.Prepare(t.Context(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := req.Snapshot().DeferLoadingIgnoredTools; !slices.Equal(got, []string{"refund"}) ||
+		strings.Contains(string(req.Body()), "defer_loading") {
+		t.Fatalf("ignored %v body %s", got, req.Body())
+	}
+}
+
 // metaSearchClient is a Meta client at endpoint whose model "fixture" has
 // Meta's tool search.
 func metaSearchClient(t *testing.T, endpoint string) *meta.Client {

@@ -43,6 +43,9 @@ const API = "openai.responses"
 
 const openAIEndpoint = "https://api.openai.com/v1/responses"
 
+// xaiEndpoint is xAI's public Responses endpoint.
+const xaiEndpoint = "https://api.x.ai/v1/responses"
+
 // Config describes one destination using the Responses API format.
 type Config struct {
 	// Provider is the application's stable name for this destination. It
@@ -136,8 +139,10 @@ func New(config Config) (*Client, error) {
 	)
 	// xAI's tool search is for alpha users only (403) and Bedrock
 	// documents none, so their deferred tools always go to Dashi's
-	// search, whatever configured model knowledge claims.
-	if config.Provider != "grok" && config.Provider != "bedrock" {
+	// search, whatever configured model knowledge claims. xAI's endpoint
+	// counts as Grok under any provider name.
+	if config.Provider != "grok" && config.Provider != "bedrock" &&
+		config.Endpoint != xaiEndpoint {
 		client.CanDefer = canDefer
 	}
 	return &Client{
@@ -221,7 +226,7 @@ func (p *Client) Prepare(
 	// These public compatible APIs have no qualified summary opt-in mapping.
 	// Custom Responses routes retain the documented protocol with unknown
 	// support unless the application supplies exact destination evidence.
-	if p.client.Endpoint == "https://api.x.ai/v1/responses" ||
+	if p.client.Endpoint == xaiEndpoint ||
 		p.client.Endpoint == "https://api.meta.ai/v1/responses" {
 		limits.Features = maps.Clone(limits.Features)
 		limits.Features[llm.FeatureReasoningSummary] = llm.SupportUnsupported
@@ -549,7 +554,7 @@ func (p *Client) Send(
 		// xAI explicitly documents this exact route/model event as public
 		// summarized reasoning. Neither a provider name nor the event name
 		// grants other destinations that classification.
-		publicReasoningText: p.client.Endpoint == "https://api.x.ai/v1/responses" && prepared.Input().Model == "grok-4.7",
+		publicReasoningText: p.client.Endpoint == xaiEndpoint && prepared.Input().Model == "grok-4.7",
 	}
 	maybeSent := false
 	defer func() {
