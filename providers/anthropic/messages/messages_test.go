@@ -465,14 +465,22 @@ func TestBlockBindingSentWithDefaultThinking(t *testing.T) {
 	if thinking != nil || beta != "" {
 		t.Fatalf("unknown model: beta = %q, body = %s", beta, body)
 	}
-	// A temperature, which the API rejects beside thinking, keeps it off,
-	// here on a model whose knowledge accepts both.
+	// The catalog lists temperature as unsupported on Claude 5 models, so
+	// the adjust policy omits it and the thinking object is still sent.
+	temperature := 0.5
+	thinking, beta, body = sendModel(t, Config{}, "claude-haiku-5-5", &temperature)
+	binding, _ = thinking["block_binding"].(map[string]any)
+	if thinking["type"] != "adaptive" || binding["prefix_mismatch_behavior"] != "drop_block" ||
+		beta != betaThinkingBindingControls || strings.Contains(body, `"temperature"`) {
+		t.Fatalf("omitted temperature: beta = %q, body = %s", beta, body)
+	}
+	// A temperature that is sent, which the API rejects beside thinking,
+	// keeps it off, here on a model whose knowledge accepts both.
 	info := haikuEvidence("https://api.anthropic.com/v1/messages")
 	haiku := info["claude-haiku-5-5"]
 	haiku.Capabilities.ReasoningByDefault = true
 	haiku.Capabilities.Features[llm.FeatureTemperature] = llm.SupportSupported
 	info["claude-haiku-5-5"] = haiku
-	temperature := 0.5
 	thinking, beta, body = sendModel(t,
 		Config{Models: info, CapabilityPolicy: llm.CapabilityStrict}, "claude-haiku-5-5", &temperature)
 	if thinking != nil || beta != "" || !strings.Contains(body, `"temperature":0.5`) {
