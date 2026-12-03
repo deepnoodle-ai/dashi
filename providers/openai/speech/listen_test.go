@@ -447,14 +447,15 @@ func TestListenRefusesBeforeDialing(t *testing.T) {
 	}
 }
 
-// Acceptance 4.
-func TestListenFinishSkipsEmptyCommit(t *testing.T) {
+// Acceptance 4, as amended in review: audio written after a server cut, but
+// before that cut's committed event is read, is still committed by Finish.
+func TestListenFinishCommitsAudioAfterACut(t *testing.T) {
 	conn := newFakeListenConn(func(m map[string]any) []string {
 		switch m["type"] {
-		case "input_audio_buffer.append":
-			return []string{committed("a", ""), delta("a", "hi")}
+		case "input_audio_buffer.commit":
+			return []string{committed("b", "a")}
 		case "input_audio_buffer.clear":
-			return []string{completed("a", "Hi."), cleared}
+			return []string{completed("b", "B."), cleared}
 		}
 		return nil
 	})
@@ -462,20 +463,28 @@ func TestListenFinishSkipsEmptyCommit(t *testing.T) {
 	if err := session.Send(t.Context(), make([]byte, 4800)); err != nil {
 		t.Fatal(err)
 	}
-	if got := receive(t, session); got.Kind != speech.ListenEventPartial {
+	conn.waitWrite(t, "input_audio_buffer.append")
+	if err := session.Send(t.Context(), make([]byte, 4800)); err != nil {
+		t.Fatal(err)
+	}
+	conn.waitWrite(t, "input_audio_buffer.append")
+	// The server cut frame A; its committed event is read after B is written.
+	conn.push(committed("a", ""), completed("a", "A."))
+	if got := receive(t, session); got.Kind != speech.ListenEventFinal || got.Text != "A." {
 		t.Fatalf("event %+v", got)
 	}
 	if err := session.Finish(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	events := receiveAll(t, session)
-	if len(events) != 3 || events[0].Text != "Hi." || events[2].Kind != speech.ListenEventDone {
+	if len(events) != 3 ||
+		events[0] != (speech.ListenEvent{Kind: speech.ListenEventFinal, Utterance: 1, Text: "B."}) ||
+		events[1].Kind != speech.ListenEventUsage || events[2].Kind != speech.ListenEventDone {
 		t.Fatalf("events %+v", events)
 	}
-	for _, kind := range conn.types() {
-		if kind == "input_audio_buffer.commit" {
-			t.Fatalf("writes %q include a commit", conn.types())
-		}
+	if got := conn.types(); len(got) != 5 || got[3] != "input_audio_buffer.commit" ||
+		got[4] != "input_audio_buffer.clear" {
+		t.Fatalf("writes %q", got)
 	}
 }
 

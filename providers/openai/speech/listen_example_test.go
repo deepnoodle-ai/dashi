@@ -105,10 +105,7 @@ func ExampleClient_Listen() {
 		show(event)
 	}
 
-	// The speaker goes on, then stops: Finish cuts the last utterance.
-	if err := session.Send(ctx, make([]byte, 4800)); err != nil {
-		panic(err)
-	}
+	// The speaker stops: Finish cuts the last utterance.
 	if err := session.Finish(ctx); err != nil {
 		panic(err)
 	}
@@ -128,7 +125,7 @@ func ExampleClient_Listen() {
 	// partial 0: Hello Dashi.
 	// final 0: Hello Dashi.
 	// final 1: Streaming works.
-	// usage: 0.4 s of audio
+	// usage: 0.3 s of audio
 	// done
 	// Hello Dashi. Streaming works.
 }

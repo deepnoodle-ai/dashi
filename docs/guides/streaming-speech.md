@@ -49,9 +49,10 @@ code.
   means the provider could not transcribe that utterance.
 - `speech_started` and `speech_stopped` report the provider's voice
   detection for the utterance being cut.
-- After `Finish`, the session delivers every outstanding final, one `usage`
-  event, then `done`. `Receive` then returns `io.EOF`. Join the finals for the
-  whole text.
+- After `Finish`, the session commits the rest of the audio and delivers
+  every outstanding final, one `usage` event, then `done`. `Receive` then
+  returns `io.EOF`. Join the finals for the whole text. OpenAI does not
+  transcribe a tail under 100 ms after the last cut.
 
 `usage.AudioSeconds` is the audio sent, computed from bytes and format.
 `usage.Provider` sums the token counts OpenAI reports per utterance, or is nil

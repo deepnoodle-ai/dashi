@@ -198,10 +198,8 @@ type listenSession struct {
 	finishAt time.Time
 	// sentBytes counts audio written to the connection.
 	sentBytes int64
-	// sinceCommit counts audio written since the last committed event that
-	// Receive handled. Finish commits only when it is positive.
-	sinceCommit int
-	commitSent  bool
+	// commitSent marks Finish's commit as written.
+	commitSent bool
 
 	// Receive's state, guarded by readMu.
 	readMu       sync.Mutex
@@ -411,10 +409,14 @@ func (s *listenSession) Finish(ctx context.Context) error {
 }
 
 // writeLoop writes queued frames in order. Finish's marker becomes a commit,
-// when audio was written since the last commit, and then a clear. OpenAI
-// handles client messages in order, so input_audio_buffer.cleared arrives
-// after every committed event the audio and the commit cause; the buffer is
-// already empty, so the clear discards nothing.
+// always, then a clear. The client cannot tell whether audio after the last
+// server cut is still in the buffer, since a committed event can be read
+// after later audio was written; a commit with nothing (or under 100 ms) to
+// commit answers input_audio_buffer_commit_empty, which Receive ignores once
+// after Finish. OpenAI handles client messages in order, so
+// input_audio_buffer.cleared arrives after every committed event the audio
+// and the commit cause; the buffer is empty by then, so the clear discards
+// nothing.
 func (s *listenSession) writeLoop() {
 	for {
 		select {
@@ -431,13 +433,10 @@ func (s *listenSession) writeLoop() {
 			w := s.queue[0]
 			var messages []any
 			if w.finish {
-				if s.sinceCommit > 0 {
-					s.commitSent = true
-					messages = append(messages, map[string]any{
-						"type": "input_audio_buffer.commit", "event_id": finishCommitID,
-					})
-				}
+				s.commitSent = true
 				messages = append(messages, map[string]any{
+					"type": "input_audio_buffer.commit", "event_id": finishCommitID,
+				}, map[string]any{
 					"type": "input_audio_buffer.clear", "event_id": finishFenceID,
 				})
 			} else {
@@ -460,7 +459,6 @@ func (s *listenSession) writeLoop() {
 				s.queued -= len(w.pcm)
 				if err == nil {
 					s.sentBytes += int64(len(w.pcm))
-					s.sinceCommit += len(w.pcm)
 				}
 			}
 			s.mu.Unlock()
@@ -662,9 +660,6 @@ func (s *listenSession) commit(m wireListenEvent) error {
 	}
 	s.items[m.ItemID] = n
 	s.committed++
-	s.mu.Lock()
-	s.sinceCommit = 0
-	s.mu.Unlock()
 	return nil
 }
 
