@@ -111,9 +111,10 @@ it is a function tool (a loaded-tools message or a tool call names it).
 So a direct caller with a deferred connector that removes a loaded
 function tool must add `llm.LoadedToolsMessage` naming its loaded function
 tools; Prepare then fails, or the search drops with `ProviderToolOmit`.
-Agent turns do this for you: after the first model call, each model input
-ends with a loaded-tools message naming the Turn's loaded set, so a tool
-loaded and then hidden in the same Turn also drops the search. A gateway
+Agent turns do this for you: in provider mode, once the Turn has loaded a
+tool, each model input after the first call ends with a loaded-tools
+message naming the Turn's loaded set, so a tool loaded and then hidden in
+the same Turn also drops the search. A gateway
 without tool search lists
 `llm.FeatureToolSearch` in `messages.Config.Unsupported`. `messages.NewMCPTool` with `DeferLoading` defers the server's
 tools through the connector's `default_config`. Other provider tools go in

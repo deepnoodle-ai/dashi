@@ -195,7 +195,8 @@ func TestAnthropicSearchForToolHiddenSameTurnBesideConnector(t *testing.T) {
 			}
 			body := sent[1]
 			if !hidden {
-				if !strings.Contains(body, "srvtoolu_") || omissions(result.Turn) != 0 {
+				if !strings.Contains(body, "srvtoolu_") || strings.Contains(body, "loaded_tools") ||
+					omissions(result.Turn) != 0 {
 					t.Fatalf("offered: pair dropped: %s", body)
 				}
 				return
