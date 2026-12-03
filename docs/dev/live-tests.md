@@ -437,8 +437,9 @@ On 2026-12-02 it passed in four calls. The model sent a `tool_search_call`
 it called `get_weather`, and the second call read 4,596 cached tokens. A
 second Turn on the same history replayed the search items (no omission,
 no 400) and called the tool again. Raw probes the same day: tool search
-with a `json_schema` `text.format` and with reasoning effort `none` each
-returned 400, as Meta documents. Meta accepts only tool choice `auto`, so
+with a `json_schema` `text.format` returned 400, as Meta documents. Effort
+`none` also returned 400, but because no Muse model accepts `none` at all
+(see the next paragraph). Meta accepts only tool choice `auto`, so
 there is no `any` check. The recorded response is
 `providers/meta/testdata/tool-search.json`.
 
