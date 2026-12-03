@@ -53,10 +53,20 @@ the longer lifetime.
 ## Concepts
 
 - **Stable part:** the tools and system prompt, which stay the same for every
-  call of an agent. The fixed point covers it. The glossary gains this term;
-  the issue's "stable prefix" means the same thing.
-- **StableTTL:** the shortest lifetime wanted for the stable part. It never
-  covers history; history anchors (#448) would need their own decision.
+  call of an agent. The fixed point covers it. It is the one term for this:
+  the glossary (`design/ubiquitous-language.md`) gains it, and the issue's
+  "stable prefix" and the spec's "tools-and-system prefix" become it.
+- **Requirement:** the stable part pays only when the host sends the same
+  bytes each time. A per-user or per-day line in the system prompt, or a tool
+  set that changes, makes a new entry each time. Such text goes in reminders
+  or messages; see "Keeping the prefix stable" in
+  [`design/prompt-cache.md`](../../design/prompt-cache.md#keeping-the-prefix-stable).
+- **StableTTL:** the shortest lifetime wanted for the stable part. On
+  Anthropic it never covers history; history anchors (#448) need their own
+  decision. OpenAI Responses has one retention per request, so there the
+  longer lifetime covers history too. That is acceptable: OpenAI's guide
+  (read 2026-12-03) lists "No additional cache-write charge" for the models
+  that offer 24h, and Dashi sends 24h only to them.
 
 ## API
 
@@ -97,10 +107,25 @@ of the two, which providers send for the stable part.
   default lifetime and `Effective` keeps `TTL` zero.
 - **Validation:** a negative `StableTTL`, or `StableTTL` with `Disable`, is
   rejected, as for `TTL`.
+- **No stable part:** a request with no system prompt and no tool that can
+  carry a point sends no fixed point. `StableTTL` then has nothing to keep;
+  `Effective` keeps it as asked, with no warning, since a warning on every
+  such call would be noise.
 - **Cost bound:** when only `StableTTL` may be 1 hour, a `MaxCost` turn
-  reserves the 1-hour write rate for the estimated tokens of the tools and
-  system prompt and the usual rate for the rest. A price sheet without
-  `CacheWrite1h` cannot bound the call, as for `TTL`.
+  reserves the 1-hour write rate for an estimate of the stable part and the
+  usual rate for the rest. `llm/risk.go` estimates it from the system prompt
+  and the tools' JSON, plus about 1,000 tokens for what the provider adds
+  (such as a tool search tool). Like `WorstCaseCost`'s input side, it is an
+  estimate. A price sheet without `CacheWrite1h` cannot bound the call, as
+  for `TTL`.
+
+## Spec changes
+
+The implementation PR (#451) updates `design/prompt-cache.md`, which this PRD
+supersedes where they differ: "Anthropic Messages" (both points shared one
+lifetime; now each point has its own) and "Usage, pricing, and budgets" (the
+bound priced all input at the 1-hour rate; now only the stable part when only
+`StableTTL` is 1 hour).
 
 ## Use cases and acceptance
 
@@ -118,6 +143,8 @@ of the two, which providers send for the stable part.
   is clamped to 1h with a `prompt_cache.stable_ttl` warning, and strict
   refuses it.
 - [ ] `WorstCaseCost` prices only the stable part at `CacheWrite1h`.
+- [ ] The guide says the stable part must be the same bytes each time, and
+  where per-user text goes instead.
 
 **UC-2: Nothing changes for others.** A request without `StableTTL` produces
 the same bytes and records as before.
