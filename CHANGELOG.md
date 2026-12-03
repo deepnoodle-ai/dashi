@@ -29,6 +29,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Tool search providers:** Grok and Bedrock always use Dashi's tool search,
   whatever model knowledge claims. Muse Spark lists tool calling. OpenAI calls
   Dashi builds for flat deferred tools name a namespace, as OpenAI's do.
+- **Tool search:** a later Turn that no longer offers a searched tool, beside a
+  deferred Anthropic MCP connector, drops the search instead of a 400; a forced
+  tool choice keeps deferred provider tools; estimates count tools sent in full.
 - **Cited text survives a model switch**: text keeps its words and drops
   citations that cannot be replayed, recorded as `omit_citations` under the new
   `ContentPolicy.UnreplayableCitations`, which a Turn sets.

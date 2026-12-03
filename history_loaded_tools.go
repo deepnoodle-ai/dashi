@@ -18,12 +18,21 @@ func loadedToolsOf(m llm.Message) []string {
 // historyLoadedTools returns the set the last loaded-tools message in
 // history names: the last one wins.
 func historyLoadedTools(history []llm.Message) []string {
-	for _, m := range slices.Backward(history) {
-		if names := loadedToolsOf(m); names != nil {
-			return slices.Clone(names)
-		}
+	if i := lastLoadedToolsIndex(history); i >= 0 {
+		return slices.Clone(loadedToolsOf(history[i]))
 	}
 	return nil
+}
+
+// lastLoadedToolsIndex returns the index of the last loaded-tools message
+// in history, or -1 when it has none.
+func lastLoadedToolsIndex(history []llm.Message) int {
+	for i, m := range slices.Backward(history) {
+		if loadedToolsOf(m) != nil {
+			return i
+		}
+	}
+	return -1
 }
 
 // turnLoadedTools returns the deferred tools loaded by the end of t, or by

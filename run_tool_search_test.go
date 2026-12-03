@@ -3,6 +3,7 @@ package dashi_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -87,6 +88,18 @@ func toolResultText(t *testing.T, turn dashi.Turn, callID string) (string, *tool
 	}
 	t.Fatalf("no result for %s", callID)
 	return "", nil
+}
+
+// loadedToolsMessages returns the sets of the loaded-tools messages in
+// messages.
+func loadedToolsMessages(messages []llm.Message) [][]string {
+	var out [][]string
+	for _, m := range messages {
+		if len(m.Content) == 1 && m.Content[0].Kind == llm.ContentLoadedTools {
+			out = append(out, m.Content[0].LoadedTools)
+		}
+	}
+	return out
 }
 
 func runSearch(t *testing.T, client llm.Client, tools tool.Toolset, hooks dashi.Hooks, settings llm.Settings, history ...llm.Message) dashi.RunResult {
@@ -307,10 +320,8 @@ func TestNonAutoToolChoiceDropsDeferredTools(t *testing.T) {
 					t.Fatalf("flag left on %s", d.Name)
 				}
 			}
-			for _, m := range in.Messages {
-				if m.Content[0].Kind == llm.ContentLoadedTools {
-					t.Fatal("loaded-tools message reached the model input")
-				}
+			if got := loadedToolsMessages(in.Messages); len(got) != 1 {
+				t.Fatalf("request holds loaded-tools messages %q, want one", got)
 			}
 			var warned bool
 			for _, s := range out.Turn.Steps {
@@ -370,10 +381,10 @@ func TestLoadedToolsCarryAcrossTurnsAndHooksHide(t *testing.T) {
 	if got := modelStarts(second.Turn)[0].LoadedTools; !slices.Equal(got, []string{"refund"}) {
 		t.Fatalf("second turn loaded %q", got)
 	}
-	for _, m := range in.Messages {
-		if m.Content[0].Kind == llm.ContentLoadedTools {
-			t.Fatal("loaded-tools message reached the model")
-		}
+	// The request keeps the history's loaded-tools message for the
+	// adapter, which reads it and drops it before the wire.
+	if got := loadedToolsMessages(in.Messages); len(got) != 1 || !slices.Equal(got[0], []string{"refund"}) {
+		t.Fatalf("request holds loaded-tools messages %q, want one", got)
 	}
 	// The newest turn's message repeats the set: the last one wins.
 	msgs, _ = dashi.TurnMessages(second.Turn)
@@ -484,5 +495,174 @@ func TestDeferredProviderToolIsSentInFullWithWarning(t *testing.T) {
 	}
 	if !warned || start.ToolSearch != "" {
 		t.Fatalf("warned=%v mode=%q", warned, start.ToolSearch)
+	}
+}
+
+// manyDeferred returns n deferred tools named tool_000 onward, each with a
+// short description.
+func manyDeferred(t *testing.T, n int) tool.Toolset {
+	t.Helper()
+	var list tool.List
+	for i := range n {
+		f, err := tool.Func(fmt.Sprintf("tool_%03d", i), fmt.Sprintf("Handles case %03d.", i),
+			func(context.Context, tool.Call, searchArgs) (tool.Outcome, error) {
+				return tool.Succeeded("ok"), nil
+			})
+		if err != nil {
+			t.Fatal(err)
+		}
+		list = append(list, f)
+	}
+	return tool.DeferLoading(list)
+}
+
+// A query with no match among 300 deferred tools lists the first 200 names
+// and the count of the rest.
+func TestDashiSearchNoMatchListsAtMost200Names(t *testing.T) {
+	client := dashitest.NewClient(
+		dashitest.CallTool("s1", dashi.SearchToolsTool, `{"query":"zebra"}`),
+		dashitest.Reply("done"),
+	)
+	out := runSearch(t, client, manyDeferred(t, 300), dashi.Hooks{}, llm.Settings{})
+	text, o := toolResultText(t, out.Turn, "s1")
+	if o.State != tool.StateSucceeded || !strings.Contains(text, "No tool matched") ||
+		!strings.Contains(text, "tool_000, tool_001") || !strings.Contains(text, "tool_199 (and 100 more)") ||
+		strings.Contains(text, "tool_200") {
+		t.Fatalf("no-match result %q", text)
+	}
+}
+
+// The search tool lists each deferred tool with its short description up
+// to 200 tools, and names only past that.
+func TestSearchToolDescriptionNamesOnlyPast200Tools(t *testing.T) {
+	description := func(n int) string {
+		client := dashitest.NewClient(dashitest.Reply("done"))
+		runSearch(t, client, manyDeferred(t, n), dashi.Hooks{}, llm.Settings{})
+		for _, d := range client.Inputs()[0].Tools {
+			if d.Name == dashi.SearchToolsTool {
+				return d.Description
+			}
+		}
+		t.Fatalf("%d tools: no search tool", n)
+		return ""
+	}
+	if got := description(200); !strings.Contains(got, "\ntool_000: Handles case 000.") ||
+		!strings.Contains(got, "\ntool_199: Handles case 199.") || strings.Contains(got, "more; search by query") {
+		t.Fatalf("200 tools: %q", got)
+	}
+	got := description(201)
+	if !strings.Contains(got, "\ntool_000\n") || strings.Contains(got, "Handles case") ||
+		!strings.HasSuffix(got, "\ntool_199\n(and 1 more; search by query)") {
+		t.Fatalf("201 tools: %q", got)
+	}
+}
+
+// With two loaded-tools messages in history, the last names the set.
+func TestLastLoadedToolsMessageWins(t *testing.T) {
+	runs := map[string]*atomic.Int32{}
+	client := dashitest.NewClient(dashitest.Reply("done"))
+	out := runSearch(t, client, searchTools(t, runs), dashi.Hooks{}, llm.Settings{},
+		llm.UserMessage(llm.Text("one")),
+		llm.AssistantMessage(llm.Text("ok")),
+		llm.LoadedToolsMessage([]string{"refund"}),
+		llm.UserMessage(llm.Text("two")),
+		llm.AssistantMessage(llm.Text("ok")),
+		llm.LoadedToolsMessage([]string{"get_weather", "send_email"}),
+	)
+	if got := modelStarts(out.Turn)[0].LoadedTools; !slices.Equal(got, []string{"get_weather", "send_email"}) {
+		t.Fatalf("loaded %q", got)
+	}
+	in := client.Inputs()[0]
+	if got := toolNames(in.Tools); !slices.Equal(got, []string{"lookup", dashi.SearchToolsTool, "get_weather", "send_email"}) {
+		t.Fatalf("wire %q", got)
+	}
+	// Only the last message reaches the request, for the adapter to read.
+	if got := loadedToolsMessages(in.Messages); len(got) != 1 || !slices.Equal(got[0], []string{"get_weather", "send_email"}) {
+		t.Fatalf("request holds loaded-tools messages %q", got)
+	}
+}
+
+// Tool choice none offers no search and clears every flag, in both modes,
+// and drops the deferred tools that are not loaded with one warning.
+func TestToolChoiceNoneDropsDeferredTools(t *testing.T) {
+	for _, provider := range []bool{false, true} {
+		runs := map[string]*atomic.Int32{}
+		client := searchClient{dashitest.NewClient(dashitest.Reply("done")), provider}
+		choice := llm.ToolChoice{Mode: llm.ToolChoiceNone}
+		out := runSearch(t, client, searchTools(t, runs), dashi.Hooks{}, llm.Settings{ToolChoice: &choice},
+			llm.UserMessage(llm.Text("earlier")),
+			llm.AssistantMessage(llm.Text("ok")),
+			llm.LoadedToolsMessage([]string{"refund"}),
+		)
+		in := client.Inputs()[0]
+		if got := toolNames(in.Tools); !slices.Equal(got, []string{"lookup", "refund"}) || len(in.OfferedLoadedTools) != 0 {
+			t.Fatalf("provider=%v: wire %q offered %q", provider, got, in.OfferedLoadedTools)
+		}
+		for _, d := range in.Tools {
+			if d.DeferLoading {
+				t.Fatalf("provider=%v: flag left on %s", provider, d.Name)
+			}
+		}
+		var dropped []string
+		for _, s := range out.Turn.Steps {
+			for _, w := range s.Warnings {
+				if w.Code == dashi.WarningDeferredToolsDropped {
+					dropped = append(dropped, w.Message)
+				}
+			}
+		}
+		if len(dropped) != 1 || !strings.HasSuffix(dropped[0], "get_weather, send_email") {
+			t.Fatalf("provider=%v: warnings %q", provider, dropped)
+		}
+	}
+}
+
+// A call whose tool choice is not auto sends a deferred provider tool in
+// full, flag cleared, with a defer_loading_ignored warning, in both modes;
+// it is not dropped (R-5).
+func TestNonAutoToolChoiceKeepsDeferredProviderTool(t *testing.T) {
+	for _, provider := range []bool{false, true} {
+		runs := map[string]*atomic.Int32{}
+		web := tool.Tool{Definition: tool.Definition{
+			Name: "web_search", Kind: tool.KindProviderTool, DeferLoading: true,
+			ProviderTool: &tool.ProviderToolSpec{Provider: dashitest.Provider, API: dashitest.API, Type: "web_search"},
+		}}
+		tools := tool.Join(searchTools(t, runs), tool.List{web})
+		client := searchClient{dashitest.NewClient(dashitest.Reply("done")), provider}
+		choice := llm.ToolChoice{Mode: llm.ToolChoiceAny}
+		out := runSearch(t, client, tools, dashi.Hooks{}, llm.Settings{ToolChoice: &choice})
+		in := client.Inputs()[0]
+		if got := toolNames(in.Tools); !slices.Equal(got, []string{"lookup", "web_search"}) {
+			t.Fatalf("provider=%v: wire %q", provider, got)
+		}
+		for _, d := range in.Tools {
+			if d.DeferLoading {
+				t.Fatalf("provider=%v: flag left on %s", provider, d.Name)
+			}
+		}
+		var ignored, dropped []string
+		for _, s := range out.Turn.Steps {
+			for _, w := range s.Warnings {
+				switch w.Code {
+				case dashi.WarningDeferLoadingIgnored:
+					ignored = append(ignored, w.Message)
+				case dashi.WarningDeferredToolsDropped:
+					dropped = append(dropped, w.Message)
+				}
+			}
+		}
+		// Dashi mode cannot defer a provider tool on any call; provider
+		// mode sends it in full only because of the tool choice.
+		reason := "the destination cannot defer these tools"
+		if provider {
+			reason = "tool choice any sends these tools in full"
+		}
+		if len(ignored) != 1 || !strings.HasPrefix(ignored[0], reason) || !strings.HasSuffix(ignored[0], "web_search") ||
+			len(dropped) != 1 || strings.Contains(dropped[0], "web_search") {
+			t.Fatalf("provider=%v: ignored %q dropped %q", provider, ignored, dropped)
+		}
+		if start := modelStarts(out.Turn)[0]; start.ToolSearch == "" {
+			t.Fatalf("provider=%v: mode cleared", provider)
+		}
 	}
 }

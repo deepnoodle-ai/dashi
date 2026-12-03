@@ -51,7 +51,7 @@ func EstimatedInputTokens(request Request) int {
 	tokens := snapshot.EstimatedInputTokens
 	if tokens <= 0 {
 		tokens = estimatedTokens(
-			max(len(request.body)-deferredToolBytes(snapshot.Input), 0),
+			max(len(request.body)-deferredToolBytes(snapshot.Input, snapshot.DeferLoadingIgnoredTools), 0),
 			snapshot.Input.Messages,
 		)
 	}
@@ -66,11 +66,13 @@ func EstimatedInputTokens(request Request) int {
 // deferred tools the model has not loaded, and their descriptions too when
 // they are in a namespace. These parts are in the wire body but not in the
 // model's input. A namespace's own description is in the body once and
-// counts as sent.
-func deferredToolBytes(input Input) int {
+// counts as sent. Tools named in ignored were sent in full although
+// flagged (RequestSnapshot.DeferLoadingIgnoredTools), so they count whole.
+func deferredToolBytes(input Input, ignored []string) int {
 	n := 0
 	for _, d := range input.Tools {
-		if !d.DeferLoading || slices.Contains(input.OfferedLoadedTools, d.Name) {
+		if !d.DeferLoading || slices.Contains(input.OfferedLoadedTools, d.Name) ||
+			slices.Contains(ignored, d.Name) {
 			continue
 		}
 		n = addTokens(n, len(d.Schema))

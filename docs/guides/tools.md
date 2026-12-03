@@ -109,7 +109,9 @@ So a direct caller with a deferred connector that removes a loaded
 function tool must add `llm.LoadedToolsMessage` naming its loaded function
 tools; Prepare then fails, or the search drops with `ProviderToolOmit`.
 Known limit (#434): a function tool loaded and hidden in the same Turn,
-never called, beside a connector, is still taken as the connector's. A gateway without tool search lists
+never called, beside a connector, is still taken as the connector's; from
+the next Turn the loaded-tools message names it. A gateway without tool
+search lists
 `llm.FeatureToolSearch` in `messages.Config.Unsupported`. `messages.NewMCPTool` with `DeferLoading` defers the server's
 tools through the connector's `default_config`. Other provider tools go in
 full with a warning.
@@ -204,7 +206,8 @@ Each call records the deferred tools loaded before it in
 runs, after argument validation, and loads it. `TurnMessages` ends with a
 loaded-tools message (`llm.LoadedToolsMessage`) that holds the full set, so
 the next Turn, compaction, and a move to another provider keep it with no
-host code. Preparation drops that message; the model never sees it. It
+host code. The next request carries the last one for the adapter, which
+drops it before the wire; the model never sees it. It
 also appears in `Session.History` and `NextHistory`, so a saved history
 keeps the set. A chat display skips messages whose content has Kind
 `llm.ContentLoadedTools`.
@@ -216,7 +219,7 @@ keeps the set. A chat display skips messages whose content has Kind
   tools that are not deferred, the loaded tools, and a named deferred tool,
   all in full, and drops the rest with a `deferred_tools_dropped` warning.
 - A tool that cannot be deferred, such as a provider tool when Dashi runs
-  the search, is sent in full with a `defer_loading_ignored` warning. A
+  the search or on a call whose tool choice is not `auto`, is sent in full with a `defer_loading_ignored` warning. A
   direct `llm` caller finds these names in
   `RequestSnapshot.DeferLoadingIgnoredTools`. A model whose tool search
   support is unknown, such as one on a custom Messages endpoint, gets every
