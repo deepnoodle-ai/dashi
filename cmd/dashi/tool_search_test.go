@@ -130,6 +130,7 @@ func TestToolSearchSummary(t *testing.T) {
 		{toolSearchSetting{}, 4, provider, "Tool search: off (auto, default). It starts at 10 MCP tools."},
 		{toolSearchSetting{}, 30, other, `Tool search: off (auto, default). m has no tool search of its own; set "tool_search": "on" to use Dashi's.`},
 		{toolSearchSetting{}, 30, nextModelSearch{Model: "m", Err: errors.New("ANTHROPIC_API_KEY is not set.")}, "Tool search: off (auto, default). Could not check m: ANTHROPIC_API_KEY is not set."},
+		{toolSearchSetting{}, 30, nextModelSearch{Err: errors.New("select a destination")}, "Tool search: off (auto, default). Could not check the next model: select a destination."},
 		{toolSearchSetting{Mode: toolSearchOff, Source: "/w/.dashi/settings.json"}, 30, provider, "Tool search: off (off, /w/.dashi/settings.json). Every MCP tool is sent in full."},
 		{toolSearchSetting{Mode: toolSearchOn}, 0, provider, "Tool search: no MCP tools (on, default)."},
 		{toolSearchSetting{Mode: toolSearchOn}, 3, nextModelSearch{Model: "m", Err: errors.New("x")}, "Tool search: on (on, default). The model sees the 3 MCP tools by name and loads each one when it needs it."},

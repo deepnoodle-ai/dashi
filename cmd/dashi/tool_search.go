@@ -96,6 +96,9 @@ func (s toolSearchSetting) summary(mcpTools int, next nextModelSearch) string {
 	case mcpTools < toolSearchAutoMinimum:
 		return fmt.Sprintf("Tool search: off (%s). It starts at %d MCP tools.", setting, toolSearchAutoMinimum)
 	case next.Err != nil:
+		if model == "" {
+			model = "the next model"
+		}
 		return fmt.Sprintf("Tool search: off (%s). Could not check %s: %s.", setting, model,
 			strings.TrimSuffix(workspace.PrintableText(next.Err.Error()), "."))
 	}
