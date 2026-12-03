@@ -1,7 +1,7 @@
 # Run Gemini agents on the Interactions API
 
-Status: Shipped in #429, #431, and #PRNUM\
-PRD PR: #417  Implementation PRs: #429, #431, #PRNUM  Updated: 2026-12-02\
+Status: Shipped in #429, #431, and #442\
+PRD PR: #417  Implementation PRs: #429, #431, #442  Updated: 2026-12-02\
 Spec: [design/gemini-interactions-chat.md](../design/gemini-interactions-chat.md)
 
 ## Problem
