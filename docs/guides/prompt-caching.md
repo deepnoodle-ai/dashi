@@ -41,8 +41,8 @@ agent := dashi.Agent{
   Above the longest it sends the longest, with a `setting_clamped` warning.
   Where no lifetime can be requested (Gemini, Chat Completions, and
   Responses routes such as Grok's whose model info does not state
-  `prompt_cache` support) it is omitted with a `setting_omitted` warning. Under `CapabilityStrict` both
-  are errors.
+  `prompt_cache` support) it is omitted with a `setting_omitted` warning.
+  Under `CapabilityStrict` both are errors.
 - `StableTTL` is the shortest lifetime you want for the stable part: the tools
   and system prompt, which every run and conversation of an agent shares.
   Zero uses `TTL`. On Claude, `StableTTL: time.Hour` with the default `TTL`
@@ -77,7 +77,9 @@ the call, so the turn stops `limited` as it does for an unpriced model.
 
 OpenAI, from GPT-5.6, bills 30-minute writes at 1.25x input and 12-hour
 writes at 2.5x. `CacheCreation12hInputTokens` and `CacheWrite12h` work the
-same way as the one-hour fields.
+same way as the one-hour fields. OpenAI sends one lifetime per request, so
+when `TTL` or `StableTTL` selects 12 hours, `MaxCost` reserves all input at
+the 12-hour rate.
 
 ## Keeping the prefix stable
 

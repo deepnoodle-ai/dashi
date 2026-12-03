@@ -377,3 +377,58 @@ func TestMaxCostAtRiskPricesOnlyTheStablePartAtOneHour(t *testing.T) {
 		t.Fatal("bounded one-hour writes without a one-hour rate")
 	}
 }
+
+// OpenAI from GPT-5.6 sends one lifetime per request. When StableTTL alone
+// selects 12 hours, every write is a 12-hour write, so all input takes the
+// 12-hour rate, not only the stable part.
+func TestMaxCostAtRiskPricesAllInputAtTwelveHoursForStableTTL(t *testing.T) {
+	p := pricedSheet()
+	twelve := amt("2.5")
+	p.Base = Rates{
+		Input:      amt("1"),
+		Output:     amt("2"),
+		CacheRead:  amt("0.1"),
+		CacheWrite: amt("1.25"),
+	}
+	input := Input{
+		Model:    "fixture",
+		System:   strings.Repeat("stable instructions ", 400),
+		Messages: []Message{UserMessage(Text(strings.Repeat("history ", 2000)))},
+		Settings: Settings{MaxTokens: 100, PromptCache: PromptCache{StableTTL: time.Hour}},
+	}
+	request, err := NewRequest(RequestSnapshot{
+		Origin:    content.Origin{Provider: "test", API: "test.chat", Model: "fixture", Scope: "fixture"},
+		Input:     input,
+		Effective: input.Settings,
+		Body:      []byte(`{"system":"stable","messages":"history"}`),
+		ModelInfo: &ModelInfo{
+			Capabilities: Capabilities{CacheTTLs: Durations{30 * time.Minute, 12 * time.Hour}},
+			Evidence: ModelEvidence{
+				Model:       "fixture",
+				API:         "test.chat",
+				Endpoint:    "https://example.test",
+				Owner:       "tests",
+				Source:      "fixture",
+				Method:      EvidenceFixture,
+				QualifiedAt: time.Date(2026, 9, 29, 0, 0, 0, 0, time.UTC),
+			},
+		},
+		CapabilityPolicy: CapabilityAdjust,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := WorstCaseCost(request, p); ok {
+		t.Fatal("bounded 12-hour writes without a 12-hour rate")
+	}
+	p.Base.CacheWrite12h = &twelve
+	cost, ok := WorstCaseCost(request, p)
+	if !ok {
+		t.Fatal("no bound")
+	}
+	var want exactSum
+	want.add(EstimatedInputTokens(request), twelve)
+	if expected, _ := want.round(roundUp); cost.Input != expected {
+		t.Fatalf("input bound = %v, want %v", cost.Input, expected)
+	}
+}
