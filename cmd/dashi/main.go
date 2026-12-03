@@ -306,6 +306,10 @@ func loadCLIConfig(o Options, home, dir, invocation string, stdin io.Reader, std
 		return appConfig{}, err
 	}
 	warnDecideSettings(stderr, project)
+	toolSearch, toolSearchWarnings := resolveToolSearch(project, user)
+	for _, w := range toolSearchWarnings {
+		fmt.Fprintf(stderr, "dashi: warning: %s\n", w)
+	}
 	unattended := automationOneShot(o, stdin)
 	decideReady, err := loadDecideSetup(decideOn, unattended, o.Yes, defaultclient.Load)
 	if err != nil {
@@ -331,6 +335,6 @@ func loadCLIConfig(o Options, home, dir, invocation string, stdin io.Reader, std
 	preferences.resolveSession = func(saved preferenceFile) (launchPreferences, error) {
 		return resolveLaunchPreferences(o, registry, trusted, user, project, saved, os.LookupEnv)
 	}
-	cfg := appConfig{Dir: dir, HomeDir: home, InvocationDir: invocation, MCPFiles: o.MCPFiles, Model: launch.Selection.Model, Client: preferences.client, Store: store, Preferences: preferences, ApproveAll: o.Yes, CompactionThreshold: o.CompactionThreshold, Decide: decideOn, DecideSetup: decideReady}
+	cfg := appConfig{Dir: dir, HomeDir: home, InvocationDir: invocation, MCPFiles: o.MCPFiles, Model: launch.Selection.Model, Client: preferences.client, Store: store, Preferences: preferences, ApproveAll: o.Yes, CompactionThreshold: o.CompactionThreshold, Decide: decideOn, DecideSetup: decideReady, ToolSearch: toolSearch}
 	return cfg, nil
 }

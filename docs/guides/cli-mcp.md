@@ -57,6 +57,33 @@ children. Recovery uses the runner's ordinary recorded-definition checks.
 discovery. The default is 10 seconds. Invalid or overflowing values warn and
 use that default. Diagnostics never display raw server stderr or credentials.
 
+## Tool search
+
+With many MCP tools, the model sees them by name and a short description and
+loads a tool's full definition when it needs it ([tool
+search](tools.md#deferred-tools-and-tool-search)). A loaded tool stays loaded
+for the session. Workspace, skill, and task tools always go in full.
+
+Set `tool_search` in `~/.dashi/settings.json` or the workspace
+`.dashi/settings.json` (the workspace file wins):
+
+| Value | MCP tools go through tool search |
+|---|---|
+| `auto` (default) | with 10 or more MCP tools, on models that run their own tool search (Claude, GPT-5.4 and later on Responses, Muse, Gemini Interactions) |
+| `on` | always; models without their own search get Dashi's `dashi_search_tools` |
+| `off` | never |
+
+`auto` skips Dashi's own search because each tool it loads misses the
+prompt cache once and each search is one more model call; for tens of tools
+that costs more than it saves. It follows `/model` from the next turn. Any
+other value warns at startup and is ignored. `/mcp` shows the mode, its
+source, and why it is on or off for the next turn's model.
+
+Each search is one row: "Loaded tool: Create issue · github", or "Searched
+tools for “issue”" when it loaded none. Expand the row for the input and
+the loaded names. In a live run with 30 tools, the same request cost about
+half as much with tool search on (`docs/dev/live-tests.md`).
+
 ## HTTP and compatibility
 
 Stdio and streamable HTTP are supported. HTTP URLs require a literal scheme

@@ -511,6 +511,21 @@ tool_search tool and defer_loading are only available for alpha users".
 Grok stays on Dashi's search, as does Bedrock, even when configured model
 knowledge claims tool search.
 
+## CLI tool search
+
+`cmd/dashi/tool_search_live_test.go` runs one request on `claude-haiku-5-5`
+with 30 MCP-style GitHub tools behind the CLI's `tool_search` setting, `on`
+and then `off`:
+
+```sh
+cd cmd/dashi && DASHI_LIVE_TEST=1 go test -tags live . -run TestLiveCLIToolSearch -v
+```
+
+On 2026-12-03 both passed in two calls each and called
+`mcp__github__create_issue`. With `on`: one provider search loaded five
+tools; input per call (uncached + cache read + cache write) was 2,318, then
+1,715; spend 0.00039 USD. With `off`: 4,560, then 4,710; spend 0.00074 USD.
+
 ## Gemini tool search
 
 `providers/google/gemini/interactions_tool_search_live_test.go` runs

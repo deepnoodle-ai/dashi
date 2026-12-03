@@ -204,7 +204,7 @@ func TestMCPRealDocumentationWorkflowWithFailureIsolationAndCallApproval(t *test
 		t.Fatalf("real document absent: %s", input)
 	}
 	inventory := a.eng.cfg.MCP.Inventory()
-	for _, part := range []string{"docs: connected", "broken: failed", "blocked: blocked", "mcp__docs__fetch → fetch", dir} {
+	for _, part := range []string{"docs: connected", "broken: failed", "blocked: blocked", "mcp__docs__fetch → fetch", dir, "Tool search: off (auto, default). It starts at 10 MCP tools."} {
 		if !strings.Contains(inventory, part) {
 			t.Fatalf("missing %s in %s", part, inventory)
 		}

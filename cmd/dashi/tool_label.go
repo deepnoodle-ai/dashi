@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/deepnoodle-ai/dashi"
 	"github.com/deepnoodle-ai/dashi/delegate"
 	"github.com/deepnoodle-ai/dashi/workspace"
 	"github.com/deepnoodle-ai/wonton/runewidth"
@@ -48,6 +49,7 @@ type toolLabelArgs struct {
 	Skill    string `json:"skill"`
 	Subagent string `json:"subagent"`
 	TaskID   string `json:"task_id"`
+	Query    string `json:"query"`
 }
 
 // labelPhrase is one row of toolLabels: the phrases with a subject, which
@@ -156,6 +158,16 @@ var toolLabels = map[string]labelPhrase{
 		running: "Messaging task %s…", done: "Messaged task %s",
 		runningBare: "Messaging a task…", doneBare: "Messaged a task",
 		subject: taskSubject,
+	},
+	dashi.SearchToolsTool: {
+		running: "Searching tools for %s…", done: "Searched tools for %s",
+		runningBare: "Loading tools…", doneBare: "Searched tools",
+		subject: func(a toolLabelArgs, _ string) string {
+			if q := strings.TrimSpace(a.Query); q != "" {
+				return quoted(shortenRight(firstLine(q), labelPatternWidth))
+			}
+			return ""
+		},
 	},
 	delegate.MessageParentToolName: {
 		runningBare: "Messaging the parent agent…", doneBare: "Messaged the parent agent",

@@ -35,6 +35,11 @@ type mcpRuntime struct {
 	startupFailed          map[string]bool
 	set                    *dashimcp.Toolset
 	tools                  []tool.Tool
+	// toolSearch decides whether the runner gets the tools deferred.
+	toolSearch toolSearchSetting
+	// nextModel returns the next turn's model and whether it runs its own
+	// tool search, for the inventory. It may be nil.
+	nextModel func() (model string, providerSearch bool)
 }
 
 func newMCPRuntime(dir string, selection mcpSelection) *mcpRuntime {
@@ -199,6 +204,14 @@ func (m *mcpRuntime) Inventory() string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "MCP servers (timeout %s; fixed catalog for this Dashi run):\n", m.selection.timeout)
+	if ready && len(m.selection.entries) > 0 {
+		var model string
+		var provider bool
+		if m.nextModel != nil {
+			model, provider = m.nextModel()
+		}
+		fmt.Fprintf(&b, "  %s\n", m.toolSearch.summary(len(tools), model, provider))
+	}
 	if len(m.selection.entries) == 0 {
 		fmt.Fprintln(&b, "  None configured.")
 	}
