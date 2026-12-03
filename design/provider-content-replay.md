@@ -105,8 +105,9 @@ input.ContentPolicy = llm.ContentPolicy{
 ```
 
 The zero value, `ReasoningReject`, preserves strict rejection for direct calls.
-The Turn engine sets `ReasoningOmit` and `ProviderToolOmit` on every model
-input it builds, so a conversation can switch provider or model; hooks see the
+The Turn engine sets `ReasoningOmit`, `ProviderToolOmit`, and
+`UnreplayableCitations: CitationOmit` on every model input it builds, so a
+conversation can switch provider or model; hooks see the
 policy and may tighten it. `ProviderToolOmit` omits only complete foreign
 exchanges: a use with its result (or a finished use), and an approval request
 with its response. An unanswered foreign approval request is still rejected.
