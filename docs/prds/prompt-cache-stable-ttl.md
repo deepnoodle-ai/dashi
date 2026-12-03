@@ -1,7 +1,7 @@
 # A longer cache lifetime for the tools and system prompt
 
 Status: Draft\
-PRD PR: TBD · Implementation PR: TBD · Issue: #397 · Updated: 2026-12-03\
+PRD PR: #449 · Implementation PR: TBD · Issue: #397 · Updated: 2026-12-03\
 Spec: [`design/prompt-cache.md`](../../design/prompt-cache.md#anthropic-messages)
 
 ## Problem
