@@ -134,12 +134,23 @@ session:
 
   | OpenAI event | `ListenEvent` |
   | --- | --- |
-  | `input_audio_buffer.committed` | starts a segment; its number follows `previous_item_id` |
+  | `input_audio_buffer.committed` | starts a segment; records `item_id` → segment number (see below) |
   | `…input_audio_transcription.delta` | `partial` (the adapter appends the delta, sends the whole text) |
   | `…input_audio_transcription.completed` | `final` (held until earlier segments are final) |
   | `…input_audio_transcription.failed` | `final` with `Failed` |
   | `input_audio_buffer.speech_started` / `speech_stopped` | same kinds |
   | `error` | ends the session with a `*speech.Error` |
+
+- **Item to segment.** Each `committed` event carries `item_id` and
+  `previous_item_id`. The adapter gives the segment the number after the
+  segment of `previous_item_id` (0 when that is empty or the first commit),
+  and records `item_id` → number in a map for the session. `delta`,
+  `completed` and `failed` carry only `item_id`, and the adapter looks the
+  segment up in that map. An event whose `item_id` is not in the map, or a
+  `committed` whose `previous_item_id` is not in it, ends the session with
+  `ErrorProvider`. Dropping the event would lose text, and guessing a
+  number could put a final under the wrong segment. The map entry goes
+  once the segment's final is delivered.
 
 - **Finish** commits the buffer only when audio was appended since the
   last commit. If voice detection commits at the same moment and OpenAI
@@ -168,7 +179,8 @@ session:
    frames, receives growing partials and a final for segment 0, calls
    `Finish`, and receives the last final, `usage` and `done`.
 2. Out-of-order completion: completed events for segments 1 then 0 are
-   delivered as finals 0 then 1.
+   delivered as finals 0 then 1. A `completed` event for an item that was
+   never committed ends the session with `ErrorProvider`.
 3. Refused before dialing: an unknown model, a 16 kHz `Format`, a prompt over
    8 KiB, a bad language code, and a missing key. The fake dialer is never
    called.
