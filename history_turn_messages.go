@@ -168,6 +168,22 @@ func turnMessagesState(t Turn, history []llm.Message, compact bool, state *repla
 	// all, showed the model nothing.
 	lastDispatched := lastDispatchedCallStart(t)
 	resumed := lastCrashResume(t.Steps)
+	// While the latest reply left a provider tool call open, input and
+	// context items recorded after it are held and placed after the reply
+	// that finishes the call: until then the request may hold nothing after
+	// the open call but tool results, and providers reject it otherwise.
+	// Held messages keep their own refs. A running turn's request leaves them
+	// out; an ended turn's history places them last.
+	open := false
+	var held []contextMessage
+	place := func(m llm.Message) {
+		if !open {
+			emit(m)
+			return
+		}
+		held = append(held, contextMessage{Ref: TurnMessageRef{Seq: seq, Index: index}, Message: m})
+		index++
+	}
 	var lastStop *Stop
 	for _, step := range t.Steps {
 		seq, index = step.Seq, 0
@@ -191,16 +207,16 @@ func turnMessagesState(t Turn, history []llm.Message, compact bool, state *repla
 			lastStop = nil
 			// The reminder is for the next dispatched model call only, and
 			// one is enough however many crashes came before that call. An
-			// ended turn makes none. A provider pause that left a provider
-			// tool call unfinished makes none either: the next request must
-			// end with that paused result.
-			if step.Seq == resumed && !ended && lastDispatched <= step.Seq && !state.pausedProviderTool {
+			// ended turn makes none. A reply that left a provider tool call
+			// unfinished makes none either: nothing but tool results may
+			// follow it.
+			if step.Seq == resumed && !ended && lastDispatched <= step.Seq && !state.openProviderTool {
 				emit(crashResumeReminder())
 			}
 		case StepTurnStarted, StepMessagesAdded, StepLoopContinued, StepToolFinished:
 			if step.Started != nil {
 				for _, m := range step.Started.Input {
-					emit(m.Clone())
+					place(m.Clone())
 				}
 			}
 			// The items of a turned-down submission or of AfterTool hooks follow
@@ -225,7 +241,7 @@ func turnMessagesState(t Turn, history []llm.Message, compact bool, state *repla
 					}
 					message.Context = &llm.MessageContext{Origin: string(origin), Name: item.Name}
 				}
-				emit(message)
+				place(message)
 			}
 		case StepModelCallFinished, StepModelCallFinishedByHost:
 			if modelPurpose(t, step.Model.ModelCallID) == ModelPurposeCompaction {
@@ -304,6 +320,14 @@ func turnMessagesState(t Turn, history []llm.Message, compact bool, state *repla
 					},
 				})
 			}
+			// This reply finishes any call the previous one left open, so
+			// what was held follows its results, unless it leaves a call
+			// open in turn.
+			open = leavesProviderToolOpen(*step.Model.Result)
+			if !open {
+				out = append(out, held...)
+				held = nil
+			}
 		case StepContextCompacted:
 			if compact {
 				out = replaceContext(out, compactionPlan(t, step.Compacted.ModelCallID), *step.Compacted, step.Seq)
@@ -320,6 +344,9 @@ func turnMessagesState(t Turn, history []llm.Message, compact bool, state *repla
 				},
 			})
 		}
+	}
+	if ended {
+		out = append(out, held...)
 	}
 	return out, nil
 }

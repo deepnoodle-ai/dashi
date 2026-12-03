@@ -302,9 +302,9 @@ func (r *runtime) modelPurpose(s *replayState, purpose ModelPurpose, plan *Conte
 	switch {
 	case tooldef.UnsafeProviderTool(defs):
 		never = "it offers a provider tool that is not safe to repeat"
-	case s.pausedProviderTool:
-		// The steer could not follow the paused result anyway (FR-6).
-		never = "it finishes a provider tool call the provider paused"
+	case s.openProviderTool:
+		// The steer could not follow the open call anyway (FR-6).
+		never = "it finishes a provider tool call the provider paused or left open"
 	}
 	// An urgent steer never cuts a summary call. Cutting it would spend
 	// the turn's one summary and leave the history too long to send; the

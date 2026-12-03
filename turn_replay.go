@@ -55,11 +55,11 @@ type replayState struct {
 	// answerVetoed is set while the latest reply is one a BeforeFinish hook
 	// vetoed; see ContextFact.Vetoed.
 	answerVetoed bool
-	// pausedProviderTool is set while the latest actionable result is a
-	// provider pause that left a provider tool call unfinished. The next
-	// request must end with that result so the provider can finish the
-	// call, so no steer may follow it yet.
-	pausedProviderTool bool
+	// openProviderTool is set while the latest actionable result left a
+	// provider tool call unfinished (see leavesProviderToolOpen). Until the
+	// provider finishes the call in its next reply, nothing but tool results
+	// may follow that result, so steers wait and context items are held.
+	openProviderTool bool
 	// deliveredOnKept sizes the context added while a final text reply
 	// was kept by a stop; see keptFinishCandidate.
 	deliveredOnKept int
@@ -344,5 +344,5 @@ func (s *replayState) calculateSpend() error {
 // turn's messages.
 // It does not calculate accounting or recursively validate a prefix.
 func (s *replayState) viewSnapshot() *replayState {
-	return &replayState{TurnView: TurnView{Stop: s.Stop, Tools: maps.Clone(s.Tools)}, modelCallStart: s.modelCallStart, unresolvedModel: s.unresolvedModel, callOrder: slices.Clone(s.callOrder), providerTool: maps.Clone(s.providerTool), pausedProviderTool: s.pausedProviderTool}
+	return &replayState{TurnView: TurnView{Stop: s.Stop, Tools: maps.Clone(s.Tools)}, modelCallStart: s.modelCallStart, unresolvedModel: s.unresolvedModel, callOrder: slices.Clone(s.callOrder), providerTool: maps.Clone(s.providerTool), openProviderTool: s.openProviderTool}
 }

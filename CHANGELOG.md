@@ -19,6 +19,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Tool search hide beside a connector:** a tool a search loaded and a hook
   hid later in the same Turn no longer makes Anthropic reject the next call
   when a deferred MCP connector is offered.
+- **Tool search beside a client tool:** when a reply calls a provider tool
+  such as tool search beside a client tool, context items that hooks add
+  before the provider finishes its call wait for the next reply. Before,
+  they made the next call fail with "unfinished provider tool call requires
+  a paused or mixed-tool tail".
 
 ## [0.26.0] - 2026-12-03
 

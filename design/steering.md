@@ -149,11 +149,15 @@ urgent steer FR-6 adds from it records one `WarningSteering` per run.
   the recorder with the `model_call_started` step.
 - A reply's provider-pause chain restarts after a steering interrupt, so
   text from before the steer is never joined to the reply after it.
-- A provider pause that leaves a provider tool call unfinished (an Anthropic
-  `pause_turn` during web search) is treated like a tool call awaiting its
-  result. FR-6 holds steers and the listener does not cut the continuation,
-  since providers reject a request that does not end with the paused
-  result. The steer lands after the continuation.
+- A reply that leaves a provider tool call unfinished is treated like a tool
+  call awaiting its result. An Anthropic `pause_turn` during web search does
+  this, and so does a reply that calls tool search beside a client tool: the
+  provider stops for the client call and finishes its own in the next reply.
+  Until then, providers reject a request with anything after that reply but
+  tool results. So FR-6 holds steers, the listener does not cut the next
+  call, and context items recorded meanwhile (AfterTool, BeforeModel, input)
+  are held in the request and placed after the reply that finishes the call.
+  A held `NextCallOnly` item expires unseen.
 
 ### Recovery and record format
 
