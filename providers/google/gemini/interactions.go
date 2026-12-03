@@ -290,14 +290,14 @@ func (p *InteractionsClient) Prepare(
 	// tool_search; with none left deferred the request offers no search,
 	// and replayed searches drop under the shared rule.
 	input = p.client.FitDeferLoading(input)
-	var searchTool string
+	var searchName string
 	if slices.ContainsFunc(input.Tools, func(d tool.Definition) bool { return d.DeferLoading }) {
-		searchTool = toolSearchTool
+		searchName = toolSearchTool
 	}
 	input, changes, err := providercontent.Adapt(
 		input,
 		wire.origin,
-		providercontent.AdaptOptions{ToolSearchTool: searchTool},
+		providercontent.AdaptOptions{ToolSearchTool: searchName},
 	)
 	if err != nil {
 		return llm.Request{}, err
