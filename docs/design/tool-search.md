@@ -176,7 +176,7 @@ Dashi search.
 ## Namespaces
 
 Part 3b. Only OpenAI Responses sends namespaces (Meta names namespaced
-calls `ns.tool`, unmapped, so its go flat); the
+calls `ns.tool`, which Dashi does not map, so its tools go flat); the
 Anthropic, Gemini, and Grok adapters ignore `Definition.Namespace`
 (Anthropic already hides deferred descriptions; Gemini has
 `short_description`). Only deferred tools are grouped; other tools go
