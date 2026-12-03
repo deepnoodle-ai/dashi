@@ -17,7 +17,7 @@ The [media and speech proposal](media-and-speech-proposal.md) plans
 `Listen`: a stream of audio frames in, partial and final transcripts out.
 Nothing implements it yet. `realtime` serves model conversations (it speaks
 back, calls tools, keeps history). Recognition needs none of that, and its
-events are different: segments that grow, then settle.
+events are different: utterances that grow, then settle.
 
 ## Proposal
 
@@ -55,11 +55,11 @@ type ListenInfo struct {
 }
 
 type ListenEvent struct {
-    Kind    ListenEventKind // partial | final | speech_started | speech_stopped | usage | done
-    Segment int             // 0, 1, 2 … in the order the audio was cut
-    Text    string          // partial: the segment's whole text so far; final: its text
-    Failed  bool            // final only: the provider could not transcribe it
-    Usage   *ListenUsage    // usage only
+    Kind      ListenEventKind // partial | final | speech_started | speech_stopped | usage | done
+    Utterance int           // 0, 1, 2 … in the order the audio was cut
+    Text      string        // partial: the utterance's whole text so far; final: its text
+    Failed    bool            // final only: the provider could not transcribe it
+    Usage     *ListenUsage    // usage only
 }
 
 type ListenUsage struct {
@@ -70,13 +70,14 @@ type ListenUsage struct {
 
 Rules every `Listener` keeps:
 
-- **Segments, in order.** The provider cuts the audio into segments (at
-  pauses). A partial carries the segment's whole text so far, so a consumer
-  replaces, never appends. Finals arrive in segment order, even when the
+- **Utterances, in order.** The provider cuts the audio into utterances
+  (at pauses). This is not `TimestampSegment`, a batch timestamp
+  granularity. A partial carries the utterance's whole text so far, so a
+  consumer replaces, never appends. Finals arrive in utterance order, even when the
   provider completes them out of order: the adapter holds a later final
-  until the earlier ones arrive. No partial follows its segment's final.
+  until the earlier ones arrive. No partial follows its utterance's final.
 - **Finish.** `Finish` says no more audio comes. The session cuts the last
-  segment, delivers every outstanding final, sends one `usage` event, then
+  utterance, delivers every outstanding final, sends one `usage` event, then
   `done`. After `done`, `Receive` returns `io.EOF`. A consumer that needs
   the whole text joins the finals.
 - **Bounded sending.** `Send` takes one frame in `Format`: 1 to
@@ -111,7 +112,7 @@ has nothing to freeze or replay, so validation simply runs before dialing.
 
 Rejected: reuse `realtime.Session`. Its commands and events are a model
 conversation (responses, tools, playback). A recognizer would leave most of
-them unused and still lack segment ordering.
+them unused and still lack utterance ordering.
 
 ### OpenAI adapter: `providers/openai/speech`
 
@@ -123,7 +124,7 @@ session:
   with the bearer key, through the dialer seam `realtime.DialFunc` (a new
   `Config.Dial` field; nil means the default dialer), so tests run on a
   fake connection. Then configure the session: model, language, prompt,
-  input format, and server voice activity detection for segmenting.
+  input format, and server voice activity detection to cut utterances.
 - **Models.** `gpt-4o-mini-transcribe` and `gpt-4o-transcribe`, with
   documentation evidence for streaming. Other models are refused before
   dialing.
@@ -134,34 +135,35 @@ session:
 
   | OpenAI event | `ListenEvent` |
   | --- | --- |
-  | `input_audio_buffer.committed` | starts a segment; records `item_id` → segment number (see below) |
+  | `input_audio_buffer.committed` | starts an utterance; records `item_id` → utterance number (see below) |
   | `…input_audio_transcription.delta` | `partial` (the adapter appends the delta, sends the whole text) |
-  | `…input_audio_transcription.completed` | `final` (held until earlier segments are final) |
+  | `…input_audio_transcription.completed` | `final` (held until earlier utterances are final) |
   | `…input_audio_transcription.failed` | `final` with `Failed` |
   | `input_audio_buffer.speech_started` / `speech_stopped` | same kinds |
   | `error` | ends the session with a `*speech.Error` |
 
-- **Item to segment.** Each `committed` event carries `item_id` and
-  `previous_item_id`. The adapter gives the segment the number after the
-  segment of `previous_item_id` (0 when that is empty or the first commit),
+- **Item to utterance.** Each `committed` event carries `item_id` and
+  `previous_item_id`. The adapter gives the utterance the number after the
+  utterance of `previous_item_id` (0 when that is empty or the first commit),
   and records `item_id` → number in a map for the session. `delta`,
   `completed` and `failed` carry only `item_id`, and the adapter looks the
-  segment up in that map. An event whose `item_id` is not in the map, or a
+  utterance up in that map. An event whose `item_id` is not in the map, or a
   `committed` whose `previous_item_id` is not in it, ends the session with
   `ErrorProvider`. Dropping the event would lose text, and guessing a
-  number could put a final under the wrong segment. The map entry goes
-  once the segment's final is delivered.
+  number could put a final under the wrong utterance.
 
 - **Finish** commits the buffer only when audio was appended since the
   last commit. If voice detection commits at the same moment and OpenAI
   answers `input_audio_buffer_commit_empty`, the adapter ignores that one
-  error after `Finish`. It then waits for every committed segment to be
+  error after `Finish`. It then waits for every committed utterance to be
   final, with a 15 s cap (`ErrorProvider` past it).
 - **Wire shape.** OpenAI has changed the session message shapes before.
-  The adapter pins them in recorded fixtures from the opt-in live probe,
-  and the live probe is how they are qualified.
+  The adapter lands with fixtures written from OpenAI's documented event
+  shapes, so the live probe does not gate the merge. The opt-in live probe
+  then records real fixtures that replace them, and it must pass before a
+  release ships the adapter.
 
-`Summary`-style origin: `Info().Origin` uses the same `Scope` as batch
+`Info().Origin` uses the same `Scope` as a batch `TranscriptionSummary`
 (endpoint plus key hash), so evidence and file scoping stay consistent.
 
 ### Not in scope
@@ -176,9 +178,9 @@ session:
 ## Acceptance
 
 1. An `Example` test runs a fake OpenAI realtime connection: it sends three
-   frames, receives growing partials and a final for segment 0, calls
+   frames, receives growing partials and a final for utterance 0, calls
    `Finish`, and receives the last final, `usage` and `done`.
-2. Out-of-order completion: completed events for segments 1 then 0 are
+2. Out-of-order completion: completed events for utterances 1 then 0 are
    delivered as finals 0 then 1. A `completed` event for an item that was
    never committed ends the session with `ErrorProvider`.
 3. Refused before dialing: an unknown model, a 16 kHz `Format`, a prompt over
@@ -197,4 +199,5 @@ session:
 7. `usage.AudioSeconds` equals the bytes sent divided by 48,000 (24 kHz
    PCM16 mono).
 8. An opt-in live probe streams a 3-second WAV to both models and records
-   the fixtures the fake connection replays.
+   the fixtures the fake connection replays. It runs before release, not
+   before merge (see "Wire shape").
