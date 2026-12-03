@@ -75,6 +75,25 @@ each call at that rate (with only `StableTTL` at one hour, only the estimated
 tokens of the tools and system prompt); a price sheet without it cannot bound
 the call, so the turn stops `limited` as it does for an unpriced model.
 
+**Chats that pause.** A pause longer than 5 minutes loses every 5-minute
+entry, so the next call writes the whole history again. `TTL: time.Hour`
+writes each history token once, at 2x, and keeps it through pauses of up to
+an hour. Cost per history token on Claude, in units of the input price, by
+the number of 5-to-60-minute pauses the token lives through:
+
+| Setting | No pause | 1 pause | 3 pauses |
+|---|---|---|---|
+| Default (5 minutes, with or without `StableTTL`) | 1.25 | 2.5 | 5.0 |
+| `TTL: time.Hour` | 2.0 | 2.0 | 2.0 |
+
+`TTL: time.Hour` costs less once history tokens live through about 0.6 such
+pauses on average (1.25 x (p + 1) = 2.0); reads cost 0.1x either way. A chat
+that pauses between most user messages should set it; a chat that never pauses
+should not. There is no middle setting: a 1-hour point inside history that a
+5-minute entry already covers writes nothing, so it cannot keep the history on
+its own (see
+[design/prompt-cache.md](../../design/prompt-cache.md#alternatives-considered)).
+
 OpenAI, from GPT-5.6, bills 30-minute writes at 1.25x input and 12-hour
 writes at 2.5x. `CacheCreation12hInputTokens` and `CacheWrite12h` work the
 same way as the one-hour fields. OpenAI sends one lifetime per request, so
