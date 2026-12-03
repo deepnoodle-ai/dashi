@@ -119,6 +119,7 @@
         "features": {
           "text": "supported",
           "tool_search": "supported",
+          "tools": "supported",
           "temperature": "supported",
           "reasoning_effort": "supported",
           "max_tokens": "supported"
@@ -159,6 +160,7 @@
         "features": {
           "text": "supported",
           "tool_search": "supported",
+          "tools": "supported",
           "temperature": "supported",
           "reasoning_effort": "supported",
           "max_tokens": "supported"
@@ -197,6 +199,7 @@
         "features": {
           "text": "supported",
           "tool_search": "supported",
+          "tools": "supported",
           "temperature": "supported",
           "reasoning_effort": "supported",
           "max_tokens": "supported"
@@ -236,6 +239,7 @@
         "features": {
           "text": "supported",
           "tool_search": "supported",
+          "tools": "supported",
           "temperature": "supported",
           "reasoning_effort": "supported",
           "max_tokens": "supported"
@@ -274,6 +278,7 @@
         "features": {
           "text": "supported",
           "tool_search": "supported",
+          "tools": "supported",
           "temperature": "supported",
           "reasoning_effort": "supported",
           "max_tokens": "supported"

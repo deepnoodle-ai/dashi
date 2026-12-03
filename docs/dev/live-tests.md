@@ -430,6 +430,32 @@ named servers, and a search without a query loaded all 40 tools of a
 `providers/openai/responses/testdata/tool-search-namespace.json` is a raw
 probe response from that run.
 
+`providers/live_tool_search_namespace_checks_test.go` turns those probes
+into `TestLiveOpenAINamespaceChecks` (`gpt-6-luna`, `claude-haiku-5-5`):
+
+```sh
+DASHI_LIVE_TEST=1 go test -tags live ./providers -run TestLiveOpenAINamespaceChecks -v
+```
+
+On 2026-12-02 it passed in 14 calls. Forty: one described 40-tool
+namespace; the search loaded 8 tools (`warehouse_01` to `_08`), the
+Turn recorded all 8 in `LoadedTools`, and the model called
+`warehouse_07_stock`. Automatic: two namespaces with automatic
+descriptions; for "I want my money back" the model loaded `svc_a` and
+called `issue_refund`. Round trip: Haiku called `refund_order`, OpenAI
+then `get_weather`, Haiku then `track_order`, each with no 400. Flat
+handoff: after Haiku called the flat deferred `refund_order`, the
+`function_call` Dashi built for OpenAI named `namespace: "refund_order"`,
+and the model called `get_weather` without repeating the refund.
+
+Flat namespace probe: OpenAI's own call to a flat deferred tool carries
+`namespace` equal to the tool's name. Raw calls on 2026-12-02 replayed a
+built call with and without that field, with the tool deferred and sent
+in full (four calls), then a handoff-shaped history with a new question,
+flat and namespaced, with and without the field (eight calls). All
+returned 200 and none repeated the call. With no observed difference,
+Dashi copies OpenAI's own shape.
+
 ## Meta tool search
 
 `providers/live_tool_search_test.go` runs `TestLiveMetaToolSearch` on `muse-ember-1.0`:
@@ -472,7 +498,8 @@ dotted names both ways and a live handoff passes.
 xAI documents `tool_search` and `defer_loading` in its API reference only,
 with no model list. A raw call on `grok-4.3` returned 403: "The
 tool_search tool and defer_loading are only available for alpha users".
-Grok stays on Dashi's search.
+Grok stays on Dashi's search, as does Bedrock, even when configured model
+knowledge claims tool search.
 
 ## Gemini tool search
 

@@ -607,6 +607,48 @@ func TestToolSearchSupportByAPI(t *testing.T) {
 	}
 }
 
+// Grok shares the Responses adapter, but xAI's tool search is for alpha
+// users only (403), so even configured model knowledge that claims tool
+// search gets Dashi's: no deferred tool or defer flag on the wire.
+func TestGrokIgnoresConfiguredToolSearch(t *testing.T) {
+	var sent []byte
+	server := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		sent, _ = io.ReadAll(r.Body)
+		io.WriteString(w, responsesOK)
+	})
+	endpoint := server.URL + "/v1/responses"
+	claimed := responsesSearchClient(t, "openai", endpoint)
+	info, _ := claimed.ModelInfo("fixture")
+	client, err := grok.New(grok.Config{
+		APIKey: "test", Endpoint: endpoint, CapabilityPolicy: llm.CapabilityAdjust,
+		Models: map[string]llm.ModelInfo{"fixture": info},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := client.ModelInfo("fixture"); info.Capabilities.Features[llm.FeatureToolSearch] != llm.SupportUnsupported {
+		t.Fatalf("grok tool search %q", info.Capabilities.Features[llm.FeatureToolSearch])
+	}
+	var ran []string
+	out, err := (&dashi.Runner{Client: client, Tools: fixtureSearchTools(t, &ran)}).Run(t.Context(), dashi.Turn{}, dashi.Start{
+		Agent: dashi.Agent{Model: "fixture"},
+		Input: []llm.Message{llm.UserMessage(llm.Text("weather in Paris?"))},
+	})
+	if err != nil || out.Stop.Kind != dashi.StopCompleted {
+		t.Fatalf("stop=%+v err=%v", out.Stop, err)
+	}
+	body := string(sent)
+	if !strings.Contains(body, `"`+dashi.SearchToolsTool+`"`) ||
+		strings.Contains(body, "defer_loading") || strings.Contains(body, `"tool_search"`) {
+		t.Fatalf("grok body %s", body)
+	}
+	for _, s := range out.Turn.Steps {
+		if s.Kind == dashi.StepModelCallStarted && s.Model.ToolSearch != dashi.ToolSearchModeDashi {
+			t.Errorf("mode %q", s.Model.ToolSearch)
+		}
+	}
+}
+
 // metaSearchClient is a Meta client at endpoint whose model "fixture" has
 // Meta's tool search.
 func metaSearchClient(t *testing.T, endpoint string) *meta.Client {

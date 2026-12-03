@@ -56,7 +56,7 @@ type Client struct {
 	// deferred tool goes in full and DeferLoadingIgnoredTools names it,
 	// and ModelInfo reports tool search unsupported. Constructors set it
 	// only when catalog.CanDeferTools(API) is true and the destination
-	// documents tool search (not Vertex AI, for example).
+	// documents tool search (not Vertex AI, Grok, or Bedrock).
 	CanDefer func(tool.Definition) bool
 	scope    string
 	models   map[string]llm.ModelInfo

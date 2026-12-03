@@ -224,6 +224,46 @@ func TestBuiltCallNamesItsNamespace(t *testing.T) {
 	}
 }
 
+// A built call to a flat deferred tool names the tool as its namespace,
+// as OpenAI's own call does (testdata/tool-search.json), whether the tool
+// is still deferred or loaded and sent in full; a tool never deferred gets
+// none. Meta's own calls carry no namespace, so Meta's built calls get none.
+func TestBuiltCallToFlatDeferredTool(t *testing.T) {
+	call := func(id, name string) llm.Message {
+		return llm.Message{Role: llm.RoleAssistant, Content: []llm.Content{{
+			Kind: llm.ContentToolCall, ToolCall: &tool.Call{ID: id, Name: name, Args: json.RawMessage(`{}`)},
+		}}}
+	}
+	result := func(id string) llm.Message {
+		return llm.UserMessage(llm.Content{
+			Kind: llm.ContentToolResult, ToolResult: &llm.ToolResult{CallID: id, Output: tool.TextOutput("ok")},
+		})
+	}
+	input := llm.Input{
+		Messages: []llm.Message{
+			llm.UserMessage(llm.Text("hi")),
+			call("call_1", "get_weather"), result("call_1"),
+			call("call_2", "get_rate"), result("call_2"),
+			call("call_3", "shop_hours"), result("call_3"),
+		},
+		Tools:              searchTools(searchFixture...),
+		OfferedLoadedTools: []string{"get_weather"},
+	}
+	for _, tt := range []struct {
+		provider string
+		want     []string
+	}{
+		{"openai", []string{"get_weather", "get_rate", ""}},
+		{"meta", []string{"", "", ""}},
+	} {
+		client := providerSearchClient(t, tt.provider, llm.SupportSupported, llm.CapabilityAdjust)
+		_, tools, items := prepareSearch(t, client, input)
+		if got := itemField(t, items, "function_call", "namespace"); !slices.Equal(got, tt.want) {
+			t.Fatalf("%s: namespaces %q, want %q (tools %s)", tt.provider, got, tt.want, wireNames(tools))
+		}
+	}
+}
+
 // Namespaces go only to OpenAI until a live namespace call passes on Meta,
 // which shares this adapter: a Meta request sends the same tools flat.
 func TestNamespacesOnlyForOpenAI(t *testing.T) {

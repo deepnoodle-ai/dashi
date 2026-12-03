@@ -134,7 +134,12 @@ func New(config Config) (*Client, error) {
 		public,
 		"OPENAI_API_KEY",
 	)
-	client.CanDefer = canDefer
+	// xAI's tool search is for alpha users only (403) and Bedrock
+	// documents none, so their deferred tools always go to Dashi's
+	// search, whatever configured model knowledge claims.
+	if config.Provider != "grok" && config.Provider != "bedrock" {
+		client.CanDefer = canDefer
+	}
 	return &Client{
 		client:               client,
 		searchNeedsReasoning: config.Provider == "meta",
@@ -377,6 +382,13 @@ func (p *Client) Prepare(
 			group["tools"] = append(group["tools"].([]any), def)
 			wire.namespaces[d.Name] = ns.Name
 			continue
+		}
+		// OpenAI's own call to a flat deferred tool names a namespace
+		// equal to the tool's name, so a call Dashi builds for one, still
+		// deferred or loaded and sent in full, does the same.
+		if wire.origin.Provider == "openai" &&
+			(d.DeferLoading || slices.Contains(r.OfferedLoadedTools, d.Name)) {
+			wire.namespaces[d.Name] = d.Name
 		}
 		defs = append(defs, def)
 	}
@@ -694,15 +706,17 @@ type codec struct {
 	// then reads the response's echo of its tools.
 	providerToolTypes []string
 	// namespaces maps each tool sent inside a namespace to that
-	// namespace, so a function_call item built for it names it.
+	// namespace, and each flat deferred tool to its own name, so a
+	// function_call item built for it names it.
 	namespaces map[string]string
 }
 
 // functionCall builds the function_call item for c. A call Dashi builds
 // (no replay data, as after handoff) to a tool sent inside a namespace
 // names the namespace, as the model's own call did: without it the model
-// does not recognise its earlier call and repeats it. A replayed call
-// keeps its own namespace.
+// does not recognise its earlier call and repeats it. A call to a flat
+// deferred tool names the tool, as OpenAI's own call does. A replayed
+// call keeps its own namespace.
 func (wire codec) functionCall(c llm.Content) map[string]any {
 	item := map[string]any{
 		"type":      "function_call",

@@ -550,6 +550,18 @@ var claimSources = []claimSource{
 		support: llm.SupportSupported,
 	},
 	{
+		// "Muse Spark also handles image understanding, video and audio
+		// understanding, tool calling, structured output" (read
+		// 2026-12-02; the page covers 1.3, 1.2, 1.1, and Contributor).
+		url: "https://dev.meta.ai/docs/muse-spark",
+		models: []string{
+			"muse-spark-1.3", "muse-spark-1.3-contributor", "muse-spark-1.2",
+			"muse-spark-1.2-contributor", "muse-spark-1.1",
+		},
+		feature: llm.FeatureTools,
+		support: llm.SupportSupported,
+	},
+	{
 		// "Muse Wonder also handles chat completion, image understanding,
 		// video and audio understanding, tool calling".
 		url:     "https://dev.meta.ai/docs/models",

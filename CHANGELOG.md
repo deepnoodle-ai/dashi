@@ -26,6 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- **Tool search providers:** Grok and Bedrock always use Dashi's tool search,
+  even when configured model knowledge claims their own; the catalog marks Muse
+  Spark with tool calling; OpenAI calls Dashi builds for flat deferred tools name a namespace.
 - **Cited text survives a model switch**: text keeps its words and drops
   citations that cannot be replayed, recorded as `omit_citations` under the new
   `ContentPolicy.UnreplayableCitations`, which a Turn sets.
