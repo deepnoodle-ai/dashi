@@ -105,9 +105,12 @@ the call offers the search tool and every tool it loaded; otherwise it is
 dropped with an `omit_provider_tool_activity` change, and its loaded tools
 go in full. Agent turns always drop; a direct `llm` caller needs
 `ProviderToolOmit`, or Prepare fails on a search that loaded a tool the
-request does not offer. Beside a deferred MCP connector, a loaded tool the
-call does not list is taken as the connector's, unless the history shows
-it is a function tool (a loaded-tools message or a tool call names it).
+request does not offer. Beside a deferred MCP connector (Anthropic's or
+Gemini's), a loaded tool the call does not list is taken as the
+connector's, unless the history shows it is a function tool (a
+loaded-tools message or a tool call names it). On Gemini a loaded server
+tool is named `server:tool`, so only that server's tool (`mcp:server`)
+holds it.
 So a direct caller with a deferred connector that removes a loaded
 function tool must add `llm.LoadedToolsMessage` naming its loaded function
 tools; Prepare then fails, or the search drops with `ProviderToolOmit`.
@@ -190,8 +193,10 @@ context, billed as input (`Usage.ToolUseInputTokens`, counted in
 4,100 input tokens, while 30 large tools cost 13,472 input tokens in full
 and 812 deferred (`docs/dev/live-tests.md`). Defer large tool sets, not a
 few small tools. Google documents tool search for the Gemini API only, so
-Vertex Interactions runs Dashi's search. Provider tools go in full with a
-warning, and namespaces are ignored.
+Vertex Interactions runs Dashi's search. `gemini.NewMCPTool` with
+`DeferLoading` defers the server's tools: the search loads them under
+server-prefixed names, such as `deepwiki:ask_wiki_question`. Other provider
+tools go in full with a warning, and namespaces are ignored.
 
 `dashi_search_tools` (`dashi.SearchToolsTool`) lists every deferred
 tool, loaded or not, in toolset order. It takes `query` or `names`. A query ranks deferred

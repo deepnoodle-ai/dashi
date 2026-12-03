@@ -127,9 +127,11 @@ runner.Tools = tool.Join(
 )
 ```
 
-Anthropic's server-side connector defers the same way: set `DeferLoading`
-on the tool from `messages.NewMCPTool`, or wrap it in `tool.DeferLoading`,
-and Dashi sends `default_config.defer_loading`.
+Provider-run servers (below) on Anthropic and Gemini Interactions defer
+the same way: set `DeferLoading` on the tool from `messages.NewMCPTool` or
+`gemini.NewMCPTool`, or wrap it in `tool.DeferLoading`. Dashi sends
+Anthropic's `default_config.defer_loading`, or `defer_loading` on Google's
+`mcp_server` beside its `tool_search`.
 
 ## Provider-run servers
 
@@ -140,9 +142,13 @@ server themselves: the provider connects and runs each call.
 deepwiki, err := gemini.NewMCPTool(gemini.MCPToolOptions{
     Name:         "deepwiki", // lowercase snake_case
     URL:          "https://mcp.deepwiki.com/mcp",
-    AllowedTools: []string{"ask_question"},
+    AllowedTools: []string{"ask_wiki_question"},
 })
 ```
+
+On Gemini, a deferred server's tools load under server-prefixed names,
+such as `deepwiki:ask_wiki_question`; a search for the bare name finds
+nothing.
 
 Use these when the server is public and needs no token. Use this package
 when the server is private, needs authentication, or runs locally, or when

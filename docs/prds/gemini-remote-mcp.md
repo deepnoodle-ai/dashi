@@ -68,9 +68,10 @@ tool-use tokens, which Dashi already counts as input; no meter is added.
   is dropped from the request when it holds a `$ref`
   (python-genai#3313); `call_tool_result_json` keeps the whole result, and
   the recorded step keeps Google's bytes.
-- R-5: Tool search: the MCP tool always goes in full. A deferred MCP tool
-  is listed in `DeferLoadingIgnoredTools` with a warning (tool-search
-  R-5).
+- R-5: Tool search: a deferred MCP tool sends `defer_loading` on its
+  `mcp_server` entry beside Google's `tool_search` (#452). Where Google's
+  tool search is off, it goes in full and is listed in
+  `DeferLoadingIgnoredTools` with a warning (tool-search R-5).
 - R-6: A Vertex client refuses the tool before sending.
 
 ## Not in scope
@@ -78,9 +79,6 @@ tool-use tokens, which Dashi already counts as input; no meter is added.
 - Authentication (`headers`, `credential`): needs a way to keep secrets
   out of recorded facts. Google's server-managed `credential` ID is a
   candidate.
-- Deferring MCP tools behind Google's tool search (`defer_loading` on
-  `mcp_server`): Dashi would need to track loaded names per server, as it
-  does for Anthropic's connector (#452).
 - `gemini.New`: generateContent has no remote MCP tool.
 
 ## Decisions
@@ -90,8 +88,9 @@ tool-use tokens, which Dashi already counts as input; no meter is added.
 - **Constructor errors for bad names:** Google's 400 arrives only at send
   time, after a Turn has started. Rejected: rewriting the name, which the
   developer chose and which appears in tool names.
-- **Full, never deferred:** simplest path that keeps R-5. Rejected for
-  now: Google's MCP deferral, untested in Dashi.
+- **Deferred like Anthropic's connector (#452):** first shipped in full;
+  deferral then followed Google's documented `mcp_server` shape, and the
+  shared replay rule already covered a server's loaded names.
 
 ## Success
 

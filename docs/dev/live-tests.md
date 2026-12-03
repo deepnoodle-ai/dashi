@@ -659,3 +659,17 @@ the tools; replaying `structured_content` without a `$ref` returns 200. Vertex
 Interactions (`global`) answered `mcp_server` with 400 "Request contains an
 invalid argument", with and without `allowed_tools`, so the client refuses
 the tool there.
+
+`TestLiveInteractionsMCPToolSearch` (`DASHI_LIVE_TEST=1`) passed on
+2026-12-03 with `gemini-3.8-flash`: DeepWiki's server, deferred beside a
+deferred function tool, went as `mcp_server` with `defer_loading` beside
+`tool_search`. The model searched (`function_names:
+["deepwiki:ask_wiki_question"]`), the result loaded that server-prefixed
+name, and the model called `ask_wiki_question` on `deepwiki` and answered.
+A second Turn on the same history replayed the search and MCP steps (no
+omission, no 400) and called the tool again without a new search. Two
+small calls; earlier tries hit Google's 504 (`deadline_exceeded`) and
+passed on retry. A search for the bare name `ask_question` found nothing;
+a request to find a tool by purpose searched for the prefixed name. Google's
+demo weather server answered every `get_weather` call with an error that
+day, so the test uses DeepWiki.

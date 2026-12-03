@@ -29,6 +29,12 @@ type AdaptOptions struct {
 	// empty when the request offers none. It selects which replayed search
 	// pairs from this destination are kept (see toolSearchReplay).
 	ToolSearchTool string
+
+	// ServerPrefixedLoadedTools reports that the provider names a tool its
+	// search loaded from a provider-run MCP server "server:tool", such as
+	// Gemini's "deepwiki:ask_wiki_question". Such a name then belongs only
+	// to the deferred provider tool named "mcp:server" (see missingTool).
+	ServerPrefixedLoadedTools bool
 }
 
 // Adapt returns owned messages and decisions at original input positions.
@@ -53,7 +59,7 @@ func Adapt(
 	if input.ContentPolicy.ForeignProviderToolActivity == llm.ProviderToolOmit {
 		omittableProviderTool = completedForeignProviderTool(input, origin)
 	}
-	droppedSearch, tools, missingSearchTool := toolSearchReplay(input, origin, capability.ToolSearchTool)
+	droppedSearch, tools, missingSearchTool := toolSearchReplay(input, origin, capability.ToolSearchTool, capability.ServerPrefixedLoadedTools)
 	out := input
 	out.Tools = tools
 	out.Messages = make([]llm.Message, 0, len(input.Messages))

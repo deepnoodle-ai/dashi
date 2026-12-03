@@ -182,10 +182,14 @@ last. `tool_search_call` decodes as `ProviderToolUse` named
 `tool_search` (no meter: no separate charge), `tool_search_result` as
 `ProviderToolResult` with `LoadedTools` from `result[].name` minus
 Google's `default_api:` prefix (live); both replay unchanged with their
-signatures. `usage.total_tool_use_tokens` is input. Provider tools go in
-full, `gemini.NewMCPTool` too (#415). Vertex: Google documents no tool
-search, so the client reports the feature unsupported and Dashi search
-runs.
+signatures. `usage.total_tool_use_tokens` is input. `gemini.NewMCPTool`
+with `DeferLoading` sends `defer_loading` on its `mcp_server` entry
+(#452). Google names a loaded server tool `server:tool` (live), so with
+`AdaptOptions.ServerPrefixedLoadedTools` such a name belongs only to the
+deferred tool `mcp:server`; a request without that server drops the pair.
+Other provider tools go in full. Vertex: Google documents no tool search,
+so the client reports the feature unsupported and Dashi search runs (and
+refuses `mcp_server`).
 
 ## Namespaces
 

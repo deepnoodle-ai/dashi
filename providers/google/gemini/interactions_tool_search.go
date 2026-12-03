@@ -14,12 +14,12 @@ import (
 const toolSearchTool = "tool_search"
 
 // canDeferInteractions reports whether Interactions can send d deferred:
-// function tools only. Google also defers a whole mcp_server, but Dashi
-// sends NewMCPTool in full, like every provider tool, and reports a
-// deferred copy in DeferLoadingIgnoredTools
-// (https://ai.google.dev/gemini-api/docs/tool-retrieval#configuration).
+// a function tool, or a NewMCPTool server, whose tools Google then loads
+// through tool_search. Other provider tools go in full and are reported
+// in DeferLoadingIgnoredTools. Google lists the tools it can defer at
+// https://ai.google.dev/gemini-api/docs/tool-retrieval#configuration.
 func canDeferInteractions(d tool.Definition) bool {
-	return d.ProviderTool == nil
+	return d.ProviderTool == nil || d.ProviderTool.Type == mcpServerType
 }
 
 // deferredFunction adds Google's tool search fields to a deferred function
@@ -34,10 +34,12 @@ func deferredFunction(function map[string]any, d tool.Definition) {
 	}
 }
 
-// loadedTools returns the function names a tool_search_result step lists.
+// loadedTools returns the tool names a tool_search_result step lists.
 // Google prefixes each function tool's name with "default_api:" (seen live
 // 2026-12-02; the reference example shows the bare name), which is
-// removed. Other colons are kept: a Gemini function name may hold one.
+// removed. Other colons are kept: a Gemini function name may hold one, and
+// a deferred MCP server's tool is named "server:tool" (seen live
+// 2026-12-03), which the shared replay rule takes as the server's.
 func loadedTools(raw json.RawMessage) []string {
 	var step struct {
 		Result []struct {
@@ -57,8 +59,8 @@ func loadedTools(raw json.RawMessage) []string {
 	return names
 }
 
-// searchTool returns Google's server-side tool search tool when a
-// function tool is deferred, else nil.
+// searchTool returns Google's server-side tool search tool when a tool
+// (a function or an MCP server) is deferred, else nil.
 func searchTool(definitions []tool.Definition) map[string]any {
 	if !slices.ContainsFunc(definitions, func(d tool.Definition) bool { return d.DeferLoading }) {
 		return nil
