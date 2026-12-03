@@ -16,7 +16,8 @@ import (
 // TestLiveNativeStructuredOutput: DASHI_LIVE_TEST=1 with GEMINI_API_KEY;
 // GEMINI_MODEL defaults to gemini-4-hydrogen. Per client: one blocking and
 // one streamed call, then a two-call tool leg (the model calls get_weather,
-// then answers in the schema). Eight small paid calls. With
+// then answers in the schema), and one call with Google Search. Ten small
+// paid calls. With
 // DASHI_LIVE_VERTEX_TEST=1 and GOOGLE_CLOUD_PROJECT it adds one blocking call
 // on each Vertex client.
 func TestLiveNativeStructuredOutput(t *testing.T) {
@@ -38,6 +39,7 @@ func TestLiveNativeStructuredOutput(t *testing.T) {
 				liveStructuredCall(t, client, model, stream)
 			}
 			liveStructuredToolLeg(t, client, model)
+			liveStructuredSearch(t, client, model)
 		})
 	}
 	if os.Getenv("DASHI_LIVE_VERTEX_TEST") == "1" {
@@ -121,4 +123,32 @@ func liveStructuredToolLeg(t *testing.T, client llm.Client, model string) {
 		t.Fatalf("second call output=%s message=%+v", second.Output, second.Message)
 	}
 	t.Logf("tool leg: call=%s(%s) output=%s", call.Name, call.Args, second.Output)
+}
+
+// liveStructuredSearch: Google Search runs beside a schema; its steps may sit
+// before the answer.
+func liveStructuredSearch(t *testing.T, client llm.Client, model string) {
+	t.Helper()
+	schema := json.RawMessage(`{"type":"object","properties":{"winner":{"type":"string"},"year":{"type":"integer"}},"required":["winner","year"],"additionalProperties":false}`)
+	result, err := llm.Generate(t.Context(), client, llm.Input{
+		Model:        model,
+		Messages:     []llm.Message{llm.UserMessage(llm.Text("Search the web: who won the most recent men's FIFA World Cup, and in what year?"))},
+		Tools:        []tool.Definition{gemini.NewGoogleSearchTool(gemini.GoogleSearchToolOptions{}).Definition},
+		OutputSchema: schema,
+	}, nil)
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	var value struct {
+		Winner string `json:"winner"`
+		Year   int    `json:"year"`
+	}
+	if json.Unmarshal(result.Output, &value) != nil || value.Winner == "" || value.Year == 0 {
+		t.Fatalf("search output=%s", result.Output)
+	}
+	kinds := []llm.ContentKind{}
+	for _, part := range result.Message.Content {
+		kinds = append(kinds, part.Kind)
+	}
+	t.Logf("search: output=%s content=%v usage=%+v", result.Output, kinds, result.Usage)
 }

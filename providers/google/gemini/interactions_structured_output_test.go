@@ -95,6 +95,11 @@ func TestInteractionsStructuredOutputResponses(t *testing.T) {
 			output:  `{"city":"Paris","country":"France"}`,
 		},
 		{
+			name:    "remark before Google Search is not the answer",
+			fixture: `{"status":"completed","object":"interaction","model":"m","steps":[{"type":"model_output","content":[{"type":"text","text":"Let me search."}]},{"type":"google_search_call","id":"s1","arguments":{"queries":["eiffel tower city"]}},{"type":"google_search_result","call_id":"s1","result":[{"url":"https://example.test","title":"t"}]},{"type":"model_output","content":[{"type":"text","text":"{\"city\":\"Paris\",\"country\":\"France\"}"}]}]}`,
+			output:  `{"city":"Paris","country":"France"}`,
+		},
+		{
 			name:    "missing required property",
 			fixture: `{"status":"completed","object":"interaction","model":"m","steps":[{"type":"model_output","content":[{"type":"text","text":"{\"city\":\"Paris\"}"}]}]}`,
 			fail:    true,

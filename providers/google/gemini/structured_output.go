@@ -22,15 +22,17 @@ import (
 // response that calls a client tool has no final answer yet, so it carries
 // no Output and no error. Google documents tools with a schema as a preview
 // for Gemini 4 and Gemini 3.8 Flash. In live checks on 2026-12-03, Gemini 4
-// answered after tool results; gemini-3.8-flash often called the tool again.
+// answered after tool results; gemini-3.8-flash and gemini-3.1-flash-lite on
+// Interactions called the tool again each time.
 
 // jsonMIMEType is the response MIME type that turns on the schema.
 const jsonMIMEType = "application/json"
 
 // validateOutput fills result.Output from a finished answer's text, or fails
 // with ErrorProtocol when that text does not satisfy the schema. Thoughts and
-// Google-run tool activity may sit beside the answer; text parts join in
-// order, as Google splits one answer across parts and steps.
+// Google-run tool activity may sit beside the answer. The answer is the text
+// after the last Google-run tool step, joined in order, as Google splits one
+// answer across parts and steps; text before a tool step is a remark.
 func validateOutput(
 	provider string,
 	result *llm.Result,
@@ -41,8 +43,11 @@ func validateOutput(
 	}
 	var text strings.Builder
 	for _, part := range result.Message.Content {
-		if part.Kind == llm.ContentToolCall {
+		switch part.Kind {
+		case llm.ContentToolCall:
 			return nil
+		case llm.ContentProviderToolUse, llm.ContentProviderToolResult:
+			text.Reset()
 		}
 		if part.Kind == llm.ContentBlock && part.Block != nil && part.Block.Text != nil {
 			text.WriteString(part.Block.Text.Text)

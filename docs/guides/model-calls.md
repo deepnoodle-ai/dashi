@@ -52,9 +52,10 @@ Google constrains decoding to a subset of JSON Schema and ignores the rest
 (such as `minLength` or `pattern`), so a reply can still fail Dashi's check
 with a protocol error. Gemini also accepts tools beside a schema, which Google calls a
 preview: a reply that calls a tool has no `Output` yet, and the schema
-shapes the answer that follows the tool results. Gemini 4 models answered
-reliably in live checks; `gemini-3.8-flash` sometimes called the tool
-again instead.
+shapes the answer that follows the tool results. In live checks Gemini 4
+answered after tool results, while `gemini-3.8-flash` and
+`gemini-3.1-flash-lite` on Interactions called the tool again every time;
+with those models, make the last call without tools.
 
 ```go
 schema := json.RawMessage(`{
