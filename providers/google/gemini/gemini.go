@@ -264,13 +264,6 @@ func (p *Client) Prepare(
 			err,
 		)
 	}
-	if len(input.OutputSchema) > 0 {
-		return llm.Request{}, providerhttp.Failure(
-			p.Provider(),
-			llm.ErrorUnsupported,
-			"output_schema is not supported by this route",
-		)
-	}
 	if !p.config.Vertex {
 		_, version, _ := sdkEndpoint(p.config.Endpoint, false)
 		if version == "v1" && hasClientFunctionCalls(input) {
@@ -318,6 +311,10 @@ func (p *Client) Prepare(
 	}
 	if t := input.Settings.Temperature; t != nil {
 		config["temperature"] = *t
+	}
+	if len(input.OutputSchema) > 0 {
+		config["responseMimeType"] = jsonMIMEType
+		config["responseJsonSchema"] = input.OutputSchema
 	}
 	thinking := map[string]any{}
 	if summary := input.Settings.ReasoningSummary; summary != nil {
@@ -630,6 +627,9 @@ func (p *Client) Send(
 		if err := providerhttp.Expired(p.Provider(), guard.rawBody()); err != nil {
 			return partial, err
 		}
+		if parseErr == nil && len(prepared.Input().OutputSchema) > 0 {
+			parseErr = validateOutput(p.Provider(), &partial, prepared.Input().OutputSchema)
+		}
 		return partial, parseErr
 	}
 	_, err = client.Models.GenerateContent(ctx, sdkModel(model), contents, config)
@@ -639,7 +639,11 @@ func (p *Client) Send(
 	if err := providerhttp.Expired(p.Provider(), guard.rawBody()); err != nil {
 		return result, err
 	}
-	return wire.decode(guard.responseBytes(), result.Requested)
+	result, err = wire.decode(guard.responseBytes(), result.Requested)
+	if err == nil && len(prepared.Input().OutputSchema) > 0 {
+		err = validateOutput(p.Provider(), &result, prepared.Input().OutputSchema)
+	}
+	return result, err
 }
 
 type codec struct {

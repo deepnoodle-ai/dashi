@@ -157,6 +157,13 @@ func (wire interactionsCodec) encodeRequest(
 	if len(tools) > 0 {
 		body["tools"] = tools
 	}
+	if len(input.OutputSchema) > 0 {
+		body["response_format"] = map[string]any{
+			"type":      "text",
+			"mime_type": jsonMIMEType,
+			"schema":    input.OutputSchema,
+		}
+	}
 	config := map[string]any{}
 	if n := input.Settings.MaxTokens; n > 0 {
 		config["max_output_tokens"] = n

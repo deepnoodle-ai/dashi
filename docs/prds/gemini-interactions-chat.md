@@ -39,9 +39,8 @@ execution, file search, and Vertex AI with Application Default
 Credentials (global, us, eu only).
 Interactions maps a reasoning budget to a thinking level and omits
 temperature, each with a warning (UC-3), and adds output citations
-(UC-4). Both refuse native
-`OutputSchema` (`response_format`; one issue tracks it). Remote MCP (one
-issue) and tool search (the tool-search track, on top of UC-5) come
+(UC-4). Native `OutputSchema` (`response_format`) followed on both
+clients in #416. Remote MCP (one issue) and tool search (the tool-search track, on top of UC-5) come
 later.
 
 ## Use cases

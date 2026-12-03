@@ -181,6 +181,20 @@ model, endpoint, schema, output, and usage from the log before claiming that
 model's route is qualified. A local fixture or a skipped probe is not live
 qualification.
 
+Gemini: `TestLiveNativeStructuredOutput` in `providers/google/gemini`
+(`DASHI_LIVE_TEST=1`; add `DASHI_LIVE_VERTEX_TEST=1` and
+`GOOGLE_CLOUD_PROJECT` for Vertex) passed on 2026-12-03 with
+`gemini-4-hydrogen`: on `gemini.New` and `NewInteractions`, a blocking and
+a streamed call each returned `{"city":"Paris","temp_c":18.5}`, and a tool
+leg called `get_weather`, got its result, then answered in the schema. One
+blocking call on each Vertex client (`global`) passed too. Twelve small
+calls. Raw probes the same day: unsupported keywords (`pattern`, `not`)
+are dropped without a 400. With a schema, `gemini-3.8-flash` and
+`gemini-3.1-flash-lite` on Interactions called the tool again after its
+result instead of answering (three of three tries); `gemini-3.8-flash` on
+generateContent did so when the result text was JSON. `gemini-4-hydrogen`
+answered every time.
+
 ### Agent turn output
 
 On 2026-09-27, one-call structured-output turns also passed live on these

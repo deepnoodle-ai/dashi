@@ -882,13 +882,8 @@ func TestInteractionsCutStreamKeepsPartialMessage(t *testing.T) {
 
 func TestInteractionsRefusesUnsupportedInput(t *testing.T) {
 	client, _ := gemini.NewInteractions(gemini.InteractionsConfig{APIKey: "test"})
-	input := hello("gemini-3.8-flash", false)
-	input.OutputSchema = json.RawMessage(`{"type":"object"}`)
-	if _, err := client.Prepare(t.Context(), input); err == nil {
-		t.Fatal("native output schema was accepted")
-	}
 	parallel := false
-	input = hello("gemini-3.8-flash", false)
+	input := hello("gemini-3.8-flash", false)
 	input.Settings.ParallelTools = &parallel
 	if _, err := client.Prepare(t.Context(), input); err == nil {
 		t.Fatal("parallel tools were accepted")

@@ -82,8 +82,9 @@ API check refuses. Only this check reads a tool's `API`; replay and
 handoff compare the content's replay origin (the client's API). Under
 `auto` with both Google tools and functions, `tool_choice` is omitted:
 Google's default there is `validated`, and `auto` is refused. Parallel
-tools, native `OutputSchema`, citation input, and image detail are
-refused as on `generateContent`.
+tools, citation input, and image detail are refused as on
+`generateContent`. Native `OutputSchema` goes as `response_format`
+(#416).
 
 **Budget to level** (the one rule; the PRD links here). Google documents
 no thresholds, so Dashi owns them. A budget gets the level of the first
