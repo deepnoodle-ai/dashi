@@ -280,11 +280,11 @@ could use one, but it also drops the tools, so we accept its miss.
   billing is why anchors stay out (#448). Live probes on 2026-12-03
   (`docs/dev/live-tests.md`) showed that a 1-hour point inside a prefix a
   5-minute entry covers writes nothing, so after a pause it misses and the
-  rewrite costs 2x instead of 1.25x (30% more than the control); moving a
-  cached point from 5 minutes to 1 hour does not extend its entry; and a
-  1-hour point that misses after a 5-minute hit cancels that hit. History stays cached across a pause only
-  through an unbroken chain of 1-hour writes, which `TTL: time.Hour` already
-  gives. No anchor variant costs less than it once a chat pauses.
+  rewrite costs 2x instead of 1.25x (30% more than the control). Moving a
+  cached point from 5 minutes to 1 hour does not extend its entry either.
+  History stays cached across a pause only through an unbroken chain of
+  1-hour writes, which `TTL: time.Hour` already gives. No anchor variant
+  costs less than it once a chat pauses.
 - **Route-specific option structs** (`anthropic.CacheOptions`, OpenAI
   retention strings). Exact, but an agent that moves between providers must
   change code, and budgets still need a common vocabulary.

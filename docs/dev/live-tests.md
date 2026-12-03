@@ -147,10 +147,11 @@ first call wrote 13,898 tokens, 13,224 of them for one hour (the system
 prompt) and 674 for five minutes (the messages); the second call, one turn
 longer, read 13,898 and wrote 14, none for one hour. Two small paid calls.
 
-On 2026-12-03, raw Messages API probes (not a Dashi test) measured 1-hour
-history anchors for #448: 11 calls to `claude-haiku-5-5`, about 20,000
+On 2026-12-03, raw Messages API probes (not a Dashi test; scripts and logs
+in [#448](https://github.com/deepnoodle-ai/dashi/issues/448#issuecomment-7386238765))
+measured 1-hour history anchors: 11 calls to `claude-haiku-5-5`, about 20,000
 input tokens each, with one 340 s pause. `U`, `W`, `X` are user blocks of
-about 10,400 tokens each (`X3`, `X4` short); `a` is a short reply.
+about 10,400 tokens each; `a` is a short reply.
 
 | Call | Request | Read | 5m write | 1h write |
 |---|---|---|---|---|
@@ -159,12 +160,11 @@ about 10,400 tokens each (`X3`, `X4` short); `a` is a short reply.
 | E0c2, control after 340 s | 5m only | 0 | 20,769 | 0 |
 | E2c2 | `[W1,a,W2]`, 1h on W2 (was 5m) | 20,756 | 0 | 0 |
 | E2c3, after 340 s | plus `[a,W3]` | 0 | 20,769 | 0 |
-| E3c2 | `[X1,a,X2,a,X3]`, 1h on X3 after a 5m hit | 0 | 0 | 20,804 |
 
 A 1-hour point inside a prefix that a 5-minute entry covers writes nothing
 and misses after the pause (E1c3 cost 30% more than E0c2); moving a point to
-1 hour does not extend its entry (E2); a 1-hour miss cancels a 5-minute hit
-(E3c2). Rejected anchors; see `design/prompt-cache.md`.
+1 hour does not extend its entry (E2). Rejected anchors; see
+`design/prompt-cache.md`.
 
 ## Task budgets
 
