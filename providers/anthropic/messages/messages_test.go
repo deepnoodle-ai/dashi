@@ -251,7 +251,8 @@ func TestTaskBudgetOmittedOnUnsupportedModel(t *testing.T) {
 			if _, err := client.Send(t.Context(), llm.Call{Request: request}); err != nil {
 				t.Fatal(err)
 			}
-			if *beta != "" || strings.Contains(*sent, "task_budget") {
+			// Sonnet 5 thinks by default, so it gets only the binding beta.
+			if strings.Contains(*beta, betaTaskBudgets) || strings.Contains(*sent, "task_budget") {
 				t.Fatalf("beta = %q, body = %s", *beta, *sent)
 			}
 			strict, _, _ := taskBudgetClient(t, llm.CapabilityStrict)
@@ -424,12 +425,12 @@ func TestBlockBindingSentWithThinkingByDefault(t *testing.T) {
 	}
 }
 
-// A request without reasoning sends no thinking object, so neither the
-// setting nor the beta header.
+// A request without reasoning to a model that does not think by default
+// sends no thinking object, so neither the setting nor the beta header.
 func TestBlockBindingOmittedWithoutThinking(t *testing.T) {
 	client, beta, body := bindingClient(t, Config{})
 	_, err := llm.Generate(t.Context(), client, llm.Input{
-		Model:    "claude-haiku-5-5",
+		Model:    "claude-sonnet-4-6",
 		Messages: []llm.Message{llm.UserMessage(llm.Text("hi"))},
 		Settings: llm.Settings{MaxTokens: 4000},
 	}, nil)
@@ -438,6 +439,36 @@ func TestBlockBindingOmittedWithoutThinking(t *testing.T) {
 	}
 	if sentThinking(t, *body) != nil || *beta != "" {
 		t.Fatalf("beta = %q, body = %s", *beta, *body)
+	}
+}
+
+// A model that thinks by default returns signed thinking without Reasoning,
+// so a request to it without Reasoning sends adaptive thinking, which it
+// uses anyway, to carry the binding. It sends no effort, so the model's
+// default effort applies. With no binding to send, nothing is added.
+func TestBlockBindingSentWithDefaultThinking(t *testing.T) {
+	send := func(config Config) (map[string]any, string, string) {
+		client, beta, body := bindingClient(t, config)
+		_, err := llm.Generate(t.Context(), client, llm.Input{
+			Model:    "claude-haiku-5-5",
+			Messages: []llm.Message{llm.UserMessage(llm.Text("hi"))},
+			Settings: llm.Settings{MaxTokens: 4000},
+		}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sentThinking(t, *body), *beta, *body
+	}
+	thinking, beta, body := send(Config{})
+	binding, _ := thinking["block_binding"].(map[string]any)
+	if len(thinking) != 2 || thinking["type"] != "adaptive" ||
+		binding["prefix_mismatch_behavior"] != "drop_block" ||
+		beta != betaThinkingBindingControls || strings.Contains(body, "output_config") {
+		t.Fatalf("beta = %q, body = %s", beta, body)
+	}
+	thinking, beta, body = send(Config{PrefixMismatchBehavior: PrefixMismatchBehaviorModelDefault})
+	if thinking != nil || beta != "" {
+		t.Fatalf("model default: beta = %q, body = %s", beta, body)
 	}
 }
 

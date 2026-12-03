@@ -1440,6 +1440,57 @@ func TestEveryContextWindowNamesTheProviderPageThatStatesIt(t *testing.T) {
 	}
 }
 
+// anthropicThinkingByModel is the page whose per-model table lists, under "No
+// thinking field", the models that think adaptively with no thinking
+// parameter. Read 2026-12-03.
+const anthropicThinkingByModel = "https://platform.claude.com/docs/en/" +
+	"build-with-claude/thinking"
+
+// reasoningByDefaultSources name the page that states each model reasons
+// with no reasoning setting. Every reasoning_by_default in the catalog must
+// appear here, because the Messages client then sends a thinking object the
+// request did not ask for: on a model that does not think by default, that
+// would turn thinking on.
+var reasoningByDefaultSources = []struct {
+	url    string
+	models []string
+}{
+	{anthropicThinkingByModel, []string{
+		"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5",
+		"claude-fable-5-2", "claude-fable-5-1", "claude-mythos-5-1",
+		"claude-fable-5", "claude-mythos-5", "claude-opus-5",
+		"claude-sonnet-5",
+	}},
+}
+
+func TestEveryReasoningByDefaultNamesTheProviderPageThatStatesIt(t *testing.T) {
+	type key struct{ provider, model string }
+	want := map[key]bool{}
+	for _, s := range reasoningByDefaultSources {
+		for _, model := range s.models {
+			k := key{providerOf(t, model), model}
+			if want[k] {
+				t.Fatalf("%s reasoning_by_default is sourced twice", model)
+			}
+			want[k] = true
+		}
+	}
+	for _, provider := range Providers() {
+		for _, e := range Entries(provider) {
+			got := e.Capabilities.ReasoningByDefault
+			if w := want[key{provider, e.Model}]; got != w {
+				t.Fatalf(
+					"%s %s reasoning_by_default = %v, sourced %v",
+					provider,
+					e.Model,
+					got,
+					w,
+				)
+			}
+		}
+	}
+}
+
 // requestPriceSource is one provider pricing page that states the rate for one
 // meter key on the listed models. Every entry of every sheet's requests map
 // must appear here, and every row must match the catalog, because a priced key

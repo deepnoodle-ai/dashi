@@ -337,10 +337,14 @@ that reasoning and a prompt cache miss from the first dropped block. Set
 `messages.Config.PrefixMismatchBehavior` to `PrefixMismatchBehaviorError` to
 get the 400 instead, or `PrefixMismatchBehaviorModelDefault` to send nothing.
 A custom endpoint, which may reject the beta, gets the setting only when
-`PrefixMismatchBehavior` names one. A request without `Reasoning` sends
-no thinking object, so no setting, yet Claude Opus 5.5, Sonnet 5.5, Haiku 5.5,
-Fable 5.1+, and Mythos 5.1+ think by default: set `Reasoning` on those models
-when the history can change.
+`PrefixMismatchBehavior` names one. Claude 5 models think with no thinking
+parameter (`ModelInfo` `ReasoningByDefault`), so a request to one without
+`Reasoning` sends `{"type": "adaptive"}`, which they do anyway, to carry the
+setting. Each response lists the blocks the API dropped, and the result
+reports them as a `messages.WarningThinkingDropped` warning naming each
+block's place in the sent body and the reason. Dropping on every call means
+code keeps changing the system prompt or tools: fix that rather than lose the
+reasoning and cache each time.
 
 ## Tool ID remapping
 

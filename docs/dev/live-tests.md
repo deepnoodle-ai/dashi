@@ -170,6 +170,19 @@ parameter, so such calls send no binding. The fixture
 `providers/anthropic/messages/testdata/thinking-signed.json` is a recorded
 Haiku 5.5 reply with signed thinking.
 
+The default-behavior call now also requires a `thinking_dropped` warning.
+`TestLiveThinkingBlockBindingWithoutReasoning` makes the same three calls
+with no `Reasoning` on `claude-fable-5-2` (`DASHI_LIVE_MODEL` overrides).
+On 2026-12-03 both passed. Fable 5.2 thought with no `thinking` parameter; its
+history under a new system prompt returned the "bound to a different
+conversation" 400 with no setting sent (`PrefixMismatchBehaviorModelDefault`);
+by default the client sent `{"type":"adaptive"}` with the binding, the API
+answered, and the result had the warning for `messages.1.content.0`. A raw
+probe the same day: Haiku 5.5 with no `thinking` and no beta read the stale
+block without an error (414 input tokens against 54 when dropped). Fixtures
+`thinking-dropped.json` and `thinking-dropped-stream.sse` are Haiku 5.5
+replies carrying `input_transformations`, top level and in `message_start`.
+
 ## Structured output
 
 ### Native direct-call output

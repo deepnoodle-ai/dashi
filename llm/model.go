@@ -161,6 +161,11 @@ type Capabilities struct {
 	// key when the agent sets none. It is set where a key per conversation
 	// improves cache routing without separating shared prefixes.
 	CacheKeyDefault bool `json:"cache_key_default,omitempty"`
+
+	// ReasoningByDefault means the model reasons when Settings.Reasoning is
+	// nil, as Claude 5 models think adaptively with no thinking parameter.
+	// False means it does not, or that this is unknown.
+	ReasoningByDefault bool `json:"reasoning_by_default,omitempty"`
 }
 
 // Check validates requested features and known limits without changing the

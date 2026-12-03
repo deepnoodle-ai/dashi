@@ -37,6 +37,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Anthropic thinking after a history change:** requests that send thinking
   set `block_binding` to `drop_block`, so compaction or a new tool no longer
   strands a conversation on a 400. `messages.Config.PrefixMismatchBehavior`.
+- **Anthropic dropped thinking:** results report blocks the API dropped as
+  `messages.WarningThinkingDropped`. Claude 5 models get the binding without
+  `Reasoning` too (new catalog fact `ReasoningByDefault`).
 - **Tool search providers:** Grok and Bedrock always use Dashi's tool search,
   whatever model knowledge claims. Muse Spark lists tool calling. OpenAI calls
   Dashi builds for flat deferred tools name a namespace, as OpenAI's do.
