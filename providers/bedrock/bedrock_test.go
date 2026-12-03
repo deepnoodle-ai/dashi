@@ -10,13 +10,16 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/deepnoodle-ai/dashi/internal/providertest"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/providers/openai/responses"
+	"github.com/deepnoodle-ai/dashi/tool"
 )
 
 const okResponse = `{"object":"response","id":"r","model":"served","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}]}`
@@ -304,6 +307,45 @@ func TestRejectionCarriesReason(t *testing.T) {
 	e, ok := errors.AsType[*llm.Error](err)
 	if !ok || e.Category != llm.ErrorInvalidRequest || e.Reason != llm.ReasonContextWindowExceeded {
 		t.Fatalf("error = %#v", err)
+	}
+}
+
+// Bedrock documents no Responses tool search, so even configured model
+// knowledge that claims it sends a deferred tool in full and names it.
+func TestConfiguredToolSearchIsIgnored(t *testing.T) {
+	isolate(t)
+	server, _ := serve(t)
+	features := map[llm.Feature]llm.Support{
+		llm.FeatureText: llm.SupportSupported, llm.FeatureTools: llm.SupportSupported,
+		llm.FeatureToolSearch: llm.SupportSupported,
+	}
+	client, err := New(Config{
+		APIKey: "k", Endpoint: server.URL, CapabilityPolicy: llm.CapabilityAdjust,
+		Models: map[string]llm.ModelInfo{"fixture": {
+			Capabilities: llm.Capabilities{Features: features},
+			Evidence: llm.ModelEvidence{
+				Model: "fixture", API: responses.API, Endpoint: server.URL, Owner: "test",
+				Source: "tool search fixture", Method: llm.EvidenceFixture,
+				QualifiedAt: time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC),
+			},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := client.ModelInfo("fixture"); info.Capabilities.Features[llm.FeatureToolSearch] != llm.SupportUnsupported {
+		t.Fatalf("tool search %q", info.Capabilities.Features[llm.FeatureToolSearch])
+	}
+	in := input("fixture")
+	in.Tools = []tool.Definition{{Name: "refund", Description: "Refund.", Schema: json.RawMessage(`{"type":"object"}`), DeferLoading: true}}
+	req, err := client.Prepare(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(req.Body())
+	if got := req.Snapshot().DeferLoadingIgnoredTools; !slices.Equal(got, []string{"refund"}) ||
+		strings.Contains(body, "defer_loading") || strings.Contains(body, `"tool_search"`) {
+		t.Fatalf("ignored %v body %s", got, body)
 	}
 }
 

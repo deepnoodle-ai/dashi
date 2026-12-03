@@ -43,6 +43,9 @@ const API = "openai.responses"
 
 const openAIEndpoint = "https://api.openai.com/v1/responses"
 
+// xaiEndpoint is xAI's public Responses endpoint.
+const xaiEndpoint = "https://api.x.ai/v1/responses"
+
 // Config describes one destination using the Responses API format.
 type Config struct {
 	// Provider is the application's stable name for this destination. It
@@ -134,7 +137,14 @@ func New(config Config) (*Client, error) {
 		public,
 		"OPENAI_API_KEY",
 	)
-	client.CanDefer = canDefer
+	// xAI's tool search is for alpha users only (403) and Bedrock
+	// documents none, so their deferred tools always go to Dashi's
+	// search, whatever configured model knowledge claims. xAI's endpoint
+	// counts as Grok under any provider name.
+	if config.Provider != "grok" && config.Provider != "bedrock" &&
+		config.Endpoint != xaiEndpoint {
+		client.CanDefer = canDefer
+	}
 	return &Client{
 		client:               client,
 		searchNeedsReasoning: config.Provider == "meta",
@@ -216,7 +226,7 @@ func (p *Client) Prepare(
 	// These public compatible APIs have no qualified summary opt-in mapping.
 	// Custom Responses routes retain the documented protocol with unknown
 	// support unless the application supplies exact destination evidence.
-	if p.client.Endpoint == "https://api.x.ai/v1/responses" ||
+	if p.client.Endpoint == xaiEndpoint ||
 		p.client.Endpoint == "https://api.meta.ai/v1/responses" {
 		limits.Features = maps.Clone(limits.Features)
 		limits.Features[llm.FeatureReasoningSummary] = llm.SupportUnsupported
@@ -378,6 +388,13 @@ func (p *Client) Prepare(
 			wire.namespaces[d.Name] = ns.Name
 			continue
 		}
+		// OpenAI's own call to a flat deferred tool names a namespace
+		// equal to the tool's name, so a call Dashi builds for one, still
+		// deferred or loaded and sent in full, does the same.
+		if wire.origin.Provider == "openai" &&
+			(d.DeferLoading || slices.Contains(r.OfferedLoadedTools, d.Name)) {
+			wire.namespaces[d.Name] = d.Name
+		}
 		defs = append(defs, def)
 	}
 	if slices.ContainsFunc(r.Tools, deferred) {
@@ -537,7 +554,7 @@ func (p *Client) Send(
 		// xAI explicitly documents this exact route/model event as public
 		// summarized reasoning. Neither a provider name nor the event name
 		// grants other destinations that classification.
-		publicReasoningText: p.client.Endpoint == "https://api.x.ai/v1/responses" && prepared.Input().Model == "grok-4.7",
+		publicReasoningText: p.client.Endpoint == xaiEndpoint && prepared.Input().Model == "grok-4.7",
 	}
 	maybeSent := false
 	defer func() {
@@ -694,15 +711,17 @@ type codec struct {
 	// then reads the response's echo of its tools.
 	providerToolTypes []string
 	// namespaces maps each tool sent inside a namespace to that
-	// namespace, so a function_call item built for it names it.
+	// namespace, and each flat deferred tool to its own name, so a
+	// function_call item built for it names it.
 	namespaces map[string]string
 }
 
 // functionCall builds the function_call item for c. A call Dashi builds
 // (no replay data, as after handoff) to a tool sent inside a namespace
 // names the namespace, as the model's own call did: without it the model
-// does not recognise its earlier call and repeats it. A replayed call
-// keeps its own namespace.
+// does not recognise its earlier call and repeats it. A call to a flat
+// deferred tool names the tool, as OpenAI's own call does. A replayed
+// call keeps its own namespace.
 func (wire codec) functionCall(c llm.Content) map[string]any {
 	item := map[string]any{
 		"type":      "function_call",
