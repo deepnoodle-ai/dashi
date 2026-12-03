@@ -123,7 +123,13 @@ func (r *runtime) applyToolSearch(input *llm.Input, defs []tool.Definition, load
 				}
 			}
 			if len(ignored) > 0 {
-				plan.warnings = append(plan.warnings, deferLoadingIgnored(ignored))
+				plan.warnings = append(plan.warnings, Warning{
+					Code: WarningDeferLoadingIgnored,
+					Message: fmt.Sprintf(
+						"tool choice %s sends these tools in full: %s",
+						choice.Mode, strings.Join(ignored, ", "),
+					),
+				})
 			}
 		}
 		var dropped []string

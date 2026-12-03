@@ -651,7 +651,13 @@ func TestNonAutoToolChoiceKeepsDeferredProviderTool(t *testing.T) {
 				}
 			}
 		}
-		if len(ignored) != 1 || !strings.HasSuffix(ignored[0], "web_search") ||
+		// Dashi mode cannot defer a provider tool on any call; provider
+		// mode sends it in full only because of the tool choice.
+		reason := "the destination cannot defer these tools"
+		if provider {
+			reason = "tool choice any sends these tools in full"
+		}
+		if len(ignored) != 1 || !strings.HasPrefix(ignored[0], reason) || !strings.HasSuffix(ignored[0], "web_search") ||
 			len(dropped) != 1 || strings.Contains(dropped[0], "web_search") {
 			t.Fatalf("provider=%v: ignored %q dropped %q", provider, ignored, dropped)
 		}
