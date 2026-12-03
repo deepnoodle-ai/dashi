@@ -40,11 +40,18 @@ type ListenInput struct {
 }
 
 type ListenSession interface {
-    Info() ListenInfo                        // provider, model, format, Origin
+    Info() ListenInfo                        // fixed for the session
     Send(ctx context.Context, pcm []byte) error
     Finish(ctx context.Context) error        // no more audio; settle the rest
     Receive(ctx context.Context) (ListenEvent, error)
     Close() error
+}
+
+type ListenInfo struct {
+    Provider string              // "openai"
+    Model    string              // the model in ListenInput
+    Format   content.AudioFormat // the frame format Send takes
+    Origin   content.Origin      // same Scope as batch: endpoint plus key hash
 }
 
 type ListenEvent struct {
