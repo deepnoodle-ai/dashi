@@ -74,7 +74,8 @@ func turnMessagesWithHistory(t Turn, history []llm.Message) ([]llm.Message, erro
 func TurnMessages(t Turn) ([]llm.Message, error) { return publicTurnMessages(t, nil, true, true) }
 
 // publicTurnMessages returns owned messages. withLoaded ends them with the
-// loaded-tools message, which a Turn's own model input never holds.
+// loaded-tools message. The runner adds its own to provider-mode model
+// input after a Turn's first model call (see modelPurpose).
 func publicTurnMessages(t Turn, history []llm.Message, compact, withLoaded bool) ([]llm.Message, error) {
 	messages, err := turnMessages(t, history, compact)
 	if err != nil {

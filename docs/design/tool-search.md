@@ -141,9 +141,9 @@ such a caller within a Turn: in provider mode, after the Turn's first
 model call, it ends the model input with a loaded-tools message naming
 the replayed loaded set, so a function tool loaded and hidden in the
 same Turn, never called, is not taken as the connector's (#434).
-Preparation drops the message, so the wire body is unchanged. Handoff, compaction, and hiding
-fall back to this. Dashi-mode providers need no adapter change: they never see a
-deferred tool.
+Preparation drops the message, so the wire body is unchanged. Handoff,
+compaction, and hiding fall back to this. Dashi-mode providers need no
+adapter change: they never see a deferred tool.
 
 **Anthropic Messages.** Deferred tool: `defer_loading: true`, never with
 `cache_control` (breakpoints move to the last tool that is not
