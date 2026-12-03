@@ -82,9 +82,6 @@ type InteractionsClient struct {
 	// location records a Vertex region sent to its multi-region, so every
 	// request warns about it; nil otherwise.
 	location *llm.Adjustment
-	// vertex reports a Vertex destination, where Google documents no tool
-	// search, so Dashi runs its own.
-	vertex bool
 }
 
 var _ llm.Client = (*InteractionsClient)(nil)
@@ -178,12 +175,13 @@ func NewInteractions(config InteractionsConfig) (*InteractionsClient, error) {
 		public,
 		"GEMINI_API_KEY or GOOGLE_API_KEY",
 	)
-	// Google documents its tool search for the Gemini API only, so Vertex
-	// sends every tool in full and reports no tool search.
+	// Google documents its tool search for the Gemini API only. Without
+	// CanDefer, Vertex sends every tool in full and ModelInfo reports no
+	// tool search, for catalog and configured models alike.
 	if !config.Vertex {
 		client.CanDefer = canDeferInteractions
 	}
-	p := &InteractionsClient{client: client, location: location, vertex: config.Vertex}
+	p := &InteractionsClient{client: client, location: location}
 	if config.Vertex && config.Client == nil {
 		p.auth = newVertexAuth()
 	}
@@ -255,14 +253,10 @@ func (*InteractionsClient) API() string {
 // ModelInfo returns an independent snapshot; false means the model is
 // unknown. Configured knowledge wins; otherwise the catalog supplies
 // documented facts for the default endpoint. On Vertex, tool search is
-// reported unsupported whatever configured knowledge says, so the runner
-// uses Dashi's search there.
+// reported unsupported whatever the knowledge says, so the runner uses
+// Dashi's search there.
 func (p *InteractionsClient) ModelInfo(model string) (llm.ModelInfo, bool) {
-	info, ok := p.client.ModelInfo(model)
-	if _, listed := info.Capabilities.Features[llm.FeatureToolSearch]; listed && p.vertex {
-		info.Capabilities.Features[llm.FeatureToolSearch] = llm.SupportUnsupported
-	}
-	return info, ok
+	return p.client.ModelInfo(model)
 }
 
 // Prepare validates input and encodes it as an Interactions request without

@@ -165,6 +165,15 @@ func TestInteractionsVertexHasNoToolSearch(t *testing.T) {
 		!strings.Contains(body, `"refund"`) || strings.Contains(body, "defer") || strings.Contains(body, "tool_search") {
 		t.Fatalf("ignored %v body %s", ignored, body)
 	}
+
+	// A catalog model on Vertex, with no configured knowledge, agrees.
+	plain, err := gemini.NewInteractions(gemini.InteractionsConfig{Vertex: true, Project: "proj", Location: "global"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := plain.ModelInfo("gemini-3.8-flash"); info.Capabilities.Features[llm.FeatureToolSearch] == llm.SupportSupported {
+		t.Fatal("catalog model on Vertex reports tool search")
+	}
 }
 
 // catalogModel is the catalog's gemini-3.8-flash bound to endpoint, with
