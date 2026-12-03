@@ -85,7 +85,44 @@ type Config struct {
 	// tools (tool.Definition.DeferLoading). The zero value is
 	// ToolSearchVariantBM25.
 	ToolSearchVariant ToolSearchVariant
+
+	// PrefixMismatchBehavior is sent as
+	// thinking.block_binding.prefix_mismatch_behavior on every request that
+	// sends thinking, with the thinking-binding-controls beta header. It
+	// says what Anthropic does with a thinking block sent back after the
+	// system prompt, tools, or an earlier message changed, as compaction
+	// or a new tool does. The zero value is PrefixMismatchBehaviorDropBlock,
+	// so a changed history does not fail every later request with a 400.
+	// A destination that lists FeatureThinkingBindingControls in
+	// Unsupported, or a custom endpoint under CapabilityStrict, gets no
+	// setting by default.
+	PrefixMismatchBehavior PrefixMismatchBehavior
 }
+
+// PrefixMismatchBehavior names what Anthropic does with a thinking block
+// that fails its prefix check: the content before the block is no longer
+// what it was when the model wrote it.
+type PrefixMismatchBehavior string
+
+const (
+	// PrefixMismatchBehaviorDropBlock drops the failing thinking blocks
+	// and runs the request. The model loses that reasoning and may spend
+	// more output tokens, and the prompt cache misses from the first
+	// dropped block on.
+	PrefixMismatchBehaviorDropBlock PrefixMismatchBehavior = "drop_block"
+	// PrefixMismatchBehaviorError fails the request with a 400 that names
+	// the first failing block.
+	PrefixMismatchBehaviorError PrefixMismatchBehavior = "error"
+	// PrefixMismatchBehaviorModelDefault sends no setting and no beta
+	// header, so the model's own default applies: a 400 on some models,
+	// the stale blocks read as they are on others.
+	PrefixMismatchBehaviorModelDefault PrefixMismatchBehavior = "model_default"
+)
+
+// FeatureThinkingBindingControls names Anthropic's thinking-binding-controls
+// beta, which carries thinking.block_binding. List it in Config.Unsupported
+// for a Messages-compatible destination that rejects the beta.
+const FeatureThinkingBindingControls llm.Feature = "thinking_binding_controls"
 
 // ToolSearchVariant names one of Anthropic's tool search variants. Neither
 // supersedes the other.
@@ -114,6 +151,9 @@ type Client struct {
 	client      providerhttp.Client
 	unsupported []llm.Feature
 	toolSearch  [2]string
+	// blockBinding is the prefix_mismatch_behavior sent with thinking, or
+	// empty to send none.
+	blockBinding PrefixMismatchBehavior
 }
 
 var _ llm.Client = (*Client)(nil)
@@ -132,6 +172,10 @@ func New(config Config) (*Client, error) {
 	search, ok := toolSearchTools[config.ToolSearchVariant]
 	if !ok {
 		return nil, fmt.Errorf("messages: unknown tool search variant %q", config.ToolSearchVariant)
+	}
+	binding, err := blockBinding(config, config.Endpoint != endpoint)
+	if err != nil {
+		return nil, err
 	}
 	if config.Provider == "" {
 		if config.Endpoint != endpoint {
@@ -170,10 +214,38 @@ func New(config Config) (*Client, error) {
 	)
 	client.CanDefer = canDefer
 	return &Client{
-		client:      client,
-		unsupported: slices.Clone(config.Unsupported),
-		toolSearch:  search,
+		client:       client,
+		unsupported:  slices.Clone(config.Unsupported),
+		toolSearch:   search,
+		blockBinding: binding,
 	}, nil
+}
+
+// blockBinding resolves Config.PrefixMismatchBehavior to the value sent with
+// thinking, or empty for none. The default drops failing blocks wherever the
+// beta is expected to work; an explicit choice is sent as asked, and is an
+// error only beside Unsupported, which says the destination rejects it.
+func blockBinding(config Config, custom bool) (PrefixMismatchBehavior, error) {
+	unsupported := slices.Contains(config.Unsupported, FeatureThinkingBindingControls)
+	switch config.PrefixMismatchBehavior {
+	case "":
+		if unsupported || (custom && config.CapabilityPolicy == llm.CapabilityStrict) {
+			return "", nil
+		}
+		return PrefixMismatchBehaviorDropBlock, nil
+	case PrefixMismatchBehaviorModelDefault:
+		return "", nil
+	case PrefixMismatchBehaviorDropBlock, PrefixMismatchBehaviorError:
+		if unsupported {
+			return "", fmt.Errorf(
+				"messages: prefix mismatch behavior %q needs %s, which Unsupported lists",
+				config.PrefixMismatchBehavior,
+				FeatureThinkingBindingControls,
+			)
+		}
+		return config.PrefixMismatchBehavior, nil
+	}
+	return "", fmt.Errorf("messages: unknown prefix mismatch behavior %q", config.PrefixMismatchBehavior)
 }
 
 // Provider identifies the configured destination in model references and
@@ -336,6 +408,12 @@ func (p *Client) Prepare(
 			body["thinking"].(map[string]any)["display"] = "summarized"
 		} else if info.Capabilities.Features[llm.FeatureReasoningSummary] == llm.SupportSupported {
 			body["thinking"].(map[string]any)["display"] = "omitted"
+		}
+	}
+	if thinking, ok := body["thinking"].(map[string]any); ok && p.blockBinding != "" {
+		// Send adds the thinking-binding-controls beta header.
+		thinking["block_binding"] = map[string]any{
+			"prefix_mismatch_behavior": p.blockBinding,
 		}
 	}
 	var defs []any
@@ -584,13 +662,14 @@ func (p *Client) cachePoint(
 
 // Beta features this client sends in the Anthropic-Beta header.
 const (
-	betaMCPClient   = "mcp-client-2025-11-20"
-	betaTaskBudgets = "task-budgets-2026-03-13"
+	betaMCPClient               = "mcp-client-2025-11-20"
+	betaTaskBudgets             = "task-budgets-2026-03-13"
+	betaThinkingBindingControls = "thinking-binding-controls-2026-08-01"
 )
 
 // requestBetas lists the beta features a prepared request uses, in a fixed
 // order, for one comma-separated Anthropic-Beta header.
-func requestBetas(prepared llm.Request) []string {
+func (p *Client) requestBetas(prepared llm.Request) []string {
 	var betas []string
 	for _, definition := range prepared.Input().Tools {
 		if definition.ProviderTool != nil &&
@@ -601,6 +680,11 @@ func requestBetas(prepared llm.Request) []string {
 	}
 	if prepared.Effective().TaskBudget != nil {
 		betas = append(betas, betaTaskBudgets)
+	}
+	// Prepare sends thinking exactly when reasoning survives fitting, and
+	// adds block_binding to it whenever the client has a value.
+	if p.blockBinding != "" && prepared.Effective().Reasoning != nil {
+		betas = append(betas, betaThinkingBindingControls)
 	}
 	return betas
 }
@@ -680,7 +764,7 @@ func (p *Client) Send(
 		Message: llm.Message{Role: llm.RoleAssistant},
 	}
 	client := p.client
-	if betas := requestBetas(prepared); len(betas) > 0 {
+	if betas := p.requestBetas(prepared); len(betas) > 0 {
 		client.Headers = client.Headers.Clone()
 		client.Headers.Set("Anthropic-Beta", strings.Join(betas, ","))
 	}

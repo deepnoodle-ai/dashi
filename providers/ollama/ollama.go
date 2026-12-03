@@ -51,8 +51,12 @@ func New(config Config) (*Client, error) {
 		Timeouts:         config.Timeouts,
 		Models:           config.Models,
 		CapabilityPolicy: config.CapabilityPolicy,
-		// Ollama does not implement Anthropic's task budget beta.
-		Unsupported: []llm.Feature{llm.FeatureTaskBudget},
+		// Ollama implements neither Anthropic's task budget beta nor its
+		// thinking binding beta.
+		Unsupported: []llm.Feature{
+			llm.FeatureTaskBudget,
+			messages.FeatureThinkingBindingControls,
+		},
 	})
 	if err != nil {
 		return nil, err

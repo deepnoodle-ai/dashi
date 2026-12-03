@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -204,12 +205,12 @@ func TestTaskBudgetSentBesideEffortWithBetaHeader(t *testing.T) {
 	if string(body.OutputConfig) != want {
 		t.Fatalf("output_config = %s, want %s", body.OutputConfig, want)
 	}
-	if *beta != betaTaskBudgets || len(request.Warnings()) != 0 {
+	if *beta != betaTaskBudgets+","+betaThinkingBindingControls || len(request.Warnings()) != 0 {
 		t.Fatalf("beta = %q, warnings = %v", *beta, request.Warnings())
 	}
 }
 
-// The task budget beta joins the MCP beta in one header.
+// The task budget beta joins the MCP and thinking binding betas in one header.
 func TestTaskBudgetBetaMergesWithMCPBeta(t *testing.T) {
 	client, beta, _ := taskBudgetClient(t, llm.CapabilityAdjust)
 	definition, err := NewMCPTool(MCPToolOptions{Name: "docs", URL: "https://example.com/mcp"})
@@ -225,7 +226,7 @@ func TestTaskBudgetBetaMergesWithMCPBeta(t *testing.T) {
 	if _, err := client.Send(t.Context(), llm.Call{Request: request}); err != nil {
 		t.Fatal(err)
 	}
-	if *beta != betaMCPClient+","+betaTaskBudgets {
+	if *beta != betaMCPClient+","+betaTaskBudgets+","+betaThinkingBindingControls {
 		t.Fatalf("beta = %q", *beta)
 	}
 }
@@ -307,5 +308,217 @@ func TestTaskBudgetUnknownModel(t *testing.T) {
 	strict, _, _ := taskBudgetClient(t, llm.CapabilityStrict)
 	if _, err := strict.Prepare(t.Context(), input); err == nil {
 		t.Fatal("strict accepted a task budget of unknown support")
+	}
+}
+
+// bindingClient is a recording Messages client like taskBudgetClient, built
+// from config, that answers every request with the fixture
+// testdata/thinking-signed.json: a Haiku 5.5 reply holding a signed
+// thinking block, captured 2026-12-03.
+func bindingClient(t *testing.T, config Config) (*Client, *string, *string) {
+	t.Helper()
+	fixture, err := os.ReadFile("testdata/thinking-signed.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var beta, body string
+	transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		beta = r.Header.Get("Anthropic-Beta")
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": {"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(string(fixture))),
+			Request:    r,
+		}, nil
+	})
+	config.APIKey = "test"
+	config.Client = &http.Client{Transport: transport}
+	if config.Provider == "" {
+		config.Provider = "anthropic"
+	}
+	client, err := New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return client, &beta, &body
+}
+
+// sentThinking returns the thinking object of a recorded request body, or
+// nil when the request sent none.
+func sentThinking(t *testing.T, body string) map[string]any {
+	t.Helper()
+	var decoded struct {
+		Thinking map[string]any `json:"thinking"`
+	}
+	if err := json.Unmarshal([]byte(body), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	return decoded.Thinking
+}
+
+// changedHistory sends the fixture's question, then sends its signed reply
+// back under a new system prompt, which fails Anthropic's prefix check. It
+// returns the second request's beta header and body.
+func changedHistory(t *testing.T, client *Client, beta, body *string) (string, string) {
+	t.Helper()
+	question := llm.UserMessage(llm.Text("How many positive integers below 100 have exactly 6 positive divisors?"))
+	settings := llm.Settings{MaxTokens: 4000, Reasoning: &llm.ReasoningSettings{Effort: "medium"}}
+	first, err := llm.Generate(t.Context(), client, llm.Input{
+		Model:    "claude-haiku-5-5",
+		Messages: []llm.Message{question},
+		Settings: settings,
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(first.Message.Content, func(b llm.Content) bool {
+		return b.Reasoning != nil
+	}) {
+		t.Fatalf("fixture reply has no thinking: %+v", first.Message.Content)
+	}
+	_, err = llm.Generate(t.Context(), client, llm.Input{
+		Model:    "claude-haiku-5-5",
+		System:   "Answer briefly.",
+		Messages: []llm.Message{question, first.Message, llm.UserMessage(llm.Text("And below 200?"))},
+		Settings: settings,
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(*body, `"signature"`) {
+		t.Fatalf("second request did not send the signed thinking back: %s", *body)
+	}
+	return *beta, *body
+}
+
+// By default a request that sends thinking drops blocks that fail the prefix
+// check instead of failing, under either policy and for either thinking type.
+func TestBlockBindingSentWithThinkingByDefault(t *testing.T) {
+	for _, policy := range []llm.CapabilityPolicy{llm.CapabilityAdjust, llm.CapabilityStrict} {
+		client, beta, body := bindingClient(t, Config{CapabilityPolicy: policy})
+		gotBeta, gotBody := changedHistory(t, client, beta, body)
+		thinking := sentThinking(t, gotBody)
+		binding, _ := thinking["block_binding"].(map[string]any)
+		if thinking["type"] != "adaptive" || len(binding) != 1 ||
+			binding["prefix_mismatch_behavior"] != "drop_block" {
+			t.Fatalf("policy %q: thinking = %v", policy, thinking)
+		}
+		if gotBeta != betaThinkingBindingControls {
+			t.Fatalf("policy %q: beta = %q", policy, gotBeta)
+		}
+	}
+	client, beta, body := bindingClient(t, Config{})
+	_, err := llm.Generate(t.Context(), client, llm.Input{
+		Model:    "claude-sonnet-4-6",
+		Messages: []llm.Message{llm.UserMessage(llm.Text("hi"))},
+		Settings: llm.Settings{MaxTokens: 4000, Reasoning: &llm.ReasoningSettings{BudgetTokens: 2048}},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	thinking := sentThinking(t, *body)
+	if thinking["type"] != "enabled" || thinking["block_binding"] == nil || *beta != betaThinkingBindingControls {
+		t.Fatalf("budget thinking = %v, beta = %q", thinking, *beta)
+	}
+}
+
+// A request without reasoning sends no thinking object, so neither the
+// setting nor the beta header.
+func TestBlockBindingOmittedWithoutThinking(t *testing.T) {
+	client, beta, body := bindingClient(t, Config{})
+	_, err := llm.Generate(t.Context(), client, llm.Input{
+		Model:    "claude-haiku-5-5",
+		Messages: []llm.Message{llm.UserMessage(llm.Text("hi"))},
+		Settings: llm.Settings{MaxTokens: 4000},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sentThinking(t, *body) != nil || *beta != "" {
+		t.Fatalf("beta = %q, body = %s", *beta, *body)
+	}
+}
+
+func TestBlockBindingConfig(t *testing.T) {
+	const proxy = "https://proxy.example/v1/messages"
+	for _, test := range []struct {
+		name   string
+		config Config
+		want   string // the prefix_mismatch_behavior sent, or empty for none
+	}{
+		{"error", Config{PrefixMismatchBehavior: PrefixMismatchBehaviorError}, "error"},
+		{"model default", Config{PrefixMismatchBehavior: PrefixMismatchBehaviorModelDefault}, ""},
+		{"unsupported", Config{Unsupported: []llm.Feature{FeatureThinkingBindingControls}}, ""},
+		{"custom endpoint", Config{Provider: "proxy", Endpoint: proxy}, "drop_block"},
+		{"custom endpoint strict", Config{
+			Provider:         "proxy",
+			Endpoint:         proxy,
+			CapabilityPolicy: llm.CapabilityStrict,
+		}, ""},
+		{"custom endpoint strict explicit", Config{
+			Provider:               "proxy",
+			Endpoint:               proxy,
+			CapabilityPolicy:       llm.CapabilityStrict,
+			PrefixMismatchBehavior: PrefixMismatchBehaviorDropBlock,
+		}, "drop_block"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if test.config.Endpoint != "" {
+				// The catalog covers only the public endpoint.
+				test.config.Models = haikuEvidence(test.config.Endpoint)
+			}
+			client, beta, body := bindingClient(t, test.config)
+			gotBeta, gotBody := changedHistory(t, client, beta, body)
+			binding, _ := sentThinking(t, gotBody)["block_binding"].(map[string]any)
+			if test.want == "" {
+				if binding != nil || gotBeta != "" {
+					t.Fatalf("binding = %v, beta = %q", binding, gotBeta)
+				}
+				return
+			}
+			if binding["prefix_mismatch_behavior"] != test.want || gotBeta != betaThinkingBindingControls {
+				t.Fatalf("binding = %v, beta = %q", binding, gotBeta)
+			}
+		})
+	}
+}
+
+func TestBlockBindingConfigErrors(t *testing.T) {
+	for _, config := range []Config{
+		{PrefixMismatchBehavior: "sometimes"},
+		{
+			PrefixMismatchBehavior: PrefixMismatchBehaviorError,
+			Unsupported:            []llm.Feature{FeatureThinkingBindingControls},
+		},
+	} {
+		if _, err := New(config); err == nil {
+			t.Fatalf("New(%+v) succeeded", config)
+		}
+	}
+}
+
+// haikuEvidence is model knowledge for a custom endpoint, which the catalog
+// does not cover.
+func haikuEvidence(endpoint string) map[string]llm.ModelInfo {
+	return map[string]llm.ModelInfo{
+		"claude-haiku-5-5": {Evidence: llm.ModelEvidence{
+			Model:       "claude-haiku-5-5",
+			API:         API,
+			Endpoint:    endpoint,
+			Owner:       "test",
+			Source:      "block binding fixture",
+			Method:      llm.EvidenceFixture,
+			QualifiedAt: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC),
+		}, Capabilities: llm.Capabilities{
+			MaxOutputTokens:  64_000,
+			ReasoningEfforts: []string{"low", "medium", "high"},
+			Features: map[llm.Feature]llm.Support{
+				llm.FeatureText:            llm.SupportSupported,
+				llm.FeatureMaxTokens:       llm.SupportSupported,
+				llm.FeatureReasoningEffort: llm.SupportSupported,
+			},
+		}},
 	}
 }

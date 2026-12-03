@@ -146,6 +146,21 @@ after a pause. It has **not been run** as of 2026-09-29.
 with a 20,000-token task budget under the strict policy. Set
 `DASHI_LIVE_TEST=1` and `ANTHROPIC_API_KEY`. It passed on 2026-10-23.
 
+## Thinking block binding
+
+`TestLiveThinkingBlockBinding` in `./providers` (`DASHI_LIVE_TEST=1`,
+`ANTHROPIC_API_KEY`) makes three calls to `claude-haiku-5-5`: one that thinks,
+then its history again under a new system prompt. On 2026-12-03 it passed:
+with `PrefixMismatchBehaviorError` the API returned the 400 "The block is
+bound to a different conversation ... The `system` prompt differs", which
+shows the setting and beta header arrived; with the default (`drop_block`) it
+answered. Raw probes the same day: `block_binding` with the beta was accepted
+under adaptive thinking on Haiku 5.5, Opus 5, and Sonnet 4.6, and under budget
+thinking on Haiku 4.5 and Sonnet 4.6. Haiku 5.5 thought with no `thinking`
+parameter, so such calls send no binding. The fixture
+`providers/anthropic/messages/testdata/thinking-signed.json` is a recorded
+Haiku 5.5 reply with signed thinking.
+
 ## Structured output
 
 ### Native direct-call output
