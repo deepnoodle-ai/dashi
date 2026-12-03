@@ -32,19 +32,6 @@ func (c searchClient) ModelInfo(string) (llm.ModelInfo, bool) {
 	}}, true
 }
 
-func TestToolSearchModeFor(t *testing.T) {
-	scripted := dashitest.NewClient()
-	if got := dashi.ToolSearchModeFor(searchClient{Client: scripted, provider: true}, "m"); got != dashi.ToolSearchModeProvider {
-		t.Fatalf("provider model: %q", got)
-	}
-	if got := dashi.ToolSearchModeFor(searchClient{Client: scripted}, "m"); got != dashi.ToolSearchModeDashi {
-		t.Fatalf("other model: %q", got)
-	}
-	if got := dashi.ToolSearchModeFor(nil, "m"); got != dashi.ToolSearchModeDashi {
-		t.Fatalf("nil client: %q", got)
-	}
-}
-
 type searchArgs struct {
 	ID string `json:"id" jsonschema:"The order ID."`
 }

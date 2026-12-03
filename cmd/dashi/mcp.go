@@ -35,11 +35,9 @@ type mcpRuntime struct {
 	startupFailed          map[string]bool
 	set                    *dashimcp.Toolset
 	tools                  []tool.Tool
-	// toolSearch decides whether the runner gets the tools deferred.
+	// toolSearch is the "tool_search" setting: tool search for servers
+	// without their own "toolSearch" key.
 	toolSearch toolSearchSetting
-	// nextModel returns the next turn's model and whether it runs its own
-	// tool search, for the inventory. It may be nil.
-	nextModel func() nextModelSearch
 }
 
 func newMCPRuntime(dir string, selection mcpSelection) *mcpRuntime {
@@ -204,13 +202,6 @@ func (m *mcpRuntime) Inventory() string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "MCP servers (timeout %s; fixed catalog for this Dashi run):\n", m.selection.timeout)
-	if ready && len(m.selection.entries) > 0 {
-		var next nextModelSearch
-		if m.nextModel != nil {
-			next = m.nextModel()
-		}
-		fmt.Fprintf(&b, "  %s\n", m.toolSearch.summary(len(tools), next))
-	}
 	if len(m.selection.entries) == 0 {
 		fmt.Fprintln(&b, "  None configured.")
 	}
@@ -247,6 +238,12 @@ func (m *mcpRuntime) Inventory() string {
 			scope = "project"
 		}
 		fmt.Fprintf(&b, "  %s: %s; %s; %s; %d tools\n    Source: %s\n", workspace.PrintableText(name), state, scope, workspace.PrintableText(transport), status.Tools, workspace.PrintableText(s.Source))
+		search := "off"
+		on, from := m.toolSearchFor(name)
+		if on {
+			search = "on"
+		}
+		fmt.Fprintf(&b, "    Tool search: %s (%s)\n", search, from)
 		if transport == "stdio" {
 			fmt.Fprintf(&b, "    Directory: %s\n", workspace.PrintableText(m.dir))
 		} else if s.URL != "" && e.state == "" {

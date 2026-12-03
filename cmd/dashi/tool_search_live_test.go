@@ -30,13 +30,13 @@ func TestLiveCLIToolSearch(t *testing.T) {
 	}
 	const model = "claude-haiku-5-5"
 	tools := liveGitHubTools(t)
-	for _, mode := range []string{toolSearchOn, toolSearchOff} {
-		t.Run(mode, func(t *testing.T) {
+	for _, on := range []bool{true, false} {
+		t.Run(map[bool]string{true: "on", false: "off"}[on], func(t *testing.T) {
 			client, err := messages.New(messages.Config{APIKey: key})
 			if err != nil {
 				t.Fatal(err)
 			}
-			runner := dashi.Runner{Client: client, Tools: newMCPToolSearch(tools, toolSearchSetting{Mode: mode})}
+			runner := dashi.Runner{Client: client, Tools: mcpToolSearch{set: tools, defers: func(string) bool { return on }}}
 			out, err := runner.Run(t.Context(), dashi.Turn{}, dashi.Start{
 				Agent: dashi.Agent{Model: model, Instructions: "You help with GitHub. Use the tools."},
 				Input: []llm.Message{llm.UserMessage(llm.Text(

@@ -27,7 +27,7 @@ type appConfig struct {
 	Preferences   *cliPreferences
 	InvocationDir string
 	MCPFiles      []string
-	// ToolSearch is the "tool_search" setting; the zero value is auto.
+	// ToolSearch is the "tool_search" setting; the zero value is off.
 	ToolSearch toolSearchSetting
 	// ModelCalls overrides the per-turn model-call limit; zero means 100.
 	ModelCalls int
@@ -148,7 +148,6 @@ func buildApp(ctx context.Context, cfg appConfig, ui UI) (*app, error) {
 		Preferences: cfg.Preferences,
 	})
 	resources.warning = eng.warn
-	mcp.nextModel = eng.nextToolSearch
 	ctrl = NewController(ctx, eng, ui, cfg.Store, cfg.Dir)
 	ctrl.approveAll = cfg.ApproveAll
 	ctrl.decideOn = cfg.Decide

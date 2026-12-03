@@ -514,8 +514,7 @@ knowledge claims tool search.
 ## CLI tool search
 
 `cmd/dashi/tool_search_live_test.go` runs one request on `claude-haiku-5-5`
-with 30 MCP-style GitHub tools behind the CLI's `tool_search` setting, `on`
-and then `off`:
+with 30 MCP-style GitHub tools, with the CLI's tool search on and then off:
 
 ```sh
 cd cmd/dashi && DASHI_LIVE_TEST=1 go test -tags live . -run TestLiveCLIToolSearch -v

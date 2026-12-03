@@ -58,21 +58,6 @@ type searchToolsData struct {
 	LoadedTools []string `json:"loaded_tools"`
 }
 
-// ToolSearchModeFor returns who runs tool search when a call to model
-// through client has deferred tools: ToolSearchModeProvider when the
-// client's catalog marks llm.FeatureToolSearch supported for the model,
-// otherwise ToolSearchModeDashi. A host can use it to decide whether to
-// defer tools, as a Toolset can with CurrentRunner and CurrentTurn.
-func ToolSearchModeFor(client llm.Client, model string) ToolSearchMode {
-	if client != nil {
-		if info, ok := client.ModelInfo(model); ok &&
-			info.Capabilities.Features[llm.FeatureToolSearch] == llm.SupportSupported {
-			return ToolSearchModeProvider
-		}
-	}
-	return ToolSearchModeDashi
-}
-
 // toolSearchPlan is what tool search decided for one model call.
 type toolSearchPlan struct {
 	// offered is ModelFact.Tools: every tool the call offers, deferred ones
@@ -91,7 +76,11 @@ func (r *runtime) applyToolSearch(input *llm.Input, defs []tool.Definition, load
 	if !slices.ContainsFunc(defs, func(d tool.Definition) bool { return d.DeferLoading }) {
 		return plan
 	}
-	plan.mode = ToolSearchModeFor(r.runner.Client, input.Model)
+	plan.mode = ToolSearchModeDashi
+	if info, ok := r.runner.Client.ModelInfo(input.Model); ok &&
+		info.Capabilities.Features[llm.FeatureToolSearch] == llm.SupportSupported {
+		plan.mode = ToolSearchModeProvider
+	}
 	if plan.mode == ToolSearchModeDashi {
 		// Dashi cannot defer a tool the provider runs: it goes in full.
 		var ignored []string

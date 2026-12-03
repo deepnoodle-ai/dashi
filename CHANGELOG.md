@@ -23,9 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Tool namespaces:** `tool.Namespace` and `tool.WithNamespace` group deferred
   tools; each MCP server is one. OpenAI Responses shows only the group's name
   and description until it loads tools (30 short tools: 444 vs 1,250 tokens).
-- **CLI tool search:** with 10+ MCP tools on a model with its own tool search,
-  the CLI defers them; `tool_search` (`auto`, `on`, `off`) sets it. Rows show
-  each search. Adds `dashi.ToolSearchModeFor` and `ProviderToolResult.IsToolSearch`.
+- **CLI tool search:** opt in with `"tool_search": true` for all MCP servers or
+  `"toolSearch"` on one server (it wins); off by default. Rows show each search.
+  Adds `llm.ProviderToolResult.IsToolSearch`.
 
 ### Fixed
 

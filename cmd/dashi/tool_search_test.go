@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -58,23 +57,23 @@ func TestResolveToolSearch(t *testing.T) {
 	cases := []struct {
 		name     string
 		files    []preferenceFile
-		mode     string
-		source   string
+		want     toolSearchSetting
 		warnings int
 	}{
-		{"absent", []preferenceFile{file("p", ""), file("u", "")}, "auto", "default", 0},
-		{"workspace wins", []preferenceFile{file("p", `"off"`), file("u", `"on"`)}, "off", "p", 0},
-		{"user", []preferenceFile{file("p", "null"), file("u", `"on"`)}, "on", "u", 0},
-		{"bad value falls back", []preferenceFile{file("p", `"yes"`), file("u", `"off"`)}, "off", "u", 1},
-		{"not a string", []preferenceFile{file("p", ""), file("u", `true`)}, "auto", "default", 1},
+		{"absent is off", []preferenceFile{file("p", ""), file("u", "")}, toolSearchSetting{}, 0},
+		{"global on", []preferenceFile{file("p", ""), file("u", "true")}, toolSearchSetting{On: true, Source: "u"}, 0},
+		{"global off", []preferenceFile{file("p", "null"), file("u", "false")}, toolSearchSetting{Source: "u"}, 0},
+		{"workspace wins", []preferenceFile{file("p", "false"), file("u", "true")}, toolSearchSetting{Source: "p"}, 0},
+		{"bad value falls back", []preferenceFile{file("p", `"auto"`), file("u", "true")}, toolSearchSetting{On: true, Source: "u"}, 1},
+		{"bad values only", []preferenceFile{file("p", `"on"`), file("u", "5")}, toolSearchSetting{}, 2},
 	}
 	for _, c := range cases {
 		got, warnings := resolveToolSearch(c.files...)
-		if got.mode() != c.mode || got.source() != c.source || len(warnings) != c.warnings {
-			t.Errorf("%s: got %s from %s, warnings %q", c.name, got.mode(), got.source(), warnings)
+		if got != c.want || len(warnings) != c.warnings {
+			t.Errorf("%s: got %+v, warnings %q", c.name, got, warnings)
 		}
 		for _, w := range warnings {
-			if !strings.Contains(w, `tool_search must be "auto", "on", or "off"`) {
+			if !strings.Contains(w, "tool_search must be true or false; the value is ignored") {
 				t.Errorf("%s: warning %q", c.name, w)
 			}
 		}
@@ -84,179 +83,160 @@ func TestResolveToolSearch(t *testing.T) {
 // A wrong value never fails startup: the settings file still loads.
 func TestToolSearchBadValueKeepsSettingsFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	if err := os.WriteFile(path, []byte(`{"tool_search": 5, "max_tokens": 100}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"tool_search": "yes", "max_tokens": 100}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	f, err := readPreferenceFile(path, false)
 	if err != nil || f.MaxTokens.Value != 100 {
 		t.Fatalf("file %+v err %v", f, err)
 	}
-	if got, warnings := resolveToolSearch(f); got.mode() != toolSearchAuto || len(warnings) != 1 {
-		t.Fatalf("got %s, warnings %q", got.mode(), warnings)
+	if got, warnings := resolveToolSearch(f); got.On || len(warnings) != 1 {
+		t.Fatalf("got %+v, warnings %q", got, warnings)
 	}
 }
 
-func TestToolSearchDefers(t *testing.T) {
-	auto, on, off := toolSearchSetting{}, toolSearchSetting{Mode: toolSearchOn}, toolSearchSetting{Mode: toolSearchOff}
-	cases := []struct {
-		setting  toolSearchSetting
-		tools    int
-		provider bool
-		want     bool
-	}{
-		{auto, 10, true, true},
-		{auto, 9, true, false},
-		{auto, 50, false, false},
-		{on, 1, false, true},
-		{on, 0, true, false},
-		{off, 50, true, false},
-	}
-	for _, c := range cases {
-		if got := c.setting.defers(c.tools, c.provider); got != c.want {
-			t.Errorf("%s with %d tools, provider search %v: got %v", c.setting.mode(), c.tools, c.provider, got)
+// A server's "toolSearch" key is read with its entry; a bad value warns
+// and the server inherits the setting.
+func TestSelectMCPReadsServerToolSearch(t *testing.T) {
+	home := t.TempDir()
+	data := `{"mcpServers": {
+		"big": {"command": "x", "toolSearch": true},
+		"small": {"command": "x", "toolSearch": false},
+		"plain": {"command": "x"},
+		"odd": {"command": "x", "toolSearch": "maybe"}
+	}}`
+	read := func(path string) ([]byte, error) {
+		if path == filepath.Join(home, ".dashi", "settings.json") {
+			return []byte(data), nil
 		}
+		return nil, os.ErrNotExist
+	}
+	sel := selectMCP(home, t.TempDir(), home, nil, read, func(string) (string, bool) { return "", false })
+	for name, want := range map[string]string{"big": "true", "small": "false", "plain": "nil", "odd": "nil"} {
+		got := "nil"
+		if v := sel.entries[name].toolSearch; v != nil {
+			got = fmt.Sprint(*v)
+		}
+		if got != want {
+			t.Errorf("%s: toolSearch %s, want %s", name, got, want)
+		}
+	}
+	if len(sel.warnings) != 1 || !strings.Contains(sel.warnings[0], "MCP server odd in ") ||
+		!strings.Contains(sel.warnings[0], "toolSearch must be true or false; ignored.") {
+		t.Fatalf("warnings %q", sel.warnings)
 	}
 }
 
-func TestToolSearchSummary(t *testing.T) {
-	provider, other := nextModelSearch{Model: "m", Provider: true}, nextModelSearch{Model: "m"}
-	cases := []struct {
-		setting toolSearchSetting
-		tools   int
-		next    nextModelSearch
-		want    string
-	}{
-		{toolSearchSetting{}, 30, provider, "Tool search: on (auto, default). The model sees the 30 MCP tools by name and loads each one when it needs it."},
-		{toolSearchSetting{}, 4, provider, "Tool search: off (auto, default). It starts at 10 MCP tools."},
-		{toolSearchSetting{}, 30, other, `Tool search: off (auto, default). m has no tool search of its own; set "tool_search": "on" to use Dashi's.`},
-		{toolSearchSetting{}, 30, nextModelSearch{Model: "m", Err: errors.New("ANTHROPIC_API_KEY is not set.")}, "Tool search: off (auto, default). Could not check m: ANTHROPIC_API_KEY is not set."},
-		{toolSearchSetting{}, 30, nextModelSearch{Err: errors.New("select a destination")}, "Tool search: off (auto, default). Could not check the next model: select a destination."},
-		{toolSearchSetting{Mode: toolSearchOff, Source: "/w/.dashi/settings.json"}, 30, provider, "Tool search: off (off, /w/.dashi/settings.json). Every MCP tool is sent in full."},
-		{toolSearchSetting{Mode: toolSearchOn}, 0, provider, "Tool search: no MCP tools (on, default)."},
-		{toolSearchSetting{Mode: toolSearchOn}, 3, nextModelSearch{Model: "m", Err: errors.New("x")}, "Tool search: on (on, default). The model sees the 3 MCP tools by name and loads each one when it needs it."},
-	}
-	for _, c := range cases {
-		if got := c.setting.summary(c.tools, c.next); got != c.want {
-			t.Errorf("got  %q\nwant %q", got, c.want)
-		}
-	}
-}
-
-// /mcp names the cause when the next destination's client cannot be
-// built, instead of blaming the model.
-func TestNextToolSearchReportsClientError(t *testing.T) {
-	routes := newRouteClients(map[string]configuredDestination{}, nil, func(string) (string, bool) { return "", false })
-	routes.factory = func(configuredDestination, func(string) (string, bool), bool) (llm.Client, error) {
-		return nil, errors.New("ANTHROPIC_API_KEY is not set")
-	}
-	eng := &Engine{cfg: EngineConfig{Preferences: &cliPreferences{routes: routes, launch: launchPreferences{
-		Selection: resolvedSelection{Model: "claude-x"},
-	}}}}
-	next := eng.nextToolSearch()
-	if next.Model != "claude-x" || next.Provider || next.Err == nil {
-		t.Fatalf("%+v", next)
-	}
-	if got := (toolSearchSetting{}).summary(12, next); got != "Tool search: off (auto, default). Could not check claude-x: ANTHROPIC_API_KEY is not set." {
-		t.Fatal(got)
-	}
-}
-
-// runMCPSearch runs one turn with the MCP tools behind the tool search
-// setting and returns the first model call's tools.
-func runMCPSearch(t *testing.T, setting toolSearchSetting, provider bool, n int) dashi.ModelFact {
-	t.Helper()
-	client := searchModelClient{dashitest.NewClient(dashitest.Reply("done")), provider}
-	runner := dashi.Runner{Client: client, Tools: newMCPToolSearch(fakeMCPTools(t, n), setting)}
-	out, err := runner.Run(t.Context(), dashi.Turn{}, dashi.Start{
-		Agent: dashi.Agent{Model: "fixture"},
-		Input: []llm.Message{llm.UserMessage(llm.Text("help"))},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, s := range out.Turn.Steps {
-		if s.Kind == dashi.StepModelCallStarted {
-			return *s.Model
-		}
-	}
-	t.Fatal("no model call")
-	return dashi.ModelFact{}
-}
-
-func TestMCPToolSearchDefersByModel(t *testing.T) {
-	deferred := func(f dashi.ModelFact) int {
-		n := 0
-		for _, d := range f.Tools {
-			if d.DeferLoading {
-				n++
-			}
-		}
-		return n
-	}
-	cases := []struct {
-		name     string
-		setting  toolSearchSetting
-		provider bool
-		tools    int
-		deferred int
-		mode     dashi.ToolSearchMode
-	}{
-		{"auto, provider search, many tools", toolSearchSetting{}, true, 12, 12, dashi.ToolSearchModeProvider},
-		{"auto, few tools", toolSearchSetting{}, true, 4, 0, ""},
-		{"auto, no provider search", toolSearchSetting{}, false, 12, 0, ""},
-		{"on, no provider search", toolSearchSetting{Mode: toolSearchOn}, false, 2, 2, dashi.ToolSearchModeDashi},
-		{"off", toolSearchSetting{Mode: toolSearchOff}, true, 12, 0, ""},
-	}
-	for _, c := range cases {
-		f := runMCPSearch(t, c.setting, c.provider, c.tools)
-		if got := deferred(f); got != c.deferred || f.ToolSearch != c.mode {
-			t.Errorf("%s: %d deferred, mode %q", c.name, got, f.ToolSearch)
-		}
-		if c.mode == dashi.ToolSearchModeDashi && !slices.ContainsFunc(f.Tools, func(d tool.Definition) bool { return d.Name == dashi.SearchToolsTool }) {
-			t.Errorf("%s: no %s offered", c.name, dashi.SearchToolsTool)
-		}
-	}
-}
-
-// Through the CLI's own wiring, tool_search "on" sends the MCP tools of a
-// real stdio server through Dashi's search, and /mcp says so; the default
-// sends them in full.
-func TestCLIWiringAppliesToolSearch(t *testing.T) {
-	for _, setting := range []toolSearchSetting{{Mode: toolSearchOn}, {}} {
-		home, dir := t.TempDir(), t.TempDir()
-		dir, _ = filepath.EvalSymlinks(dir)
-		docs, _ := mcpTestEntry(t)
-		writeMCPConfig(t, filepath.Join(home, ".dashi", "settings.json"), map[string]any{"docs": docs})
-		client := &fakeClient{script: []reply{say("done")}}
-		store := sessionstore.NewStore(t.TempDir())
-		a, err := buildApp(t.Context(), appConfig{Dir: dir, HomeDir: home, InvocationDir: dir, Model: "fixture",
-			Client: client, Store: store, ToolSearch: setting}, newRecorderUI())
+// With an MCP server's tools deferred, the library picks who searches:
+// the provider where the model has its own search, Dashi elsewhere.
+func TestMCPToolSearchLeavesSearchToLibrary(t *testing.T) {
+	for _, provider := range []bool{true, false} {
+		client := searchModelClient{dashitest.NewClient(dashitest.Reply("done")), provider}
+		set := mcpToolSearch{set: fakeMCPTools(t, 3), defers: func(string) bool { return true }}
+		runner := dashi.Runner{Client: client, Tools: set}
+		out, err := runner.Run(t.Context(), dashi.Turn{}, dashi.Start{
+			Agent: dashi.Agent{Model: "fixture"},
+			Input: []llm.Message{llm.UserMessage(llm.Text("help"))},
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { a.eng.Close(); a.wiring.Close() })
-		if _, err = a.openSession(store, dir, Options{}); err != nil {
-			t.Fatal(err)
+		want := dashi.ToolSearchModeDashi
+		if provider {
+			want = dashi.ToolSearchModeProvider
 		}
-		if err = a.eng.cfg.MCP.Initialize(t.Context(), nil); err != nil {
-			t.Fatal(err)
-		}
-		if _, err = a.eng.Prompt(t.Context(), "hello"); err != nil {
-			t.Fatal(err)
-		}
-		var names []string
-		for _, d := range client.inputAt(0).Tools {
-			names = append(names, d.Name)
-		}
-		search, docsTool := slices.Contains(names, dashi.SearchToolsTool), slices.Contains(names, "mcp__docs__search")
-		inventory := a.eng.cfg.MCP.Inventory()
-		if setting.mode() == toolSearchOn {
-			if !search || docsTool || !strings.Contains(inventory, "Tool search: on (on, default). The model sees the 5 MCP tools") {
-				t.Fatalf("on: tools %q\n%s", names, inventory)
+		started := 0
+		for _, s := range out.Turn.Steps {
+			if s.Kind == dashi.StepModelCallStarted {
+				started++
+				if s.Model.ToolSearch != want {
+					t.Errorf("provider search %v: mode %q, want %q", provider, s.Model.ToolSearch, want)
+				}
 			}
-		} else if search || !docsTool || !strings.Contains(inventory, "Tool search: off (auto, default). It starts at 10 MCP tools.") {
-			t.Fatalf("auto: tools %q\n%s", names, inventory)
 		}
+		if started == 0 {
+			t.Fatal("no model call")
+		}
+	}
+}
+
+// Through the CLI's own wiring with two real stdio servers, the global
+// setting and each server's key decide which servers' tools are deferred,
+// and /mcp says so and why.
+func TestCLIWiringAppliesToolSearch(t *testing.T) {
+	on, off := true, false
+	global := func(v bool) toolSearchSetting { return toolSearchSetting{On: v, Source: "/u/.dashi/settings.json"} }
+	cases := []struct {
+		name       string
+		setting    toolSearchSetting
+		big, small *bool // each server's "toolSearch"; nil inherits
+		// wantBig and wantSmall say whether each server's tools are deferred.
+		wantBig, wantSmall bool
+		inventory          []string
+	}{
+		{"default off", toolSearchSetting{}, nil, nil, false, false,
+			[]string{"Tool search: off (default)"}},
+		{"global off", global(false), nil, nil, false, false,
+			[]string{"Tool search: off (tool_search in /u/.dashi/settings.json)"}},
+		{"global on, both inherit", global(true), nil, nil, true, true,
+			[]string{"Tool search: on (tool_search in /u/.dashi/settings.json)"}},
+		{"global on, server turns it off", global(true), nil, &off, true, false,
+			[]string{"Tool search: on (tool_search in /u/.dashi/settings.json)", "Tool search: off (set for this server)"}},
+		{"global off, server turns it on", global(false), &on, nil, true, false,
+			[]string{"Tool search: on (set for this server)", "Tool search: off (tool_search in /u/.dashi/settings.json)"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			home, dir := t.TempDir(), t.TempDir()
+			dir, _ = filepath.EvalSymlinks(dir)
+			big, _ := mcpTestEntry(t)
+			small, _ := mcpTestEntry(t)
+			if c.big != nil {
+				big["toolSearch"] = *c.big
+			}
+			if c.small != nil {
+				small["toolSearch"] = *c.small
+			}
+			writeMCPConfig(t, filepath.Join(home, ".dashi", "settings.json"), map[string]any{"big": big, "small": small})
+			client := &fakeClient{script: []reply{say("done")}}
+			store := sessionstore.NewStore(t.TempDir())
+			a, err := buildApp(t.Context(), appConfig{Dir: dir, HomeDir: home, InvocationDir: dir, Model: "fixture",
+				Client: client, Store: store, ToolSearch: c.setting}, newRecorderUI())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { a.eng.Close(); a.wiring.Close() })
+			if _, err = a.openSession(store, dir, Options{}); err != nil {
+				t.Fatal(err)
+			}
+			if err = a.eng.cfg.MCP.Initialize(t.Context(), nil); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = a.eng.Prompt(t.Context(), "hello"); err != nil {
+				t.Fatal(err)
+			}
+			// The fake client has no provider search, so a deferred tool
+			// leaves the request and dashi_search_tools joins it.
+			var names []string
+			for _, d := range client.inputAt(0).Tools {
+				names = append(names, d.Name)
+			}
+			if got := !slices.Contains(names, "mcp__big__search"); got != c.wantBig {
+				t.Errorf("big deferred %v: tools %q", got, names)
+			}
+			if got := !slices.Contains(names, "mcp__small__search"); got != c.wantSmall {
+				t.Errorf("small deferred %v: tools %q", got, names)
+			}
+			if got := slices.Contains(names, dashi.SearchToolsTool); got != (c.wantBig || c.wantSmall) {
+				t.Errorf("search tool offered %v: tools %q", got, names)
+			}
+			inventory := a.eng.cfg.MCP.Inventory()
+			for _, part := range c.inventory {
+				if !strings.Contains(inventory, part) {
+					t.Errorf("missing %q in\n%s", part, inventory)
+				}
+			}
+		})
 	}
 }
 

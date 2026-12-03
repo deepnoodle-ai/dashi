@@ -59,25 +59,32 @@ use that default. Diagnostics never display raw server stderr or credentials.
 
 ## Tool search
 
-With many MCP tools, the model sees them by name and a short description and
-loads a tool's full definition when it needs it ([tool
+Tool search is off by default: every MCP tool's full definition goes on every
+model call. Turn it on, and the model sees a server's tools by name and a short
+description and loads a tool's full definition when it needs it ([tool
 search](tools.md#deferred-tools-and-tool-search)). A loaded tool stays loaded
 for the session. Workspace, skill, and task tools always go in full.
 
-Set `tool_search` in `~/.dashi/settings.json` or the workspace
-`.dashi/settings.json` (the workspace file wins):
+Turn it on for every MCP server with `tool_search` in `~/.dashi/settings.json`
+or the workspace `.dashi/settings.json` (the workspace file wins). A server's
+own `toolSearch` key overrides it for that server; leave the key out to
+inherit:
 
-| Value | MCP tools go through tool search |
-|---|---|
-| `auto` (default) | with 10 or more MCP tools, on models that run their own tool search (Claude, GPT-5.4 and later on Responses, Muse, Gemini Interactions) |
-| `on` | always; models without their own search get Dashi's `dashi_search_tools` |
-| `off` | never |
+```json
+{"tool_search": true,
+ "mcpServers": {
+   "github": {"command": "github-mcp"},
+   "notes": {"command": "notes-mcp", "toolSearch": false}}}
+```
 
-`auto` skips Dashi's own search because each tool it loads misses the
-prompt cache once and each search is one more model call; for tens of tools
-that costs more than it saves. It follows `/model` from the next turn. Any
-other value warns at startup and is ignored. `/mcp` shows the mode, its
-source, and why it is on or off for the next turn's model.
+Here GitHub's tools go through tool search and the small notes server's go in
+full. The server key is camelCase like other `mcpServers` keys; the setting
+is snake_case like other settings. Both take `true` or `false`; any other
+value warns at startup and is ignored. Models with their own tool
+search (Claude, GPT-5.4 and later on Responses, Muse, Gemini Interactions) run
+it; others get Dashi's `dashi_search_tools`. `/mcp` shows, per server, `Tool
+search: on (set for this server)`, `on (tool_search in FILE)`, or `off
+(default)`.
 
 Each search is one row: "Loaded tool: Create issue · github", or "Searched
 tools for “issue”" when it loaded none. Expand the row for the input and

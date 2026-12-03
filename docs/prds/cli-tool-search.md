@@ -32,14 +32,16 @@ the CLI does not use it, so the CLI user pays the full cost.
   as a generic row.
 - Claude Code turns tool search on by default once MCP tools pass a share
   of the context window, with `ENABLE_TOOL_SEARCH` to force it. Anthropic's
-  guidance names "10+ tools" as the point where search pays.
+  guidance names "10+ tools" as the point where search pays; most MCP
+  servers have that many on their own.
 
 ## Users and job
 
 Primary: a developer who codes with `dashi` and has MCP servers
-configured. They want the MCP tools available without a slower, costlier,
-less accurate agent, and without setup. Subagents (tasks) get the same
-tools through the same toolset, so the same rule and rows apply to them.
+configured. They want large MCP servers available without a slower,
+costlier, less accurate agent, and want to choose which servers that
+applies to. Subagents (tasks) get the same tools through the same toolset,
+so the same setting and rows apply to them.
 
 ## Concepts
 
@@ -52,71 +54,65 @@ The UI uses these two terms only. "Deferred" stays a library term.
 
 ## Use cases
 
-### UC-1: Many MCP tools on a model with its own tool search
+### UC-1: Turn tool search on for every MCP server
 
-Configure servers with 30 MCP tools. Start `dashi` on Claude or GPT-5.4+.
-Ask for a task that needs one MCP tool.
+Set `"tool_search": true` in `~/.dashi/settings.json` or the workspace
+`.dashi/settings.json`. Configure servers with 30 MCP tools. Ask for a task
+that needs one MCP tool.
 
 Acceptance:
-- [ ] With no `tool_search` setting, the 30 MCP tools go through tool
-      search. Workspace, skill, and task tools never do.
-- [ ] One row per search, for both provider search and Dashi's search:
-      "Loaded tool: Create issue · github" (or "Loaded tools: A, B, C and
-      2 more"), or "Searched tools for “issue”" when it loaded none
-      ("Searched tools" without a query). Dashi's search reads
-      "Searching tools for “issue”…" while it runs. Expanding a row shows
-      the input and the loaded tool names. Line mode shows the tool name,
-      the query, and "loaded …" or "no tool loaded".
+- [ ] Every MCP tool goes through tool search. Workspace, skill, and task
+      tools never do. Each server's tools stay one namespace.
+- [ ] Claude, GPT-5.4+ on Responses, Muse, and Gemini Interactions run
+      their own search; other models get `dashi_search_tools`. The library
+      picks; the CLI only marks tools.
+- [ ] One row per search, for both kinds: "Loaded tool: Create issue ·
+      github" (or "Loaded tools: A, B, C and 2 more"), or "Searched tools
+      for “issue”" when it loaded none. Dashi's search reads "Searching
+      tools for “issue”…" while it runs. Expanding a row shows the input
+      and the loaded names. Line mode shows the tool name, the query, and
+      "loaded …" or "no tool loaded".
 - [ ] The loaded tool runs under the normal call approval.
-- [ ] `/mcp` says "Tool search: on (auto, default). The model sees the 30
-      MCP tools by name and loads each one when it needs it."
 - [ ] Live check, logged in `docs/dev/live-tests.md`: the same prompt on
-      Anthropic with `on` and `off` and 30 MCP tools. Record input tokens
-      per call and that the model called the right MCP tool.
+      Anthropic with tool search on and off and 30 MCP tools. Record input
+      tokens per call and that the model called the right MCP tool.
 
-### UC-2: Few MCP tools, or a model without its own tool search
+### UC-2: Choose per server
 
-Acceptance:
-- [ ] With 9 or fewer MCP tools, or on a model whose catalog entry has no
-      tool search (Chat Completions, Mistral, Ollama, Grok, ...), nothing
-      changes: requests match today's. `/mcp` says why: "It starts at 10
-      MCP tools", or "MODEL has no tool search of its own; set
-      "tool_search": "on" to use Dashi's."
-- [ ] Switching models with `/model` applies the rule to the next turn's
-      model.
-
-### UC-3: Choose the mode
-
-Set `"tool_search"` in `~/.dashi/settings.json` or the workspace
-`.dashi/settings.json`.
+Set `"toolSearch": true` or `false` on one entry under `mcpServers`.
 
 Acceptance:
-- [ ] `on` sends every MCP tool through tool search on every model, using
-      Dashi's search where the provider has none. `off` never does.
-      `auto` (and an absent key) is the default rule.
-- [ ] The workspace file wins over the user file. `/mcp` names the source.
-- [ ] Any other value, or a non-string, prints one warning naming the
-      file; the next file or the default applies. Startup never fails
-      because of this key.
+- [ ] The server's key wins over `tool_search` for that server, both ways:
+      defer a big GitHub server while the rest go in full, or keep a small
+      server in full while the rest are deferred. No key inherits.
+- [ ] `/mcp` shows, under each server, "Tool search: on (set for this
+      server)", "Tool search: on (tool_search in FILE)", or "Tool search:
+      off (default)".
+
+### UC-3: Default and bad values
+
+Acceptance:
+- [ ] With neither key set, nothing changes: requests match today's.
+- [ ] The workspace settings file wins over the user file.
+- [ ] A value that is not `true` or `false`, in either place, prints one
+      warning naming the file (and server); the next file, the setting, or
+      the default applies. Startup never fails because of these keys.
 
 ## Requirements
 
-- R-1: The CLI marks only MCP tools, through `tool.DeferLoading`. It adds
-  no search logic of its own.
-- R-2: `auto` turns tool search on for a model call when the MCP catalog
-  has 10 or more tools and the turn's model runs its own search, as the
-  library decides it (`dashi.ToolSearchModeFor`). The choice holds for a
-  whole turn.
-- R-3: The transcript recognizes a provider search with
+- R-1: The CLI marks a server's MCP tools deferred
+  (`tool.Definition.DeferLoading`). It adds no search logic of its own and
+  never asks which model or provider is in use.
+- R-2: The transcript recognizes a provider search with
   `llm.ProviderToolResult.IsToolSearch`, never by provider type or tool
   name in CLI code.
-- R-4: A session that loaded tools and reopens with another mode or model
-  still sends without error (the library's R-4).
+- R-3: A session that loaded tools and reopens with another setting or
+  model still sends without error (the library's R-4).
 
 ## Not in scope
 
-- A `--tool-search` flag or `DASHI_TOOL_SEARCH` variable. A settings key
-  is enough until someone asks.
+- A `--tool-search` flag or `DASHI_TOOL_SEARCH` variable. Settings keys
+  are enough until someone asks.
 - Tool search for workspace, skill, or task tools. The coding agent needs
   them on most turns.
 - The session's loaded set in `/mcp`. The rows show each load.
@@ -124,34 +120,29 @@ Acceptance:
 
 ## Decisions
 
-- **`auto` uses provider search only, from 10 MCP tools.** Provider search
-  keeps the cache and needs no extra call on Anthropic and OpenAI. Dashi's
-  search loses the cache once per load: in a 50k-token session that costs
-  more than tens of small definitions save. Rejected: always on (costs
-  more for small setups and on Dashi-search destinations); off by default
-  (the user must know the feature exists); a higher count for Dashi's
-  search (a second number to explain; `on` covers huge catalogs).
-- **Gemini Interactions counts as provider search.** Its extra call costs
-  about one context per search, and searches are rare; large catalogs
-  save more. Accepted risk.
-- **A tool count, not a token estimate.** A user can predict it.
-  Rejected: a share of the context window, which changes with the model.
-- **One key, `tool_search`, with `auto`, `on`, `off`.** The library's term.
-  Rejected: `defer_mcp_tools` (a boolean has no `auto`).
-- **A project file may set it.** It grants no authority and sends nothing
-  outside, unlike `decide`.
-- **Two small library additions:** `dashi.ToolSearchModeFor(client, model)`
-  (the runner's own rule, now public) and
-  `llm.ProviderToolResult.IsToolSearch()`. Rejected: copying the catalog
-  check or provider types into the CLI. The count rule stays in the CLI;
-  it moves into the library when a second program needs it.
+- **Off by default; the user opts in.** Requests stay as they are until the
+  user turns tool search on.
+- **Rejected: `auto` with a 10-tool threshold** (the first version of this
+  PR). The owner's reason: most MCP servers have 10 or more tools, so
+  `auto` was effectively always on. Also rejected: deciding by model in the
+  CLI; the library already picks provider or Dashi search.
+- **A global setting and a per-server key.** `tool_search` sets the
+  default for all MCP servers; a server's `toolSearch` overrides it, so a
+  user defers a large server and keeps a small one in full.
+- **Booleans, spelled by their file's convention.** `tool_search` matches
+  the settings file (`show_thinking`); `toolSearch` matches the
+  `mcpServers` entries (`disabled`). "Tool search" is the
+  library's term. Rejected: `"on"`/`"off"` strings (nothing between them).
+- **Project files may set both.** They grant no authority and send
+  nothing outside, unlike `decide`.
+- **One small library addition:** `llm.ProviderToolResult.IsToolSearch()`.
+  Rejected: copying provider block types into the CLI.
 
 ## Success
 
-A developer with 30 or more MCP tools sees fewer input tokens per call on
-Anthropic and OpenAI, and the agent still finds and uses the right tool.
-Nothing changes for users with fewer than 10 MCP tools or on models
-without their own tool search.
+A developer who turns tool search on for large servers sees fewer input
+tokens per call, and the agent still finds and uses the right tool. Users
+who set nothing see no change.
 
 ## Risks and open questions
 

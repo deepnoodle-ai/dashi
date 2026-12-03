@@ -47,7 +47,7 @@ type preferenceFile struct {
 	// the built-in /model picker lists. Dashi reads it from the user file
 	// only, with parseFeaturedModels, and never fails startup over it.
 	FeaturedModels json.RawMessage `json:"featured_models"`
-	// ToolSearch is the raw "tool_search" value: auto, on, or off.
+	// ToolSearch is the raw "tool_search" value: true or false.
 	// resolveToolSearch reads it and never fails startup over it.
 	ToolSearch json.RawMessage `json:"tool_search"`
 	Source     string          `json:"-"`
