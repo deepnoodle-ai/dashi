@@ -171,7 +171,10 @@ session:
   release ships the adapter.
 
 `Info().Origin` uses the same `Scope` as a batch `TranscriptionSummary`
-(endpoint plus key hash), so evidence and file scoping stay consistent.
+(endpoint plus key hash), so evidence and file scoping stay consistent. The streaming evidence names the route
+`Listen` dials, written as `https://api.openai.com/v1/realtime?intent=transcription`,
+since model evidence takes an HTTP(S) URL and the websocket opens with an
+HTTPS request there.
 
 ### Not in scope
 

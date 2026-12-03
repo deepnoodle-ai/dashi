@@ -28,6 +28,10 @@ const ListenAPI = "openai.realtime.transcription"
 
 const (
 	listenURL = "wss://api.openai.com/v1/realtime?intent=transcription"
+	// listenEvidenceEndpoint names the route Listen dials. Model evidence
+	// takes an HTTP(S) URL, and the websocket opens with an HTTPS request to
+	// this URL.
+	listenEvidenceEndpoint = "https://api.openai.com/v1/realtime?intent=transcription"
 	// listenBytesPerSecond is the rate of 24 kHz PCM16 mono.
 	listenBytesPerSecond = 24000 * 2
 	// listenQueueBytes is 1 s of audio. Send blocks only while this much
@@ -81,7 +85,7 @@ func (*Client) ListenModelInfo(name string) (speech.ModelInfo, bool) {
 			FrameFormats: []content.AudioFormat{listenFormat},
 		},
 		Evidence: model.ModelEvidence{
-			Model: name, API: ListenAPI, Endpoint: endpoint,
+			Model: name, API: ListenAPI, Endpoint: listenEvidenceEndpoint,
 			Owner: "Dashi", Method: model.EvidenceDocumentation,
 			Source:      "https://developers.openai.com/api/docs/guides/realtime-transcription",
 			QualifiedAt: listenDocumentationDate,

@@ -653,7 +653,8 @@ func TestListenModelInfo(t *testing.T) {
 	for _, name := range listenModels {
 		info, ok := c.ListenModelInfo(name)
 		if !ok || info.Validate() != nil || info.Recognition.Streaming != "supported" ||
-			info.Evidence.API != ListenAPI || info.Recognition.FrameFormats[0] != listenFormat {
+			info.Evidence.API != ListenAPI || info.Recognition.FrameFormats[0] != listenFormat ||
+			info.Evidence.Endpoint != "https://api.openai.com/v1/realtime?intent=transcription" {
 			t.Fatalf("%s: %+v", name, info)
 		}
 	}
