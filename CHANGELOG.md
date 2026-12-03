@@ -26,6 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- **Cited text survives a model switch**: text keeps its words and drops
+  citations that cannot be replayed, recorded as `omit_citations` under the new
+  `ContentPolicy.UnreplayableCitations`, which a Turn sets.
 - **`gemini.New` accepts tool calls from another client**: it sends them with
   Google's skip signature, so a tool loop can move from Interactions or
   another provider without a 400.

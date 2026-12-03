@@ -131,3 +131,42 @@ func TestNewRequestRequiresPolicyForReasoningOmission(t *testing.T) {
 		})
 	}
 }
+
+func TestNewRequestRequiresPolicyForCitationOmission(t *testing.T) {
+	origin := content.Origin{Provider: "p", API: "anthropic.messages", Model: "target", Scope: "scope"}
+	source := content.Origin{Provider: "g", API: "google.interactions", Model: "source", Scope: "scope"}
+	cited := func(o content.Origin) Content {
+		c := Text("cited")
+		c.Block.Text.Citations = []content.Citation{{URL: "https://example.com", Origin: o, Raw: json.RawMessage(`{"type":"url_citation"}`)}}
+		return c
+	}
+	change := ContentChange{Action: ContentChangeOmitCitations, Reason: "handed off"}
+	for _, tc := range []struct {
+		name   string
+		policy CitationPolicy
+		part   Content
+		valid  bool
+	}{
+		{"opted in", CitationOmit, cited(source), true},
+		{"default", CitationReject, cited(source), false},
+		{"same origin", CitationOmit, cited(origin), false},
+		{"uncited", CitationOmit, Text("plain"), false},
+		{"unknown policy", "rewrite", cited(source), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := RequestSnapshot{
+				Origin: origin,
+				Input: Input{
+					Model:         "target",
+					ContentPolicy: ContentPolicy{UnreplayableCitations: tc.policy},
+					Messages:      []Message{AssistantMessage(tc.part)},
+				},
+				Body:           []byte(`{}`),
+				ContentChanges: []ContentChange{change},
+			}
+			if _, err := NewRequest(p); (err == nil) != tc.valid {
+				t.Fatalf("citation omission validation = %v, want valid %v", err, tc.valid)
+			}
+		})
+	}
+}

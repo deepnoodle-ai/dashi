@@ -115,6 +115,12 @@ and structured output passed for `gemini-4-neon`. Two plain calls at efforts
 by hand: $0.002571 for 47 input and 162 output tokens (155 thinking) at `low`,
 and $0.002856 for 47 input and 181 output tokens (174 thinking) at `xhigh`.
 
+On 2026-12-02, `TestLiveInteractionsCitedHandoff` (`providers/google/gemini`,
+`DASHI_LIVE_AGENT_TEST=1`, `GEMINI_MODEL=gemini-3.8-flash`, and
+`ANTHROPIC_API_KEY`) passed: an Interactions answer with Google Search carried
+citations, and the next call on `claude-haiku-5-5` recorded one
+`omit_citations` change and answered "Buenos Aires". Two small paid calls.
+
 ## Prompt caching
 
 `TestLivePromptCache` in `./providers` sends two calls with a long shared

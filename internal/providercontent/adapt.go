@@ -148,6 +148,18 @@ func Adapt(
 					name,
 				))
 			}
+			if citationsUnreplayable(*c, origin) {
+				if input.ContentPolicy.UnreplayableCitations != llm.CitationOmit {
+					return fail(
+						"text has citations that cannot be replayed to this destination; set ContentPolicy.UnreplayableCitations to CitationOmit to send the text without them",
+					)
+				}
+				c.Block.Text.Citations = nil
+				record(
+					llm.ContentChangeOmitCitations,
+					"citations cannot be replayed to this destination; the text is kept",
+				)
+			}
 			if err := checkReferences(*c, origin); err != nil {
 				return fail(err.Error())
 			}
@@ -796,4 +808,24 @@ func portableCallID(id string) bool {
 		}
 	}
 	return true
+}
+
+// citationsUnreplayable reports whether c is text whose citations cannot be
+// replayed to origin: the text has no replay data from origin, and some
+// citation has another origin or, even from origin, lacks its raw provider
+// data. Text whose replay data is from origin keeps its strict citation
+// checks, since that replay would carry the citations back.
+// llm.citationsUnreplayable is a copy of this rule; TestCitationsUnreplayableCopiesAgree
+// keeps the two in step.
+func citationsUnreplayable(c llm.Content, origin content.Origin) bool {
+	if c.Block == nil || c.Block.Text == nil ||
+		(c.Replay != nil && c.Replay.Origin == origin) {
+		return false
+	}
+	for _, citation := range c.Block.Text.Citations {
+		if citation.Origin != origin || len(citation.Raw) == 0 {
+			return true
+		}
+	}
+	return false
 }

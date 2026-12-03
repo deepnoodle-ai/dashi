@@ -13,12 +13,13 @@ import (
 )
 
 // turnContentPolicy lets a Turn switch model or provider mid-conversation.
-// Reasoning and completed provider tool work that the new destination cannot
-// replay are omitted, and each omission is recorded in the request's
-// ContentChanges. Unknown opaque content is never dropped.
+// Reasoning, completed provider tool work, and text citations that the new
+// destination cannot replay are omitted, and each omission is recorded in the
+// request's ContentChanges. Unknown opaque content is never dropped.
 var turnContentPolicy = llm.ContentPolicy{
 	UnreplayableReasoning:       llm.ReasoningOmit,
 	ForeignProviderToolActivity: llm.ProviderToolOmit,
+	UnreplayableCitations:       llm.CitationOmit,
 }
 
 func (r *runtime) model(s *replayState) (RunResult, bool) { return r.modelPurpose(s, "", nil) }

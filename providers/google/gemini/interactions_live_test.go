@@ -13,6 +13,7 @@ import (
 
 	"github.com/deepnoodle-ai/dashi/internal/providertest"
 	"github.com/deepnoodle-ai/dashi/llm"
+	"github.com/deepnoodle-ai/dashi/providers/anthropic/messages"
 	"github.com/deepnoodle-ai/dashi/providers/google/gemini"
 	"github.com/deepnoodle-ai/dashi/tool"
 )
@@ -107,6 +108,7 @@ func liveCall(t *testing.T, client llm.Client, input llm.Input) (llm.Result, []l
 var liveHandoff = llm.ContentPolicy{
 	UnreplayableReasoning:       llm.ReasoningOmit,
 	ForeignProviderToolActivity: llm.ProviderToolOmit,
+	UnreplayableCitations:       llm.CitationOmit,
 }
 
 // MultiTurnReplay: a Google Search, a local tool call with reasoning, and a
@@ -192,6 +194,65 @@ func TestLiveInteractionsForeignHistory(t *testing.T) {
 	result, _ = liveCall(t, generate, input)
 	if !strings.Contains(result.Message.Text(), "21") {
 		t.Fatalf("answer on gemini.New = %q", result.Message.Text())
+	}
+}
+
+// CitedHandoff: a Google Search answer on Interactions carries citations; the
+// next call goes to Anthropic, which gets the text without them.
+// DASHI_LIVE_AGENT_TEST=1 with ANTHROPIC_API_KEY (ANTHROPIC_MODEL defaults to
+// claude-haiku-5-5); two small paid calls.
+func TestLiveInteractionsCitedHandoff(t *testing.T) {
+	interactions, modelName := liveInteractionsAgent(t)
+	key := os.Getenv("ANTHROPIC_API_KEY")
+	if key == "" {
+		t.Fatal("ANTHROPIC_API_KEY is required")
+	}
+	anthropic, err := messages.New(messages.Config{APIKey: key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := llm.Input{
+		Model:         modelName,
+		Tools:         []tool.Definition{gemini.NewGoogleSearchTool(gemini.GoogleSearchToolOptions{}).Definition},
+		ContentPolicy: liveHandoff,
+		Settings:      llm.Settings{MaxTokens: 2048},
+		Messages: []llm.Message{llm.UserMessage(llm.Text(
+			"Search the web: which country won the 2022 FIFA World Cup? Answer in one sentence.",
+		))},
+	}
+	first, history := liveCall(t, interactions, input)
+	cited := false
+	for _, part := range first.Message.Content {
+		cited = cited || part.Block != nil && part.Block.Text != nil && len(part.Block.Text.Citations) > 0
+	}
+	if !cited {
+		t.Fatalf("Interactions answer has no citations: %+v", first.Message.Content)
+	}
+	input.Model = cmp.Or(os.Getenv("ANTHROPIC_MODEL"), "claude-haiku-5-5")
+	input.Tools = nil
+	input.Messages = append(history, llm.UserMessage(llm.Text("Name that country's capital in one word.")))
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	request, err := anthropic.Prepare(ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	omitted := 0
+	for _, change := range request.Snapshot().ContentChanges {
+		if change.Action == llm.ContentChangeOmitCitations {
+			omitted++
+		}
+	}
+	if omitted == 0 {
+		t.Fatalf("no citation omission recorded: %+v", request.Snapshot().ContentChanges)
+	}
+	result, err := anthropic.Send(ctx, llm.Call{Request: request})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("omitted citations on %d blocks; Anthropic answered %q", omitted, result.Message.Text())
+	if !strings.Contains(result.Message.Text(), "Buenos Aires") {
+		t.Fatalf("answer = %q", result.Message.Text())
 	}
 }
 

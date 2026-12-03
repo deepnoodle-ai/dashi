@@ -28,6 +28,20 @@ const (
 	ProviderToolOmit ProviderToolActivityPolicy = "omit"
 )
 
+// CitationPolicy selects how preparation handles text citations that cannot
+// be replayed to the selected destination.
+type CitationPolicy string
+
+const (
+	// CitationReject preserves the strict default.
+	CitationReject CitationPolicy = ""
+	// CitationOmit permits sending a text block without its citations when
+	// they cannot be replayed to the selected destination: a citation from
+	// another provider, API, model, or scope, or one from the destination
+	// that lacks its raw provider data. The text itself is kept.
+	CitationOmit CitationPolicy = "omit"
+)
+
 // ContentPolicy selects specific content losses for one input. It never
 // authorizes dropping unknown opaque content or private data on other kinds.
 type ContentPolicy struct {
@@ -38,6 +52,12 @@ type ContentPolicy struct {
 	// ForeignProviderToolActivity permits omission of complete provider-owned work
 	// only when its private replay cannot reach the selected destination.
 	ForeignProviderToolActivity ProviderToolActivityPolicy `json:"foreign_provider_tool_activity,omitempty"`
+
+	// UnreplayableCitations permits dropping the citations of text when they
+	// cannot be replayed to the selected destination, including citations
+	// from the destination that lack raw provider data. The text itself is
+	// kept.
+	UnreplayableCitations CitationPolicy `json:"unreplayable_citations,omitempty"`
 }
 
 // Validate rejects unknown loss policies rather than silently ignoring them.
@@ -49,8 +69,13 @@ func (p ContentPolicy) Validate() error {
 	}
 	switch p.ForeignProviderToolActivity {
 	case ProviderToolReject, ProviderToolOmit:
-		return nil
 	default:
 		return errors.New("llm: unsupported foreign provider tool activity policy")
+	}
+	switch p.UnreplayableCitations {
+	case CitationReject, CitationOmit:
+		return nil
+	default:
+		return errors.New("llm: unsupported unreplayable citations policy")
 	}
 }
