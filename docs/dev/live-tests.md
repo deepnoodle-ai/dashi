@@ -412,6 +412,11 @@ prepared by Dashi:
 | Flat deferred | 1,250 |
 | Three namespaces | 444 |
 
+Names: the raw API rejects `billing tools` and `my.server` (400). With
+the cleaning rule, a Runner turn on 2026-12-02 named namespaces
+`Billing tools` and `crm.v2`; Dashi sent `Billing_tools` and `crm_v2`, and
+both calls returned 200 (the model loaded and called `get_invoice`).
+
 Discovery probes (raw API, summarized in `docs/prds/tool-search.md`) also found:
 automatic descriptions led the model to the right tool on two unclearly
 named servers, and a search without a query loaded all 40 tools of a

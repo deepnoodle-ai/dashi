@@ -143,7 +143,9 @@ A namespace never changes a tool's name, and calls bind by name. Each MCP
 server's tools form a namespace named after the configured server
 ([MCP](mcp.md#many-servers)); other tools join one only through
 `tool.WithNamespace` or `Definition.Namespace`. `WithNamespace` replaces
-any namespace, and an empty name removes it. Tools that share a name form
+any namespace, and an empty name removes it. A name may use letters,
+digits, `_`, and `-`, up to 64 characters; Dashi replaces any other
+character with `_` and cuts longer names. Tools that share a name form
 one namespace; if their descriptions differ, the first wins and the call
 records a `namespace_merged` warning. An empty description becomes an
 automatic one: `name: short description` for each tool, joined by `; `,

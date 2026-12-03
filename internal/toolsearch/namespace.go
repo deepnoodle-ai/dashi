@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/deepnoodle-ai/dashi/internal/toolname"
 	"github.com/deepnoodle-ai/dashi/tool"
 )
 
@@ -42,14 +43,16 @@ func AutomaticDescription(defs []tool.Definition) string {
 
 // Namespaces returns a copy of defs ready for a provider that sends
 // namespaces. Only deferred tools are grouped: every other tool loses its
-// namespace. Tools with one namespace name form one namespace; the first
-// nonempty description wins, and merged names the namespaces that had two
-// different nonempty descriptions. An empty description becomes the
+// namespace. Each name is sanitized first, like an MCP tool name: letters,
+// digits, "_", and "-" stay, anything else becomes "_", and the name is cut
+// to toolname.MaxLen. Tools with one sanitized name form one namespace; the
+// first nonempty description wins, and merged names the namespaces that had
+// two different nonempty descriptions. An empty description becomes the
 // automatic description of the namespace's tools. A namespace named like a
-// tool in defs gets "_tools" appended, since OpenAI gives a deferred tool
-// outside any namespace a namespace equal to its own name. Calling it again
-// on its result changes nothing. Without a namespaced deferred tool it
-// returns defs.
+// tool in defs gets "_tools" appended (then "_tools2", and so on), since
+// OpenAI gives a deferred tool outside any namespace a namespace equal to
+// its own name. Calling it again on its result changes nothing. Without a
+// namespaced deferred tool it returns defs.
 func Namespaces(defs []tool.Definition) (out []tool.Definition, merged []string) {
 	grouped := func(d tool.Definition) bool { return d.DeferLoading && d.Namespace.Name != "" }
 	stray := func(d tool.Definition) bool { return !d.DeferLoading && d.Namespace != (tool.Namespace{}) }
@@ -67,7 +70,7 @@ func Namespaces(defs []tool.Definition) (out []tool.Definition, merged []string)
 		if !grouped(d) {
 			continue
 		}
-		ns := d.Namespace.Name
+		ns := wireName(d.Namespace.Name)
 		if _, ok := members[ns]; !ok {
 			order = append(order, ns)
 		}
@@ -84,8 +87,12 @@ func Namespaces(defs []tool.Definition) (out []tool.Definition, merged []string)
 	taken := map[string]bool{}
 	for _, ns := range order {
 		name := ns
-		for names[name] || taken[name] {
-			name += "_tools"
+		for i := 1; names[name] || taken[name]; i++ {
+			suffix := "_tools"
+			if i > 1 {
+				suffix += fmt.Sprint(i)
+			}
+			name = toolname.Cut(ns, toolname.MaxLen-len(suffix)) + suffix
 		}
 		taken[name] = true
 		desc := description[ns]
@@ -97,10 +104,16 @@ func Namespaces(defs []tool.Definition) (out []tool.Definition, merged []string)
 	out = slices.Clone(defs)
 	for i, d := range out {
 		if grouped(d) {
-			out[i].Namespace = wire[d.Namespace.Name]
+			out[i].Namespace = wire[wireName(d.Namespace.Name)]
 		} else {
 			out[i].Namespace = tool.Namespace{}
 		}
 	}
 	return out, merged
+}
+
+// wireName is the namespace name a provider accepts: name sanitized and cut
+// to toolname.MaxLen.
+func wireName(name string) string {
+	return toolname.Cut(toolname.Sanitize(name), toolname.MaxLen)
 }

@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/deepnoodle-ai/dashi/internal/toolname"
 	"github.com/deepnoodle-ai/dashi/internal/toolsearch"
 	"github.com/deepnoodle-ai/dashi/tool"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
@@ -601,7 +602,7 @@ func (t *Toolset) rebuild() {
 // else the short description of its instructions, else nothing, so the
 // provider lists the tools instead.
 func namespace(c *conn) tool.Namespace {
-	ns := tool.Namespace{Name: sanitize(c.name)}
+	ns := tool.Namespace{Name: toolname.Sanitize(c.name)}
 	if c.session == nil {
 		return ns
 	}

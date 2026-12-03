@@ -72,3 +72,35 @@ func TestNamespacesMergeNameAndClear(t *testing.T) {
 		t.Fatalf("second pass merged %v", merged)
 	}
 }
+
+func TestNamespacesSanitizeNames(t *testing.T) {
+	long := strings.Repeat("x", 70)
+	defs := []tool.Definition{
+		{Name: "a", DeferLoading: true, Namespace: tool.Namespace{Name: "Billing tools", Description: "Bills."}},
+		{Name: "b", DeferLoading: true, Namespace: tool.Namespace{Name: "Billing_tools"}}, // same once sanitized
+		{Name: "c", DeferLoading: true, Namespace: tool.Namespace{Name: "crm.v2", Description: "CRM."}},
+		{Name: "d", DeferLoading: true, Namespace: tool.Namespace{Name: long, Description: "Long."}},
+		{Name: "e", DeferLoading: true, Namespace: tool.Namespace{Name: "e", Description: "Named like a tool."}},
+		{Name: "e_tools", DeferLoading: true, Namespace: tool.Namespace{Name: "f", Description: "F."}},
+	}
+	out, merged := Namespaces(defs)
+	want := []string{"Billing_tools", "Billing_tools", "crm_v2", long[:64], "e_tools2", "f"}
+	for i, d := range out {
+		if d.Namespace.Name != want[i] {
+			t.Errorf("%s: %q, want %q", d.Name, d.Namespace.Name, want[i])
+		}
+	}
+	if out[1].Namespace.Description != "Bills." {
+		t.Errorf("merged description %q", out[1].Namespace.Description)
+	}
+	// "e" is a tool name and so is "e_tools", so the namespace becomes e_tools2.
+	if len(merged) != 0 {
+		t.Errorf("merged %v", merged)
+	}
+	again, _ := Namespaces(out)
+	for i := range out {
+		if again[i].Namespace != out[i].Namespace {
+			t.Errorf("not idempotent: %+v, then %+v", out[i].Namespace, again[i].Namespace)
+		}
+	}
+}
