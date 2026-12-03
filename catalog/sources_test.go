@@ -250,6 +250,18 @@ var claimSources = []claimSource{
 		support: llm.SupportSupported,
 	},
 	{
+		// "Tool retrieval is supported on the following models" (preview,
+		// Interactions API only; read 2026-12-02). Bind reports it
+		// unsupported on generateContent.
+		url: "https://ai.google.dev/gemini-api/docs/tool-retrieval#supported-models",
+		models: []string{
+			"gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen",
+			"gemini-4-argon", "gemini-3.8-flash", "gemini-3.6-flash",
+		},
+		feature: llm.FeatureToolSearch,
+		support: llm.SupportSupported,
+	},
+	{
 		// The max and xhigh rows name these models.
 		url:     anthropicEffort,
 		models:  claudeAdaptiveOnly,

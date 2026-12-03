@@ -1,0 +1,48 @@
+event: interaction.created
+data: {"interaction":{"object":"interaction","model":"gemini-3.8-flash"},"event_type":"interaction.created"}
+
+event: interaction.status_update
+data: {"status":"in_progress","event_type":"interaction.status_update"}
+
+event: step.start
+data: {"index":0,"step":{"id":"call_17202042471291799364","signature":"","type":"tool_search_call"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":0,"delta":{"signature":"CAISuwcBWNUHe2wZnyknWmRzqZK1RdH0IU9Fu7i3kh23R7QBlmepcyuk4FSyYHVoO51oO3Z4hq/7KPZLf6Yl4h3kW4iP/ayZaPLUK/nhAe2bO4iVzpLzuo+gOcopQAgHoHyIsWEYIAsUkGviFNXK8UXMQH2SIeh+IjUBYrVFNd+oarF0pDxF087vYlNMAEJCdz6q91CJysMz3EktVECL8iGzKlructJ/RH6KiDpgHXPcFWt11xD7hWGb7j8oOXYG/hmXgnVqzcsbY2N+f5s+33jIorNyhZ6xKBfVmlcshnmj/NbtBuxqRxDzC2rh1BB90dGF5buHzo7linoSC3m6SRYL1nfpdrvp3PlCO+JfxMGoQic/YTcor6SP9t4AKFcrt039lcSywavwz4OXqIe5rFRKVsST0TOxW0/nf+JMyK1BlgjiMiHRyZw5uEbCuT7rO9AOAzAtItfr6FyePamrdUgXXKPPKwh7d+Qk309l+puzlreK1y6qiuhsc8DJtEJ2Iz/1zILSHCzzyMYlGQvNEdIxVihpcr9V7SCvDBunwIKfopCW/13uvFn/JEH/n/e+rXwUh5c64R5ZFW8h/hP1HKfeUbrzW+HKOStY7t7UP3AVbKEklWyOSOnelhbtkXfZfs5yNEa5XhXoUwvdmOZEuoVgCfeEzhAXVB617vv3PJ8zH2NXd8NBhs2kd475Atp1ba6TkVZKjE1Iyv/E7hdqIIwZGW3hcPQg3sNISzA3O6tWSlhz8bysYYKu+r6O98c28N95RaD77QblCx666Tp6pq6i/v0Z7BR9WDWiVum2mSsm8inokY2TzPTlPFwkXbfEKRsvWI32X+87brusEQg9uKjgtdGIay7bZv8ffK3jFBCZcuvgogd9brB1u5DsXLTPP2xidnGuAAvkFIpCZ/E66+S/It0mxalq9aaeGoAU55uFn/wW+Vzqc5GXs4nWvpP4V20uDnWqeVFSYKfbdhx6okhIzZHsS6kGJPo4up+tqvOrKYEVuVJ4PXzKfSJpm+XUxJC9rGW9rqK3He56iXAGyT/lKxaxBWIQv++HAzC+1HhtKNoJhkbpaBeM8XYAopUjPwu49kVxIGvKr7TJeiwkMVu60GyZO9uf/Eti1MYCVyuH2LodmBA5X9zE5gNoTmKSHLg7j+KdNo+C0ggasB8+F+t3XcntE+xKrEZsv6mGkmCxVmrIQf8RtMciywx1OXFj1sT5onamYO7DEzXnldOp0+mP7AhOIxurGAi9+j/4wRnznySNq/oWbXeIcrsQ7tXN","type":"tool_search_call","arguments":{"function_names":["refund_order"]}},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":0,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":1,"step":{"call_id":"call_17202042471291799364","signature":"","type":"tool_search_result"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":1,"delta":{"signature":"CAISjQMBWNUHe1p6CddPgVIHwuWsti91Gs++l4c6iMxWO1ebDQkd5KDBGiRY5FXjUplBpJJGM2rWesq4HnJtgVrMzTK65dQ+Ccs976BCfFXApEC65uA+P0rMC2+M6BQgUKhdKymqKz1dZDfI5DpPPw7TMf16DNgt1v0txrPAON0nw/BdPSLA72/VnbiYy4POSP68NAKWWIyfzYR7kqyCqYKt4zkrXfkUBq5IcgKmjUcDyg3rKjoMoMFR23fI5TZryxZH9Sechvzp7Mlw6FtxNptBLciL0kegjkbgcXzV5ryNi3CVj7WLHdLI7+uSCrbVaJjAlYhUSXS/EAkIt8d8fO8OUm4msA5fPy89qDyIJqh9kcVu3yzOmW7SQy9X3A8ZHMrOkGeD/I3DuPvoBJYC84fooBHwy2/ecWG2kSleOYJsLAGUD2Tbv/HuBmIXYtA+Z32vjJhNqsdPkZJjL6cq7GXfp+MzOoHM+0ypeKd9LowTFR22yB8B4veoghlINgGU9xK7gpUcx8XY1+OICaYBO2Sy","type":"tool_search_result","result":[{"name":"default_api:refund_order","description":"Refund an order by ID.","parameters":{"properties":{"order_id":{"type":"string"}},"required":["order_id"],"type":"object"},"type":"function"}]},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":1,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":2,"step":{"type":"thought"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":2,"delta":{"signature":"EuACCt0CAVjVB3thJ1I1keFwk3zBwEVSf11ltnqsZuvK+ZFZ1k5dO/v3bYfE9pxzTCTUWQcvXCRMb0dBkRQQ+G1BpX+CAMK38+AlJ+4jDLMZCRidpmC6klVhcRzkU+kGQ5UxEO18gr+XwPf8NfRAtoHk5fmNqvXFDXoBZHFyWvx22qaTkiQbHVO8hJ67XGrPPF+1AdwZ80hPWDbnu6coy8i/0xwvjXL8eYi5dZR8bNm7DieryU1qv5g9TC4/Faaf8XR7DaZ8/5DNcPtof7y/535j/cF/pqdJmvE2thij1ncavM1gLgttG+Jlk95q4oatwwSn0rsVBlUAQtxpM7lF6wqB4rnHg8L+wfFGPIEVco3BuX5mfPlaYQA2YJjzzMH1aJyk0kvVyuNbVVs6qEGNJgZtnqIbFdQkShmxFQbe0pWdYlYRwQICKhV+CZPUsu1yNs/01u6M9lSNyJ8yrW2Cms8Pdw==","type":"thought_signature"},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":2,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":3,"step":{"id":"call_5082648234878799900","type":"function_call","name":"refund_order","arguments":{}},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":3,"delta":{"arguments":"{\"order_id\":\"A-17\"}","type":"arguments_delta"},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":3,"event_type":"step.stop"}
+
+event: interaction.completed
+data: {"interaction":{"status":"requires_action","usage":{"total_tokens":990,"total_input_tokens":282,"input_tokens_by_modality":[{"modality":"text","tokens":282}],"total_cached_tokens":0,"total_output_tokens":44,"total_tool_use_tokens":465,"tool_use_tokens_by_modality":[{"modality":"text","tokens":465}],"total_thought_tokens":199,"initial_input_tokens":282},"created":"2026-12-03T01:54:01Z","updated":"2026-12-03T01:54:01Z","service_tier":"standard","object":"interaction","model":"gemini-3.8-flash"},"event_type":"interaction.completed"}
+
+event: done
+data: [DONE]
+

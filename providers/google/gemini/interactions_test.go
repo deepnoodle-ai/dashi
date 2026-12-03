@@ -769,7 +769,7 @@ func TestInteractionsHandoffToOtherClients(t *testing.T) {
 	}
 }
 
-const unknownSteps = `{"object":"interaction","model":"gemini-4-hydrogen","status":"completed","steps":[{"type":"tool_search_call","id":"ts1","arguments":{"function_names":["get_weather"]},"signature":"s1"},{"type":"tool_search_result","call_id":"ts1","result":[{"type":"function","name":"get_weather"}],"signature":"s2"},{"type":"weird_step","payload":1},{"type":"model_output","content":[{"type":"text","text":"ok"}]}],"usage":{"total_input_tokens":3,"total_output_tokens":1}}`
+const unknownSteps = `{"object":"interaction","model":"gemini-4-hydrogen","status":"completed","steps":[{"type":"future_tool_call","id":"ts1","arguments":{"q":"x"},"signature":"s1"},{"type":"future_tool_result","call_id":"ts1","result":[{"type":"text","text":"y"}],"signature":"s2"},{"type":"weird_step","payload":1},{"type":"model_output","content":[{"type":"text","text":"ok"}]}],"usage":{"total_input_tokens":3,"total_output_tokens":1}}`
 
 func TestInteractionsUnknownSteps(t *testing.T) {
 	_, client := newInteractionsServer(t, 200, unknownSteps)
@@ -779,12 +779,12 @@ func TestInteractionsUnknownSteps(t *testing.T) {
 	}
 	parts := result.Message.Content
 	use, res := parts[0].ProviderToolUse, parts[1].ProviderToolResult
-	if use == nil || use.Name != "tool_search" || use.Type != "tool_search_call" ||
+	if use == nil || use.Name != "future_tool" || use.Type != "future_tool_call" ||
 		res == nil || res.CallID != "ts1" || parts[2].Kind != llm.ContentOpaque ||
 		parts[2].Opaque.Type != "weird_step" {
 		t.Fatalf("content = %+v", parts)
 	}
-	if result.Usage.Requests[llm.UnrecognizedMeter("tool_search_call")] != 1 {
+	if result.Usage.Requests[llm.UnrecognizedMeter("future_tool_call")] != 1 {
 		t.Fatalf("meters = %v", result.Usage.Requests)
 	}
 	history := []llm.Message{llm.UserMessage(llm.Text("hello")), result.Message, llm.UserMessage(llm.Text("more"))}

@@ -387,6 +387,19 @@ func TestToolSearchHoldsOnlyWhereToolsDefer(t *testing.T) {
 	if e.Capabilities.Features[llm.FeatureToolSearch] != llm.SupportSupported {
 		t.Fatal("Bind changed the entry")
 	}
+	// Gemini runs its tool search on Interactions only.
+	for _, tc := range []struct {
+		api, endpoint string
+		want          llm.Support
+	}{
+		{"google.interactions", "https://generativelanguage.googleapis.com/v1beta/interactions", llm.SupportSupported},
+		{"google.generate_content", "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", llm.SupportUnsupported},
+	} {
+		info, ok := Lookup(tc.api, tc.endpoint, "gemini-3.8-flash")
+		if !ok || info.Capabilities.Features[llm.FeatureToolSearch] != tc.want {
+			t.Fatalf("Lookup %s: %v %q", tc.api, ok, info.Capabilities.Features[llm.FeatureToolSearch])
+		}
+	}
 }
 
 func TestEntriesAreIndependentCopies(t *testing.T) {

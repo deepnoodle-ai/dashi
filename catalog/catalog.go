@@ -122,14 +122,15 @@ func (e Entry) Serves(served string) bool {
 // deferringAPIs lists the wire APIs that can send a tool deferred, which
 // the provider's own tool search needs. A model's tool search claim holds
 // only on these APIs.
-var deferringAPIs = []string{"anthropic.messages", "openai.responses"}
+var deferringAPIs = []string{"anthropic.messages", "openai.responses", "google.interactions"}
 
 // CanDeferTools reports whether api can send a tool deferred for the
 // provider's own tool search. On any other API, Bind reports
 // llm.FeatureToolSearch unsupported whatever the entry says, and provider
 // clients do the same for application-supplied model knowledge. A model
 // served by both OpenAI APIs thus runs the provider's search on Responses
-// and Dashi's on Chat Completions.
+// and Dashi's on Chat Completions; a Gemini model, on Interactions and on
+// generateContent.
 func CanDeferTools(api string) bool {
 	return slices.Contains(deferringAPIs, api)
 }
