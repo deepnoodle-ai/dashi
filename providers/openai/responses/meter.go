@@ -246,7 +246,8 @@ func (wire codec) itemRequests(
 
 // isProviderToolItem reports whether decodeItem treats an item type as
 // provider tool work. It must list every type decodeItem routes to its
-// provider tool decoders.
+// provider tool decoders, except tool search: OpenAI documents no per-call
+// fee for it, only the tokens of the tools it loads.
 func isProviderToolItem(itemType string) bool {
 	switch itemType {
 	case "web_search_call", "x_search_call", "file_search_call",

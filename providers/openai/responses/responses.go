@@ -130,6 +130,7 @@ func New(config Config) (*Client, error) {
 		public,
 		"OPENAI_API_KEY",
 	)
+	client.CanDefer = canDefer
 	return &Client{client: client}, nil
 }
 
@@ -190,7 +191,18 @@ func (p *Client) Prepare(
 			return llm.Request{}, wire.unsupported("%v", err)
 		}
 	}
-	r, changes, err := providercontent.Adapt(r, wire.origin)
+	// Tools that cannot be deferred go in full; a deferred tool left
+	// means the request offers OpenAI's hosted tool search.
+	r = p.client.FitDeferLoading(r)
+	var searchTool string
+	if slices.ContainsFunc(r.Tools, deferred) {
+		searchTool = toolSearchTool
+	}
+	r, changes, err := providercontent.Adapt(
+		r,
+		wire.origin,
+		providercontent.AdaptOptions{ToolSearchTool: searchTool},
+	)
 	if err != nil {
 		return llm.Request{}, err
 	}
@@ -310,16 +322,22 @@ func (p *Client) Prepare(
 			)
 		}
 		// Explicit non-strict mode preserves the caller's schema unchanged.
-		defs = append(
-			defs,
-			map[string]any{
-				"type":        "function",
-				"name":        d.Name,
-				"description": d.Description,
-				"parameters":  d.Schema,
-				"strict":      false,
-			},
-		)
+		def := map[string]any{
+			"type":        "function",
+			"name":        d.Name,
+			"description": d.Description,
+			"parameters":  d.Schema,
+			"strict":      false,
+		}
+		if d.DeferLoading {
+			// The model sees the name and description; the parameters
+			// load when its tool search finds the tool.
+			def["defer_loading"] = true
+		}
+		defs = append(defs, def)
+	}
+	if slices.ContainsFunc(r.Tools, deferred) {
+		defs = append(defs, map[string]any{"type": "tool_search"})
 	}
 	if len(defs) > 0 {
 		body["tools"] = defs
@@ -951,8 +969,15 @@ func (wire codec) decodeWithPartial(raw []byte, requested llm.ModelRef, partial 
 	if stop == "max_output_tokens" {
 		stop = "max_tokens"
 	}
+	// Hosted tool search sends its call and output with no call_id; each
+	// output answers the oldest search call no output has answered yet.
+	var searchCalls []string
 	for i, item := range v.Output {
-		cs, err := wire.decodeItem(item)
+		searchCall := ""
+		if len(searchCalls) > 0 {
+			searchCall = searchCalls[0]
+		}
+		cs, err := wire.decodeOutputItem(item, searchCall)
 		if err != nil {
 			return r, providerhttp.Protocol(wire.origin.Provider, err)
 		}
@@ -963,6 +988,16 @@ func (wire codec) decodeWithPartial(raw []byte, requested llm.ModelRef, partial 
 				}
 				if c.Opaque != nil {
 					c.Opaque.Partial = true
+				}
+			}
+		}
+		for _, c := range cs {
+			switch {
+			case c.ProviderToolUse != nil && c.ProviderToolUse.Type == "tool_search_call":
+				searchCalls = append(searchCalls, c.ProviderToolUse.ID)
+			case c.ProviderToolResult != nil && c.ProviderToolResult.Type == "tool_search_output":
+				if j := slices.Index(searchCalls, c.ProviderToolResult.CallID); j >= 0 {
+					searchCalls = slices.Delete(searchCalls, j, j+1)
 				}
 			}
 		}
@@ -1013,6 +1048,12 @@ func (wire codec) decodeWithPartial(raw []byte, requested llm.ModelRef, partial 
 // them. Function calls whose arguments are not valid JSON become partial
 // opaque content so they can never be executed. Unknown items stay opaque.
 func (wire codec) decodeItem(raw json.RawMessage) ([]llm.Content, error) {
+	return wire.decodeOutputItem(raw, "")
+}
+
+// decodeOutputItem is decodeItem with searchCall, the ID of an earlier
+// tool search call in the same response that no output has answered yet.
+func (wire codec) decodeOutputItem(raw json.RawMessage, searchCall string) ([]llm.Content, error) {
 	var v struct{ Type string }
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return nil, err
@@ -1071,6 +1112,10 @@ func (wire codec) decodeItem(raw json.RawMessage) ([]llm.Content, error) {
 		return wire.decodeProviderToolItem(raw, replay)
 	case "mcp_approval_request":
 		return wire.decodeProviderToolApproval(raw, replay)
+	case "tool_search_call":
+		return wire.decodeToolSearchCall(raw, replay)
+	case "tool_search_output":
+		return wire.decodeToolSearchOutput(raw, replay, searchCall)
 	case "message":
 		var message struct{ Content []json.RawMessage }
 		if err := json.Unmarshal(raw, &message); err != nil {

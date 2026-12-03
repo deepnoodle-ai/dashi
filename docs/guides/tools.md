@@ -80,7 +80,8 @@ sends the same request as before.
 | Destination | `ToolSearch` |
 |---|---|
 | Anthropic Messages: Claude 4.5 and later on the public endpoint (the catalog marks `llm.FeatureToolSearch`) | `provider`: Anthropic's tool search |
-| Every other destination: OpenAI Responses (a later release), Chat Completions, Mistral, OpenRouter, DeepInfra, Ollama, Grok, Meta, Bedrock, Gemini | `dashi`: the `dashi_search_tools` tool |
+| OpenAI Responses: GPT-5.4 and later on the public endpoint, except `gpt-5.4-nano` and `gpt-5.5-pro` (the catalog marks `llm.FeatureToolSearch`) | `provider`: OpenAI's hosted tool search |
+| Every other destination: Chat Completions (also for those GPT models), Mistral, OpenRouter, DeepInfra, Ollama, Grok, Meta, Bedrock, Gemini | `dashi`: the `dashi_search_tools` tool |
 
 On Anthropic, deferred tools go with `defer_loading`, and Dashi adds the
 search tool. The variant is a client setting; the zero value is BM25
@@ -110,6 +111,16 @@ never called, beside a connector, is still taken as the connector's. A gateway w
 `llm.FeatureToolSearch` in `messages.Config.Unsupported`. `messages.NewMCPTool` with `DeferLoading` defers the server's
 tools through the connector's `default_config`. Other provider tools go in
 full with a warning.
+
+On OpenAI Responses, deferred function tools go with `defer_loading`, and
+Dashi adds `{"type":"tool_search"}`; the search runs on OpenAI's side. Its
+`tool_search_call` and `tool_search_output` items show as provider tool
+activity, and the output's `LoadedTools` load the tools. Replay follows the
+same keep-or-drop rule. OpenAI defers only a function's parameters: the
+model still sees each deferred tool's name and description. Short tools
+therefore save almost nothing, and tools with large schemas save the most
+(see `docs/dev/live-tests.md`). Provider tools, including `NewMCPTool`, go
+in full with a warning; namespaces are not built.
 
 `dashi_search_tools` (`dashi.SearchToolsTool`) lists every deferred
 tool, loaded or not, in toolset order. It takes `query` or `names`. A query ranks deferred

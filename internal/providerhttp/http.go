@@ -54,6 +54,7 @@ type Client struct {
 	// CanDefer reports whether this API can send a tool deferred for the
 	// provider's own tool search. Nil means it can defer none: every
 	// deferred tool goes in full and DeferLoadingIgnoredTools names it.
+	// It is set exactly when catalog.CanDeferTools(API) is true.
 	CanDefer func(tool.Definition) bool
 	scope    string
 	models   map[string]llm.ModelInfo
@@ -146,11 +147,23 @@ func (c Client) Origin(model string) content.Origin {
 // Configured knowledge wins; otherwise the catalog supplies documented facts
 // when it covers this exact API and endpoint, so known models on public
 // endpoints get limits and prices without application setup.
+//
+// An API that cannot defer tools (catalog.CanDeferTools) has no provider
+// tool search, so it reports llm.FeatureToolSearch unsupported whatever
+// configured knowledge says; catalog knowledge is already bound that way.
 func (c Client) ModelInfo(model string) (llm.ModelInfo, bool) {
-	if info, ok := c.models[model]; ok {
-		return info.Clone(), true
+	info, ok := c.models[model]
+	if ok {
+		info = info.Clone()
+	} else {
+		info, ok = catalog.Lookup(c.API, c.Endpoint, model)
 	}
-	return catalog.Lookup(c.API, c.Endpoint, model)
+	if !catalog.CanDeferTools(c.API) {
+		if _, listed := info.Capabilities.Features[llm.FeatureToolSearch]; listed {
+			info.Capabilities.Features[llm.FeatureToolSearch] = llm.SupportUnsupported
+		}
+	}
+	return info, ok
 }
 
 // Policy reports the resolved capability policy, for provider rules that Fit

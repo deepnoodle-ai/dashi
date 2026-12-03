@@ -362,6 +362,33 @@ func TestBindScopesEntryToCallerEndpoint(t *testing.T) {
 	}
 }
 
+func TestToolSearchHoldsOnlyWhereToolsDefer(t *testing.T) {
+	e, ok := Find("openai", "gpt-5.4")
+	if !ok || e.Capabilities.Features[llm.FeatureToolSearch] != llm.SupportSupported {
+		t.Fatal("gpt-5.4 should claim tool search")
+	}
+	for _, tc := range []struct {
+		api, endpoint string
+		want          llm.Support
+	}{
+		{"openai.responses", "https://api.openai.com/v1/responses", llm.SupportSupported},
+		{"openai.completions", "https://api.openai.com/v1/chat/completions", llm.SupportUnsupported},
+	} {
+		info, ok := Lookup(tc.api, tc.endpoint, e.Model)
+		if !ok || info.Capabilities.Features[llm.FeatureToolSearch] != tc.want {
+			t.Fatalf("Lookup %s: %v %q", tc.api, ok, info.Capabilities.Features[llm.FeatureToolSearch])
+		}
+		bound, err := e.Bind(tc.api, "https://proxy.example.test")
+		if err != nil || bound.Capabilities.Features[llm.FeatureToolSearch] != tc.want {
+			t.Fatalf("Bind %s: %v %q", tc.api, err, bound.Capabilities.Features[llm.FeatureToolSearch])
+		}
+	}
+	// Binding leaves the entry's own claim alone.
+	if e.Capabilities.Features[llm.FeatureToolSearch] != llm.SupportSupported {
+		t.Fatal("Bind changed the entry")
+	}
+}
+
 func TestEntriesAreIndependentCopies(t *testing.T) {
 	e, _ := Find("anthropic", "claude-sonnet-5")
 	e.APIs[0] = "changed"

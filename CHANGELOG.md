@@ -17,6 +17,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Anthropic tool search:** Claude models run tool search themselves, with
   `defer_loading` and `messages.Config.ToolSearchVariant` (BM25 or regex);
   the MCP connector defers too. Adapters report `DeferLoadingIgnoredTools`.
+- **OpenAI tool search:** GPT-5.4 and later on Responses run hosted tool
+  search over deferred functions (`defer_loading`, `tool_search`); Chat
+  Completions, Grok, and Meta keep Dashi's search.
 
 ### Fixed
 

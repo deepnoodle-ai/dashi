@@ -1,6 +1,7 @@
 package providers_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/deepnoodle-ai/dashi"
+	"github.com/deepnoodle-ai/dashi/catalog"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/providers/anthropic/messages"
 	"github.com/deepnoodle-ai/dashi/providers/deepinfra"
@@ -316,5 +318,284 @@ func TestDeferLoadingIgnoredForDirectCallers(t *testing.T) {
 	if got := req.Snapshot().DeferLoadingIgnoredTools; !slices.Equal(got, []string{"refund"}) ||
 		strings.Contains(string(req.Body()), "defer_loading") {
 		t.Fatalf("ignored %v body %s", got, req.Body())
+	}
+}
+
+// openAISearchClient is a Responses client at endpoint whose model
+// "fixture" has OpenAI's tool search.
+func openAISearchClient(t *testing.T, endpoint string) *responses.Client {
+	return newResponses(t, responses.Config{
+		Provider: "openai", APIKey: "test", Endpoint: endpoint,
+		Models: map[string]llm.ModelInfo{"fixture": {
+			Capabilities: llm.Capabilities{Features: map[llm.Feature]llm.Support{
+				llm.FeatureText: llm.SupportSupported, llm.FeatureTools: llm.SupportSupported,
+				llm.FeatureMaxTokens: llm.SupportSupported, llm.FeatureToolSearch: llm.SupportSupported,
+			}},
+			Evidence: llm.ModelEvidence{
+				Model: "fixture", API: responses.API, Endpoint: endpoint, Owner: "test",
+				Source: "tool search fixture", Method: llm.EvidenceFixture,
+				QualifiedAt: time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC),
+			},
+		}},
+	})
+}
+
+// fixtureSearchTools offers shop_hours in full and the fixtures' six
+// tools deferred; ran collects the tools that ran.
+func fixtureSearchTools(t *testing.T, ran *[]string) tool.Toolset {
+	type args struct {
+		Value string `json:"value"`
+	}
+	var deferred tool.List
+	for _, name := range []string{"get_weather", "get_rate", "refund_order", "track_order", "list_coupons", "get_stock"} {
+		f, err := tool.Func(name, name+" tool.", func(_ context.Context, call tool.Call, _ args) (tool.Outcome, error) {
+			*ran = append(*ran, call.Name)
+			return tool.Succeeded("Sunny."), nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		deferred = append(deferred, f)
+	}
+	hours, _ := tool.Func("shop_hours", "Opening hours.", func(context.Context, tool.Call, args) (tool.Outcome, error) {
+		return tool.Succeeded("9 to 5."), nil
+	})
+	return tool.Join(tool.List{hours}, tool.DeferLoading(deferred))
+}
+
+// omissions counts the provider tool activity the Turn's model calls
+// dropped.
+func omissions(turn dashi.Turn) int {
+	n := 0
+	for _, s := range turn.Steps {
+		if s.Kind == dashi.StepModelCallStarted {
+			for _, c := range s.Model.ContentChanges {
+				if c.Action == llm.ContentChangeOmitProviderToolActivity {
+					n++
+				}
+			}
+		}
+	}
+	return n
+}
+
+// OpenAI runs tool search itself for a model marked with it: the request
+// defers tools and offers tool_search, the recorded search (testdata,
+// gpt-6-luna, 2026-12-02) loads get_weather, which runs, the next call
+// replays the search items, and a later Turn on Anthropic (Dashi search)
+// keeps get_weather in full and drops the search.
+func TestOpenAIProviderToolSearchRunsAndHandsOff(t *testing.T) {
+	fixture, err := os.ReadFile("openai/responses/testdata/tool-search.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent []string
+	server := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		sent = append(sent, string(body))
+		switch {
+		case strings.Contains(r.URL.Path, "messages"):
+			io.WriteString(w, messagesOK)
+		case len(sent) == 1:
+			w.Write(fixture)
+		default:
+			io.WriteString(w, responsesOK)
+		}
+	})
+	var ran []string
+	tools := fixtureSearchTools(t, &ran)
+	gpt := openAISearchClient(t, server.URL+"/v1/responses")
+	out, err := (&dashi.Runner{Client: gpt, Tools: tools}).Run(t.Context(), dashi.Turn{}, dashi.Start{
+		Agent: dashi.Agent{Model: "fixture"},
+		Input: []llm.Message{llm.UserMessage(llm.Text("weather in Paris?"))},
+	})
+	if err != nil || out.Stop.Kind != dashi.StopCompleted {
+		t.Fatalf("stop=%+v err=%v", out.Stop, err)
+	}
+	var starts []*dashi.ModelFact
+	for _, s := range out.Turn.Steps {
+		if s.Kind == dashi.StepModelCallStarted {
+			starts = append(starts, s.Model)
+		}
+	}
+	loaded := []string{"get_weather"}
+	if len(starts) != 2 || starts[0].ToolSearch != dashi.ToolSearchModeProvider ||
+		!slices.Equal(starts[1].LoadedTools, loaded) || !slices.Equal(ran, loaded) {
+		t.Fatalf("starts=%d ran=%v", len(starts), ran)
+	}
+	for _, want := range []string{`"defer_loading":true`, `{"type":"tool_search"}`} {
+		if !strings.Contains(sent[0], want) {
+			t.Fatalf("first request lacks %s: %s", want, sent[0])
+		}
+	}
+	for _, want := range []string{`"tsc_03480815957c2514016b10a2a0646887d29583151d998711bf"`, `"tool_search_output"`} {
+		if !strings.Contains(sent[1], want) {
+			t.Fatalf("second request dropped the search (%s): %s", want, sent[1])
+		}
+	}
+
+	history, err := dashi.TurnMessages(out.Turn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claude := newMessages(t, messages.Config{Provider: "anthropic", APIKey: "test", Endpoint: server.URL + "/v1/messages", CapabilityPolicy: llm.CapabilityAdjust})
+	next, err := (&dashi.Runner{Client: claude, Tools: tools}).Run(t.Context(), dashi.Turn{}, dashi.Start{
+		Agent:   dashi.Agent{Model: "requested"},
+		History: history,
+		Input:   []llm.Message{llm.UserMessage(llm.Text("and in Rome?"))},
+	})
+	if err != nil || next.Stop.Kind != dashi.StopCompleted {
+		t.Fatalf("handoff stop=%+v err=%v", next.Stop, err)
+	}
+	body := sent[len(sent)-1]
+	if strings.Contains(body, "tsc_") || strings.Contains(body, "tool_search") ||
+		strings.Contains(body, "defer_loading") || !strings.Contains(body, `"name":"get_weather"`) ||
+		!strings.Contains(body, dashi.SearchToolsTool) {
+		t.Fatalf("handoff body %s", body)
+	}
+	if n := omissions(next.Turn); n != 2 {
+		t.Fatalf("handoff recorded %d omissions, want the search pair", n)
+	}
+}
+
+// A Turn whose Anthropic search loaded tools continues on OpenAI with its
+// own tool search: the Anthropic blocks drop, the tools they loaded go in
+// full, and the rest stay deferred behind tool_search.
+func TestAnthropicToolSearchHandsOffToOpenAIToolSearch(t *testing.T) {
+	fixture, err := os.ReadFile("anthropic/messages/testdata/tool-search-bm25.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent []string
+	server := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		sent = append(sent, string(body))
+		switch {
+		case strings.Contains(r.URL.Path, "responses"):
+			io.WriteString(w, responsesOK)
+		case len(sent) == 1:
+			w.Write(fixture)
+		default:
+			io.WriteString(w, messagesOK)
+		}
+	})
+	endpoint := server.URL + "/v1/messages"
+	claude := newMessages(t, messages.Config{
+		Provider: "anthropic", APIKey: "test", Endpoint: endpoint,
+		Models: map[string]llm.ModelInfo{"fixture": {
+			Capabilities: llm.Capabilities{Features: map[llm.Feature]llm.Support{
+				llm.FeatureText: llm.SupportSupported, llm.FeatureTools: llm.SupportSupported,
+				llm.FeatureMaxTokens: llm.SupportSupported, llm.FeatureToolSearch: llm.SupportSupported,
+			}},
+			Evidence: llm.ModelEvidence{
+				Model: "fixture", API: messages.API, Endpoint: endpoint, Owner: "test",
+				Source: "tool search fixture", Method: llm.EvidenceFixture,
+				QualifiedAt: time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC),
+			},
+		}},
+	})
+	var ran []string
+	tools := fixtureSearchTools(t, &ran)
+	out, err := (&dashi.Runner{Client: claude, Tools: tools}).Run(t.Context(), dashi.Turn{}, dashi.Start{
+		Agent: dashi.Agent{Model: "fixture"},
+		Input: []llm.Message{llm.UserMessage(llm.Text("weather in Paris?"))},
+	})
+	if err != nil || out.Stop.Kind != dashi.StopCompleted {
+		t.Fatalf("stop=%+v err=%v", out.Stop, err)
+	}
+	history, err := dashi.TurnMessages(out.Turn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gpt := openAISearchClient(t, server.URL+"/v1/responses")
+	next, err := (&dashi.Runner{Client: gpt, Tools: tools}).Run(t.Context(), dashi.Turn{}, dashi.Start{
+		Agent:   dashi.Agent{Model: "fixture"},
+		History: history,
+		Input:   []llm.Message{llm.UserMessage(llm.Text("and in Rome?"))},
+	})
+	if err != nil || next.Stop.Kind != dashi.StopCompleted {
+		t.Fatalf("handoff stop=%+v err=%v", next.Stop, err)
+	}
+	var body struct {
+		Tools []struct {
+			Type         string `json:"type"`
+			Name         string `json:"name"`
+			DeferLoading bool   `json:"defer_loading"`
+		} `json:"tools"`
+	}
+	raw := sent[len(sent)-1]
+	if err := json.Unmarshal([]byte(raw), &body); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, w := range body.Tools {
+		name := cmp.Or(w.Name, w.Type)
+		if w.DeferLoading {
+			name += "(deferred)"
+		}
+		names = append(names, name)
+	}
+	// The Anthropic search loaded five tools; get_rate was not loaded.
+	want := "shop_hours,get_rate(deferred),get_weather,refund_order,list_coupons,get_stock,track_order,tool_search"
+	if got := strings.Join(names, ","); got != want || strings.Contains(raw, "srvtoolu_") {
+		t.Fatalf("handoff tools %s, want %s; body %s", got, want, raw)
+	}
+	if n := omissions(next.Turn); n != 2 {
+		t.Fatalf("handoff recorded %d omissions, want the search pair", n)
+	}
+}
+
+// Only OpenAI Responses runs OpenAI's tool search. The same model on Chat
+// Completions, and Grok and Meta on the Responses format, run Dashi's.
+func TestToolSearchSupportByAPI(t *testing.T) {
+	support := func(c llm.Client, model string) llm.Support {
+		info, ok := c.ModelInfo(model)
+		if !ok {
+			t.Fatalf("%s %s unknown", c.Provider(), model)
+		}
+		return info.Capabilities.Features[llm.FeatureToolSearch]
+	}
+	gpt := newResponses(t, responses.Config{APIKey: "test"})
+	chat, err := completions.New(completions.Config{APIKey: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := support(gpt, "gpt-5.4"); s != llm.SupportSupported {
+		t.Fatalf("responses gpt-5.4: %q", s)
+	}
+	if s := support(chat, "gpt-5.4"); s != llm.SupportUnsupported {
+		t.Fatalf("completions gpt-5.4: %q", s)
+	}
+	// Configured knowledge cannot claim it on Chat Completions either.
+	const proxy = "https://proxy.example.test/v1/chat/completions"
+	entry, _ := catalog.Find("openai", "gpt-5.4")
+	bound, err := entry.Bind(responses.API, proxy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound.Evidence.API = completions.API
+	proxied, err := completions.New(completions.Config{
+		Provider: "proxy", APIKey: "test", Endpoint: proxy,
+		Models: map[string]llm.ModelInfo{"gpt-5.4": bound},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := support(proxied, "gpt-5.4"); s != llm.SupportUnsupported {
+		t.Fatalf("configured completions gpt-5.4: %q", s)
+	}
+	xai, err := grok.New(grok.Config{APIKey: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	muse, err := meta.New(meta.Config{APIKey: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := support(xai, "grok-4.7"); s == llm.SupportSupported {
+		t.Fatalf("grok: %q", s)
+	}
+	if s := support(muse, "muse-spark-1.3"); s == llm.SupportSupported {
+		t.Fatalf("meta: %q", s)
 	}
 }
