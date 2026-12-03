@@ -1,7 +1,7 @@
 # Run Gemini agents on the Interactions API
 
 Status: In review\
-PRD PR: #417  Implementation PR: TBD  Updated: 2026-12-02\
+PRD PR: #417  Implementation PR: #429  Updated: 2026-12-02\
 Spec: [design/gemini-interactions-chat.md](../design/gemini-interactions-chat.md)
 
 ## Problem
@@ -94,7 +94,9 @@ owns history; replay and edit rules are in
       if the live check needs it; the turn does not fail.
 - [ ] A session continues from Interactions to another provider the same
       way. An unknown step that is not tool activity (UC-5) blocks the
-      handoff: Prepare fails with an error that names the step type.
+      handoff: Prepare fails with an error that names the step type. Text
+      with citations, as in Google Search answers, also blocks it until
+      issue #426 is fixed.
 - [ ] A host replays a recorded Turn and gets the same facts.
 
 ### UC-3: Reasoning and structured output
@@ -212,7 +214,8 @@ ends); `StructuredOutput` (the output validates against the schema);
 `LiveErrorReasons` (the context-window probe gets the same reason);
 `MultiTurnReplay`, new (three turns with a tool call, reasoning, and
 Google Search; no 400); `ForeignHistory`, new (a session with tool calls
-from `gemini.New` continues on Interactions; no 400). Spend on both
+from `gemini.New` continues on Interactions, and an open tool call from
+Interactions continues on `gemini.New`; no 400). Spend on both
 clients uses the same catalog prices. `gemini.New`'s tests pass
 unchanged.
 

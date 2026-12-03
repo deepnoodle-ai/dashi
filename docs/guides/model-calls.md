@@ -123,7 +123,7 @@ Local fixtures do not imply live qualification. See
 The `catalog` package documents known models at public endpoints: context
 window, output limit, reasoning efforts, temperature support, and a dated
 list-price sheet. Clients for Anthropic, OpenAI (Responses and Chat
-Completions), the Gemini API, xAI, Meta, and Mistral use it when
+Completions), the Gemini API (both clients), xAI, Meta, and Mistral use it when
 `Config.Models` has no entry for the model, so known limits are fitted with
 warnings without setup. Its evidence uses the `documentation` method; an entry
 in `Config.Models` replaces it. Custom endpoints, Vertex, Ollama, OpenRouter,
@@ -136,6 +136,25 @@ with `catalog.Find` and `Entry.Bind` to adopt one. See the
 `dashi.Runner` uses when a turn's agent names none, and
 `catalog.Small(provider)` names an inexpensive one for examples and tests
 (false where the catalog names none).
+
+## Gemini on the Interactions API
+
+`gemini.NewInteractions` is a second Gemini client, on Google's Interactions
+API (`client.API()` is `google.interactions`). Choose it for features Google
+ships only there; `gemini.New` (generateContent) serves everything else and
+stays the CLI default. Switching is one change:
+
+```go
+client, err := gemini.NewInteractions(gemini.InteractionsConfig{}) // was gemini.New(gemini.Config{})
+```
+
+Every request is stateless: `store:false` with the whole history, each model
+step sent back as Google returned it. Interactions has no temperature or
+reasoning token budget, so temperature is omitted and a budget becomes a
+thinking level, each recorded as an adjustment. Native `OutputSchema` is
+refused, as on generateContent. The default endpoint is the beta (`/v1beta`)
+route, which tool retrieval needs; set `Endpoint` for `/v1`. It takes an API key;
+Vertex AI support comes later.
 
 ## Clients and keys
 

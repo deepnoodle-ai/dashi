@@ -40,7 +40,8 @@ other.
 - `providers/openai/completions`: Chat Completions format.
 - `providers/openai/images`: OpenAI image generation and editing.
 - `providers/google/gemini`: Gemini API and Vertex GenerateContent via Google's
-  Go SDK. This is a separate module; add it with
+  Go SDK (`gemini.New`), and Gemini chat on the Interactions API with raw
+  HTTP (`gemini.NewInteractions`). This is a separate module; add it with
   `go get github.com/deepnoodle-ai/dashi/providers/google/gemini`.
 - `providers/bedrock`: Amazon Bedrock's OpenAI-compatible Responses endpoint,
   authenticated with a Bedrock API key or AWS SigV4 through the AWS SDK. This

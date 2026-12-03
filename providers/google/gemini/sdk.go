@@ -3,6 +3,7 @@ package gemini
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,7 +32,11 @@ func sdkArguments(
 		Tools             []*genai.Tool     `json:"tools"`
 		ToolConfig        *genai.ToolConfig `json:"toolConfig"`
 	}
-	if err := json.Unmarshal(body, &request); err != nil {
+	// The SDK types a signature as base64 bytes, and Google's literal skip
+	// value is not standard base64. The typed copy gets an encoded stand-in;
+	// the frozen body, which is what the SDK sends, keeps the literal value.
+	typed := bytes.ReplaceAll(body, skipSignatureJSON, skipSignatureBase64JSON)
+	if err := json.Unmarshal(typed, &request); err != nil {
 		return nil, nil, err
 	}
 	config := &genai.GenerateContentConfig{
@@ -55,6 +60,12 @@ func sdkArguments(
 	}
 	return request.Contents, config, nil
 }
+
+var (
+	skipSignatureJSON       = []byte(`"thoughtSignature":"` + skipSignature + `"`)
+	skipSignatureBase64JSON = []byte(`"thoughtSignature":"` +
+		base64.StdEncoding.EncodeToString([]byte(skipSignature)) + `"`)
+)
 
 // sdkEndpoint pins the URL grammar that the SDK generates. A custom endpoint
 // must use the same model path; otherwise a prepared origin could name a

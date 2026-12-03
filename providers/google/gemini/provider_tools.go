@@ -176,3 +176,57 @@ func decodeFileSearchOptions(
 	}
 	return nil
 }
+
+// providerTool encodes a Google-run tool for the Interactions API. The
+// constructors above record API; Interactions accepts those tools too, and
+// a tool that only Interactions knows records InteractionsAPI.
+func (wire interactionsCodec) providerTool(
+	definition tool.Definition,
+) (map[string]any, error) {
+	spec := definition.ProviderTool
+	if !boundTo(spec, wire.origin.Provider) ||
+		(spec.API != API && spec.API != InteractionsAPI) {
+		return nil, wire.unsupported(
+			"provider tool %q requires its own destination",
+			definition.Name,
+		)
+	}
+	switch spec.Type {
+	case "googleSearch":
+		if definition.Name != "google_search" || len(spec.Options) > 0 {
+			return nil, wire.unsupported("google search requires no options")
+		}
+		return map[string]any{"type": "google_search"}, nil
+	case "urlContext":
+		if definition.Name != "url_context" || len(spec.Options) > 0 {
+			return nil, wire.unsupported("url context requires no options")
+		}
+		return map[string]any{"type": "url_context"}, nil
+	case "codeExecution":
+		if definition.Name != "code_execution" || len(spec.Options) > 0 {
+			return nil, wire.unsupported("code execution requires no options")
+		}
+		return map[string]any{"type": "code_execution"}, nil
+	case "fileSearch":
+		if definition.Name != "file_search" {
+			return nil, wire.unsupported("file search requires name file_search")
+		}
+		var options FileSearchToolOptions
+		if err := decodeFileSearchOptions(spec.Options, &options); err != nil ||
+			len(options.StoreNames) == 0 || options.TopK < 0 {
+			return nil, wire.unsupported("file search requires valid stores and top K")
+		}
+		config := map[string]any{
+			"type":                    "file_search",
+			"file_search_store_names": options.StoreNames,
+		}
+		if options.TopK > 0 {
+			config["top_k"] = options.TopK
+		}
+		if options.MetadataFilter != "" {
+			config["metadata_filter"] = options.MetadataFilter
+		}
+		return config, nil
+	}
+	return nil, wire.unsupported("provider tool type %q", spec.Type)
+}

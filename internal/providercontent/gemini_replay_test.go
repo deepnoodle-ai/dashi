@@ -194,7 +194,7 @@ func geminiToolReplay(id, raw string, origin content.Origin) llm.Input {
 	return llm.Input{Messages: messages}
 }
 
-func TestAdaptGeminiReplayRejectsForeignDestination(t *testing.T) {
+func TestAdaptGeminiReplayMovesToAnotherDestination(t *testing.T) {
 	source := content.Origin{
 		Provider: "google",
 		API:      "google.generate_content",
@@ -202,13 +202,31 @@ func TestAdaptGeminiReplayRejectsForeignDestination(t *testing.T) {
 	}
 	target := source
 	target.Model = "target"
-	input := geminiToolReplay(
-		"call-1",
-		`{"functionCall":{"id":"call-1","name":"lookup","args":{}}}`,
-		source,
-	)
-	if _, _, err := Adapt(input, target); err == nil {
-		t.Fatal("foreign Gemini replay was accepted for stripping")
+	for _, tc := range []struct {
+		raw  string
+		fail bool
+	}{
+		{raw: `{"functionCall":{"id":"call-1","name":"lookup","args":{}}}`},
+		{raw: `{"functionCall":{"id":"call-1","name":"lookup","args":{}},"thoughtSignature":"c2ln"}`},
+		{raw: `{"functionCall":{"id":"call-1","name":"lookup","args":{},"extra":1}}`, fail: true},
+		{raw: `{"functionCall":{"id":"call-1","name":"lookup","args":{}},"extra":1}`, fail: true},
+	} {
+		input := geminiToolReplay("call-1", tc.raw, source)
+		out, changes, err := Adapt(input, target)
+		if tc.fail {
+			if err == nil {
+				t.Fatalf("%s: unfamiliar shape moved", tc.raw)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("%s: %v", tc.raw, err)
+		}
+		call := out.Messages[0].Content[0]
+		if call.Replay != nil || len(changes) != 1 ||
+			changes[0].Action != llm.ContentChangeStripReplay {
+			t.Fatalf("%s: replay=%v changes=%+v", tc.raw, call.Replay, changes)
+		}
 	}
 }
 

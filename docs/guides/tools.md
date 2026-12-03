@@ -333,4 +333,6 @@ A provider tool is bound to one configured destination, named by the client's
 empty for the default destination and set it for one with a custom name. An
 empty `Provider` on a Gemini tool without options, such as Google Search, also
 works with a Vertex client that uses the default provider name; a client with
-a custom name needs `Provider` set.
+a custom name needs `Provider` set. The Gemini tools work on both `gemini.New`
+and `gemini.NewInteractions`; on Interactions their calls and results record
+as provider tool use and result, with the same meters.

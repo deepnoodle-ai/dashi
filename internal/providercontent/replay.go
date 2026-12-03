@@ -28,6 +28,9 @@ func checkReplay(c, original llm.Content, role llm.Role, foreign bool) error {
 	if o.Origin.API == "google.generate_content" {
 		return checkGeminiReplay(c, original, foreign)
 	}
+	if o.Origin.API == interactionsAPI {
+		return checkInteractionsReplay(c, original, foreign)
+	}
 	fields, metadata, err := replayFields(o)
 	if err != nil {
 		return err
@@ -198,6 +201,9 @@ func checkReasoningReplay(c llm.Content) error {
 	}
 	if o.Origin.API == "google.generate_content" {
 		return checkGeminiReasoningReplay(o)
+	}
+	if o.Origin.API == interactionsAPI {
+		return checkInteractionsReasoningReplay(o)
 	}
 	fields, metadata, err := replayFields(o)
 	if err != nil || metadata != nil || stringField(

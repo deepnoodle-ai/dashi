@@ -12,8 +12,13 @@ import (
 // allowed (M)." for context, and phrases such as "Unable to process input
 // image" for media. Media phrases apply only when the request carried media,
 // which is also why the request payload size limit is attributed to media.
+// The Interactions API sends the same messages with the code
+// "invalid_request" instead of the status INVALID_ARGUMENT.
 func errorReason(r providerhttp.Rejection) llm.ErrorReason {
 	if r.Type != "" && r.Type != "INVALID_ARGUMENT" {
+		return ""
+	}
+	if r.Code != "" && r.Code != "invalid_request" {
 		return ""
 	}
 	if r.Status != 0 && r.Status != 400 && r.Status != 413 {
