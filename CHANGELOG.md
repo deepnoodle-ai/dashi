@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-03
+
 ### Added
 
 - **Gemini structured output:** `gemini.New` and `gemini.NewInteractions`
