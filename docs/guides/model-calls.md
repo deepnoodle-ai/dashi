@@ -319,14 +319,14 @@ conversions and stored-record changes.
 Anthropic binds each signed thinking block to the system prompt, tools, and
 earlier messages before it. When compaction or a new tool changes them, its
 prefix check fails the request with a 400, and every later call with it.
-Messages requests that send thinking therefore set
+Messages requests to the Claude API that send thinking therefore set
 `thinking.block_binding.prefix_mismatch_behavior` to `drop_block`, with its
 beta header: the API drops the stale thinking and answers, at the cost of
 that reasoning and a prompt cache miss from the first dropped block. Set
 `messages.Config.PrefixMismatchBehavior` to `PrefixMismatchBehaviorError` to
 get the 400 instead, or `PrefixMismatchBehaviorModelDefault` to send nothing.
-List `messages.FeatureThinkingBindingControls` in `Config.Unsupported` for a
-compatible destination without the beta. A request without `Reasoning` sends
+A custom endpoint, which may reject the beta, gets the setting only when
+`PrefixMismatchBehavior` names one. A request without `Reasoning` sends
 no thinking object, so no setting, yet Claude Opus 5.5, Sonnet 5.5, Haiku 5.5,
 Fable 5.1+, and Mythos 5.1+ think by default: set `Reasoning` on those models
 when the history can change.

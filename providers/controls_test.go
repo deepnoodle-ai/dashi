@@ -123,15 +123,13 @@ func TestPrepareControlsMatchDispatchedBytes(t *testing.T) {
 					if tc.name == "anthropic" {
 						want["max_tokens"] = float64(limit)
 						if r.Settings.Reasoning != nil {
-							binding := map[string]any{"prefix_mismatch_behavior": "drop_block"}
 							if r.Settings.Reasoning.BudgetTokens > 0 {
 								want["thinking"] = map[string]any{
 									"type":          "enabled",
 									"budget_tokens": float64(2048),
-									"block_binding": binding,
 								}
 							} else {
-								want["thinking"] = map[string]any{"type": "adaptive", "block_binding": binding}
+								want["thinking"] = map[string]any{"type": "adaptive"}
 								want["output_config"] = map[string]any{"effort": "low"}
 							}
 						}

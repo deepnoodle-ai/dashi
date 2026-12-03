@@ -155,8 +155,10 @@ with `PrefixMismatchBehaviorError` the API returned the 400 "The block is
 bound to a different conversation ... The `system` prompt differs", which
 shows the setting and beta header arrived; with the default (`drop_block`) it
 answered. Raw probes the same day: `block_binding` with the beta was accepted
-under adaptive thinking on Haiku 5.5, Opus 5, and Sonnet 4.6, and under budget
-thinking on Haiku 4.5 and Sonnet 4.6. Haiku 5.5 thought with no `thinking`
+under adaptive thinking on Fable 5.1, Opus 5.5, Sonnet 5.5, Haiku 5.5, Opus 5,
+Sonnet 5, Opus 4.8, Opus 4.7, and Sonnet 4.6, and under budget thinking on
+Opus 4.6, Opus 4.5, Sonnet 4.6, and Haiku 4.5. Sonnet 4.5, still in the
+catalog, was retired on 2026-11-30. Haiku 5.5 thought with no `thinking`
 parameter, so such calls send no binding. The fixture
 `providers/anthropic/messages/testdata/thinking-signed.json` is a recorded
 Haiku 5.5 reply with signed thinking.

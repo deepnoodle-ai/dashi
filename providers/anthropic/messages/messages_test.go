@@ -451,16 +451,17 @@ func TestBlockBindingConfig(t *testing.T) {
 		{"error", Config{PrefixMismatchBehavior: PrefixMismatchBehaviorError}, "error"},
 		{"model default", Config{PrefixMismatchBehavior: PrefixMismatchBehaviorModelDefault}, ""},
 		{"unsupported", Config{Unsupported: []llm.Feature{FeatureThinkingBindingControls}}, ""},
-		{"custom endpoint", Config{Provider: "proxy", Endpoint: proxy}, "drop_block"},
+		// A compatible destination may reject the beta, so it gets the
+		// setting only when asked, under either policy.
+		{"custom endpoint", Config{Provider: "proxy", Endpoint: proxy}, ""},
 		{"custom endpoint strict", Config{
 			Provider:         "proxy",
 			Endpoint:         proxy,
 			CapabilityPolicy: llm.CapabilityStrict,
 		}, ""},
-		{"custom endpoint strict explicit", Config{
+		{"custom endpoint explicit", Config{
 			Provider:               "proxy",
 			Endpoint:               proxy,
-			CapabilityPolicy:       llm.CapabilityStrict,
 			PrefixMismatchBehavior: PrefixMismatchBehaviorDropBlock,
 		}, "drop_block"},
 	} {

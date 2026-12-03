@@ -91,11 +91,10 @@ type Config struct {
 	// sends thinking, with the thinking-binding-controls beta header. It
 	// says what Anthropic does with a thinking block sent back after the
 	// system prompt, tools, or an earlier message changed, as compaction
-	// or a new tool does. The zero value is PrefixMismatchBehaviorDropBlock,
-	// so a changed history does not fail every later request with a 400.
-	// A destination that lists FeatureThinkingBindingControls in
-	// Unsupported, or a custom endpoint under CapabilityStrict, gets no
-	// setting by default.
+	// or a new tool does. On the public endpoint the zero value is
+	// PrefixMismatchBehaviorDropBlock, so a changed history does not fail
+	// every later request with a 400. A custom endpoint, which may reject
+	// the beta, gets no setting unless one is chosen here.
 	PrefixMismatchBehavior PrefixMismatchBehavior
 }
 
@@ -222,14 +221,15 @@ func New(config Config) (*Client, error) {
 }
 
 // blockBinding resolves Config.PrefixMismatchBehavior to the value sent with
-// thinking, or empty for none. The default drops failing blocks wherever the
-// beta is expected to work; an explicit choice is sent as asked, and is an
+// thinking, or empty for none. The default drops failing blocks on the public
+// endpoint only: a compatible destination may reject the beta, so it gets the
+// setting only when asked. An explicit choice is sent as asked, and is an
 // error only beside Unsupported, which says the destination rejects it.
 func blockBinding(config Config, custom bool) (PrefixMismatchBehavior, error) {
 	unsupported := slices.Contains(config.Unsupported, FeatureThinkingBindingControls)
 	switch config.PrefixMismatchBehavior {
 	case "":
-		if unsupported || (custom && config.CapabilityPolicy == llm.CapabilityStrict) {
+		if unsupported || custom {
 			return "", nil
 		}
 		return PrefixMismatchBehaviorDropBlock, nil
