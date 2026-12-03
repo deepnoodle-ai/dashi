@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/url"
+	"regexp"
 
 	"github.com/deepnoodle-ai/dashi/tool"
 )
@@ -74,6 +76,65 @@ func NewFileSearchTool(options FileSearchToolOptions) (tool.Tool, error) {
 	return newProviderTool(options.Provider, "file_search", "fileSearch", raw), nil
 }
 
+// MCPToolOptions names one remote MCP server for NewMCPTool.
+type MCPToolOptions struct {
+	// Provider names the configured destination; empty means "google".
+	// Vertex AI refuses remote MCP, so a Vertex client refuses this tool.
+	Provider string `json:"-"`
+	// Name labels the server in tool steps. Google requires lowercase
+	// snake_case, such as "weather_service".
+	Name string `json:"name"`
+	// URL is the server's public HTTPS endpoint, without credentials, query,
+	// or fragment. The server must speak Streamable HTTP.
+	URL string `json:"url"`
+	// AllowedTools restricts the server's tools the model may call; empty
+	// allows all of them.
+	AllowedTools []string `json:"allowed_tools,omitempty"`
+}
+
+// NewMCPTool lets the model call the tools of a remote MCP server; Google
+// connects to the server and runs each call. It works only on
+// NewInteractions on the Gemini API, sends no authentication, and is never
+// deferred behind tool search: a deferred copy goes in full with a warning.
+// No Dashi hook sees the calls before Google runs them; use AllowedTools to
+// leave out tools that change data, or Dashi's mcp package to approve each
+// call.
+func NewMCPTool(options MCPToolOptions) (tool.Tool, error) {
+	if err := validateMCPTool(options); err != nil {
+		return tool.Tool{}, err
+	}
+	raw, err := json.Marshal(options)
+	if err != nil {
+		return tool.Tool{}, err
+	}
+	t := newProviderTool(options.Provider, "mcp:"+options.Name, mcpServerType, raw)
+	t.Definition.ProviderTool.API = InteractionsAPI
+	return t, nil
+}
+
+// mcpServerType is the Interactions wire name of the remote MCP tool.
+const mcpServerType = "mcp_server"
+
+// mcpServerName is Google's rule for server names: a 400 answers any other.
+var mcpServerName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+
+func validateMCPTool(options MCPToolOptions) error {
+	if !mcpServerName.MatchString(options.Name) {
+		return errors.New("gemini: mcp server name must be lowercase snake_case, such as weather_service")
+	}
+	u, err := url.Parse(options.URL)
+	if err != nil || u.Scheme != "https" || u.Host == "" ||
+		u.User != nil || u.Fragment != "" || u.RawQuery != "" {
+		return errors.New("gemini: mcp server requires an HTTPS URL without credentials or query")
+	}
+	for _, name := range options.AllowedTools {
+		if name == "" {
+			return errors.New("gemini: mcp allowed tool names cannot be empty")
+		}
+	}
+	return nil
+}
+
 func newProviderTool(
 	provider string,
 	name string,
@@ -123,6 +184,12 @@ func (wire codec) providerTool(
 	definition tool.Definition,
 ) (map[string]any, error) {
 	spec := definition.ProviderTool
+	if spec.API == InteractionsAPI && boundTo(spec, wire.origin.Provider) {
+		return nil, wire.unsupported(
+			"provider tool %q needs gemini.NewInteractions",
+			definition.Name,
+		)
+	}
 	if !boundTo(spec, wire.origin.Provider) || spec.API != API {
 		return nil, wire.unsupported(
 			"provider tool %q requires its own destination",
@@ -166,13 +233,18 @@ func decodeFileSearchOptions(
 	raw json.RawMessage,
 	out *FileSearchToolOptions,
 ) error {
+	return decodeStrict(raw, out)
+}
+
+// decodeStrict decodes exactly one options object with no unknown fields.
+func decodeStrict(raw json.RawMessage, out any) error {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(out); err != nil {
 		return err
 	}
 	if err := decoder.Decode(new(any)); err != io.EOF {
-		return errors.New("gemini: file search requires one options object")
+		return errors.New("gemini: provider tool options require one object")
 	}
 	return nil
 }
@@ -184,6 +256,10 @@ func (wire interactionsCodec) providerTool(
 	definition tool.Definition,
 ) (map[string]any, error) {
 	spec := definition.ProviderTool
+	if spec.Type == mcpServerType && wire.vertex {
+		// Vertex answers mcp_server with a 400 (checked 2026-12-03).
+		return nil, wire.unsupported("remote MCP tool %q runs on the Gemini API only, not Vertex AI", definition.Name)
+	}
 	if !boundTo(spec, wire.origin.Provider) ||
 		(spec.API != API && spec.API != InteractionsAPI) {
 		return nil, wire.unsupported(
@@ -225,6 +301,24 @@ func (wire interactionsCodec) providerTool(
 		}
 		if options.MetadataFilter != "" {
 			config["metadata_filter"] = options.MetadataFilter
+		}
+		return config, nil
+	case mcpServerType:
+		var options MCPToolOptions
+		if err := decodeStrict(spec.Options, &options); err != nil ||
+			validateMCPTool(options) != nil || definition.Name != "mcp:"+options.Name {
+			return nil, wire.unsupported("mcp server tool requires options from gemini.NewMCPTool")
+		}
+		config := map[string]any{
+			"type": mcpServerType,
+			"name": options.Name,
+			"url":  options.URL,
+		}
+		if len(options.AllowedTools) > 0 {
+			config["allowed_tools"] = []any{map[string]any{
+				"mode":  "auto",
+				"tools": options.AllowedTools,
+			}}
 		}
 		return config, nil
 	}

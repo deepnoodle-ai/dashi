@@ -320,6 +320,11 @@ func (wire interactionsCodec) decodeToolUse(raw json.RawMessage, replay *llm.Opa
 	if name == "" {
 		name = strings.TrimSuffix(replay.Type, "_call")
 	}
+	// Google names a remote MCP tool "server:tool"; ServerName keeps the
+	// server, so Name is the tool's own name, as on other providers.
+	if step.ServerName != "" {
+		name = cmp.Or(strings.TrimPrefix(name, step.ServerName+":"), name)
+	}
 	use := llm.ProviderToolUse{
 		ID:         step.ID,
 		Name:       name,
@@ -349,11 +354,16 @@ func (wire interactionsCodec) decodeToolResult(raw json.RawMessage, replay *llm.
 	if json.Unmarshal(raw, &step) != nil {
 		return opaque
 	}
+	// A remote MCP result is an object holding its own is_error and text.
+	var object struct {
+		IsError bool `json:"is_error"`
+	}
+	_ = json.Unmarshal(step.Result, &object)
 	result := llm.ProviderToolResult{
 		CallID:  step.CallID,
 		Type:    replay.Type,
 		Origin:  wire.origin,
-		IsError: step.IsError,
+		IsError: step.IsError || object.IsError,
 		Output:  toolResultText(step.Result),
 	}
 	if toolsearch.ResultType(replay.Type) {
@@ -365,8 +375,9 @@ func (wire interactionsCodec) decodeToolResult(raw json.RawMessage, replay *llm.
 	return []llm.Content{{Kind: llm.ContentProviderToolResult, ProviderToolResult: &result, Replay: replay}}
 }
 
-// toolResultText returns a tool result's text: a string result, or the text
-// blocks of a content list.
+// toolResultText returns a tool result's text: a string result, the text
+// blocks of a content list, or the "result" string of a remote MCP result
+// object.
 func toolResultText(raw json.RawMessage) []content.Block {
 	var text string
 	if json.Unmarshal(raw, &text) == nil {
@@ -374,6 +385,12 @@ func toolResultText(raw json.RawMessage) []content.Block {
 			return nil
 		}
 		return []content.Block{content.TextBlock(text)}
+	}
+	var object struct {
+		Result json.RawMessage `json:"result"`
+	}
+	if json.Unmarshal(raw, &object) == nil && len(object.Result) > 0 {
+		return toolResultText(object.Result)
 	}
 	var items []struct {
 		Type string `json:"type"`

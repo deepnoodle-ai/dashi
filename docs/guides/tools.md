@@ -449,3 +449,11 @@ works with a Vertex client that uses the default provider name; a client with
 a custom name needs `Provider` set. The Gemini tools work on both `gemini.New`
 and `gemini.NewInteractions`; on Interactions their calls and results record
 as provider tool use and result, with the same meters.
+
+The remote MCP tools (`messages.NewMCPTool`, `responses.NewMCPTool`,
+`gemini.NewMCPTool`) let the provider call a public MCP server's tools. They
+send no authentication. `gemini.NewMCPTool` works only on
+`gemini.NewInteractions` on the Gemini API: `gemini.New` and Vertex AI refuse
+it before sending. Its calls record as provider tool use with `Name` the
+remote tool and `ServerName` the server; Google bills them as tool-use input
+tokens. See [MCP servers](mcp.md#provider-run-servers).

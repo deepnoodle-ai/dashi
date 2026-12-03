@@ -131,6 +131,24 @@ Anthropic's server-side connector defers the same way: set `DeferLoading`
 on the tool from `messages.NewMCPTool`, or wrap it in `tool.DeferLoading`,
 and Dashi sends `default_config.defer_loading`.
 
+## Provider-run servers
+
+Claude, OpenAI, and Gemini Interactions models can also call a public MCP
+server themselves: the provider connects and runs each call.
+
+```go
+deepwiki, err := gemini.NewMCPTool(gemini.MCPToolOptions{
+    Name:         "deepwiki", // lowercase snake_case
+    URL:          "https://mcp.deepwiki.com/mcp",
+    AllowedTools: []string{"ask_question"},
+})
+```
+
+Use these when the server is public and needs no token. Use this package
+when the server is private, needs authentication, or runs locally, or when
+a `BeforeTool` hook must approve each call: no hook sees a provider-run
+call. `AllowedTools` leaves out tools that change data.
+
 ## Approve calls
 
 MCP tool calls pass the same `BeforeTool` hooks as every other tool. The

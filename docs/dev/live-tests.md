@@ -588,3 +588,20 @@ probed and runs Dashi's search. On 2026-12-02,
 passed: every call recorded mode `dashi`, the model called
 `dashi_search_tools`, which loaded `get_weather`, then called it and
 answered. Three small paid calls.
+
+## Gemini remote MCP
+
+`TestLiveInteractionsMCP` in `providers/google/gemini` (`DASHI_LIVE_TEST=1`)
+passed on 2026-12-03 with `gemini-4-hydrogen` and DeepWiki's public server
+(`https://mcp.deepwiki.com/mcp`, `AllowedTools` set). A streamed Turn called
+`ask_wiki_question` (`ServerName` `deepwiki`) and answered; a blocking Turn on
+the same history replayed Google's MCP steps (no 400) and called it again.
+About four small calls; one earlier try hit a 504 from Google
+(`deadline_exceeded`) on the second Turn and passed on retry. Raw probes the
+same day: `gemini-2.5-flash`, `gemini-3.8-flash`, and `gemini-4-hydrogen` all
+ran Google's demo server; a server name with `-` returns 400 ("must be
+lowercase and snake case"); `allowed_tools [{mode:"auto", tools}]` restricts
+the tools; replaying `structured_content` without a `$ref` returns 200. Vertex
+Interactions (`global`) answered `mcp_server` with 400 "Request contains an
+invalid argument", with and without `allowed_tools`, so the client refuses
+the tool there.

@@ -83,6 +83,8 @@ type InteractionsClient struct {
 	// location records a Vertex region sent to its multi-region, so every
 	// request warns about it; nil otherwise.
 	location *llm.Adjustment
+	// vertex reports a Vertex AI destination.
+	vertex bool
 }
 
 var _ llm.Client = (*InteractionsClient)(nil)
@@ -182,7 +184,7 @@ func NewInteractions(config InteractionsConfig) (*InteractionsClient, error) {
 	if !config.Vertex {
 		client.CanDefer = canDeferInteractions
 	}
-	p := &InteractionsClient{client: client, location: location}
+	p := &InteractionsClient{client: client, location: location, vertex: config.Vertex}
 	if config.Vertex && config.Client == nil {
 		p.auth = newVertexAuth()
 	}
@@ -268,7 +270,7 @@ func (p *InteractionsClient) Prepare(
 	ctx context.Context,
 	input llm.Input,
 ) (llm.Request, error) {
-	wire := interactionsCodec{origin: p.client.Origin(input.Model)}
+	wire := interactionsCodec{origin: p.client.Origin(input.Model), vertex: p.vertex}
 	if err := ctx.Err(); err != nil {
 		return llm.Request{}, err
 	}

@@ -166,7 +166,8 @@ track adds only the request side (`tool_search`, `defer_loading`).
 
 - Remote MCP (`mcp_server`): replaying Google's MCP result returns 400
   (python-genai#3313), Google says Gemini 3 lacks it, and Dashi's `mcp`
-  package runs MCP servers locally.
+  package runs MCP servers locally. Both reasons later changed:
+  [remote MCP PRD](gemini-remote-mcp.md).
 - Vertex express mode (API key on Vertex): `gemini.New` refuses it too.
 - Stored interactions, `previous_interaction_id`, background runs, long
   output past the 65,536-token cap, managed agents (Deep Research);

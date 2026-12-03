@@ -179,7 +179,7 @@ last. `tool_search_call` decodes as `ProviderToolUse` named
 `ProviderToolResult` with `LoadedTools` from `result[].name` minus
 Google's `default_api:` prefix (live); both replay unchanged with their
 signatures. `usage.total_tool_use_tokens` is input. Provider tools go in
-full (Dashi sends no `mcp_server`). Vertex: Google documents no tool
+full, `gemini.NewMCPTool` too (#415). Vertex: Google documents no tool
 search, so the client reports the feature unsupported and Dashi search
 runs.
 
