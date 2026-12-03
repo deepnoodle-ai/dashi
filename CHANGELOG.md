@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Tool search cache:** in provider mode a deferred tool the model calls
   directly stays deferred on the wire, so the prompt cache is not reset
   mid-turn.
+- **Tool search hide beside a connector:** a tool a search loaded and a hook
+  hid later in the same Turn no longer makes Anthropic reject the next call
+  when a deferred MCP connector is offered.
 
 ## [0.26.0] - 2026-12-03
 

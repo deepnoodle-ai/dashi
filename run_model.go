@@ -208,6 +208,14 @@ func (r *runtime) modelPurpose(s *replayState, purpose ModelPurpose, plan *Conte
 		search = r.applyToolSearch(&input, defs, loaded)
 		defs = search.offered
 		budgetWarnings = append(budgetWarnings, search.warnings...)
+		if search.mode == ToolSearchModeProvider && len(loaded) > 0 && len(s.modelOrder) > 0 {
+			// The replay rule for provider search reads loaded-tools
+			// messages to tell a function tool from an MCP connector's.
+			// The history's message holds only earlier Turns' loads, so
+			// the input ends with this Turn's set, which keeps a tool
+			// loaded and then hidden here (#434). Preparation drops it.
+			input.Messages = append(input.Messages, llm.LoadedToolsMessage(loaded))
+		}
 	}
 	if purpose == "" && len(s.OutputSchema) > 0 {
 		if err := validateOutputToolChoice(input.Settings); err != nil {
