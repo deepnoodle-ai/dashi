@@ -342,7 +342,8 @@ parameter (`ModelInfo` `ReasoningByDefault`), so a request to one without
 `Reasoning` sends `{"type": "adaptive"}`, which they do anyway, to carry the
 setting. Each response lists the blocks the API dropped, and the result
 reports them as a `messages.WarningThinkingDropped` warning naming each
-block's place in the sent body and the reason. Dropping on every call means
+block's place in the sent body and the reason; a Turn records it in the
+`model_call_finished` step's `Result.Warnings`. Dropping on every call means
 code keeps changing the system prompt or tools: fix that rather than lose the
 reasoning and cache each time.
 

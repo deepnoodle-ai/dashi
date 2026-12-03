@@ -11,11 +11,14 @@ import (
 // WarningThinkingDropped means Anthropic dropped thinking blocks the request
 // sent back, because they failed a binding check, and answered without them.
 // The model lost that reasoning, and the prompt cache missed from the first
-// dropped block on. The message names the blocks by their place in the sent
-// body and gives Anthropic's reason. The reason prefix_binding_mismatch means
-// the system prompt, tools, or an earlier message changed after the model
-// wrote the block; when it repeats on every call, code keeps changing them.
-// See Config.PrefixMismatchBehavior.
+// dropped block on. One warning is reported per reason. Its message starts
+// with Anthropic's reason and a colon, so a host can tell the reasons apart,
+// then names the blocks by their place in the request body as sent (a path
+// such as messages.1.content.0, where system messages are not counted).
+// The reason prefix_binding_mismatch means the system prompt, tools, or an
+// earlier message changed after the model wrote the block; when it repeats
+// on every call, code keeps changing them. model_binding_mismatch follows a
+// model switch and is expected. See Config.PrefixMismatchBehavior.
 const WarningThinkingDropped llm.WarningCode = "thinking_dropped"
 
 // inputTransformation is one entry of a response's input_transformations

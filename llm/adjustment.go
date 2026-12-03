@@ -169,8 +169,11 @@ const (
 )
 
 // Warning describes something the caller asked for that was not sent as
-// asked. It is a view of the recorded Adjustment, flattened so an
-// application can surface it without decoding raw setting values.
+// asked. It is a view of the recorded Adjustment or ContentChange, flattened
+// so an application can surface it without decoding raw setting values. A
+// warning in Result.Warnings after the request's own comes from the response
+// instead: input the provider changed before the model read it, which no
+// Adjustment records.
 type Warning struct {
 	// Code identifies the kind of warning.
 	Code WarningCode `json:"code"`

@@ -447,29 +447,58 @@ func TestBlockBindingOmittedWithoutThinking(t *testing.T) {
 // uses anyway, to carry the binding. It sends no effort, so the model's
 // default effort applies. With no binding to send, nothing is added.
 func TestBlockBindingSentWithDefaultThinking(t *testing.T) {
-	send := func(config Config) (map[string]any, string, string) {
-		client, beta, body := bindingClient(t, config)
-		_, err := llm.Generate(t.Context(), client, llm.Input{
-			Model:    "claude-haiku-5-5",
-			Messages: []llm.Message{llm.UserMessage(llm.Text("hi"))},
-			Settings: llm.Settings{MaxTokens: 4000},
-		}, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return sentThinking(t, *body), *beta, *body
-	}
-	thinking, beta, body := send(Config{})
+	thinking, beta, body := sendModel(t, Config{}, "claude-haiku-5-5", nil)
 	binding, _ := thinking["block_binding"].(map[string]any)
 	if len(thinking) != 2 || thinking["type"] != "adaptive" ||
 		binding["prefix_mismatch_behavior"] != "drop_block" ||
 		beta != betaThinkingBindingControls || strings.Contains(body, "output_config") {
 		t.Fatalf("beta = %q, body = %s", beta, body)
 	}
-	thinking, beta, body = send(Config{PrefixMismatchBehavior: PrefixMismatchBehaviorModelDefault})
+	thinking, beta, body = sendModel(t,
+		Config{PrefixMismatchBehavior: PrefixMismatchBehaviorModelDefault}, "claude-haiku-5-5", nil)
 	if thinking != nil || beta != "" {
 		t.Fatalf("model default: beta = %q, body = %s", beta, body)
 	}
+	// A model the catalog does not know might not think by default, so it
+	// never gets thinking turned on.
+	thinking, beta, body = sendModel(t, Config{}, "claude-future-9", nil)
+	if thinking != nil || beta != "" {
+		t.Fatalf("unknown model: beta = %q, body = %s", beta, body)
+	}
+	// A temperature, which the API rejects beside thinking, keeps it off,
+	// here on a model whose knowledge accepts both.
+	info := haikuEvidence("https://api.anthropic.com/v1/messages")
+	haiku := info["claude-haiku-5-5"]
+	haiku.Capabilities.ReasoningByDefault = true
+	haiku.Capabilities.Features[llm.FeatureTemperature] = llm.SupportSupported
+	info["claude-haiku-5-5"] = haiku
+	temperature := 0.5
+	thinking, beta, body = sendModel(t,
+		Config{Models: info, CapabilityPolicy: llm.CapabilityStrict}, "claude-haiku-5-5", &temperature)
+	if thinking != nil || beta != "" || !strings.Contains(body, `"temperature":0.5`) {
+		t.Fatalf("temperature: beta = %q, body = %s", beta, body)
+	}
+}
+
+// sendModel sends "hi" to model with no Reasoning and returns the thinking
+// object, beta header, and body sent.
+func sendModel(
+	t *testing.T,
+	config Config,
+	model string,
+	temperature *float64,
+) (map[string]any, string, string) {
+	t.Helper()
+	client, beta, body := bindingClient(t, config)
+	_, err := llm.Generate(t.Context(), client, llm.Input{
+		Model:    model,
+		Messages: []llm.Message{llm.UserMessage(llm.Text("hi"))},
+		Settings: llm.Settings{MaxTokens: 4000, Temperature: temperature},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sentThinking(t, *body), *beta, *body
 }
 
 func TestBlockBindingConfig(t *testing.T) {
