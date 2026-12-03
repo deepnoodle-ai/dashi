@@ -147,7 +147,8 @@ deepwiki, err := gemini.NewMCPTool(gemini.MCPToolOptions{
 Use these when the server is public and needs no token. Use this package
 when the server is private, needs authentication, or runs locally, or when
 a `BeforeTool` hook must approve each call: no hook sees a provider-run
-call. `AllowedTools` leaves out tools that change data.
+call. List only read-only tools in `AllowedTools`; Google runs every call it
+permits.
 
 ## Approve calls
 

@@ -96,9 +96,9 @@ type MCPToolOptions struct {
 // connects to the server and runs each call. It works only on
 // NewInteractions on the Gemini API, sends no authentication, and is never
 // deferred behind tool search: a deferred copy goes in full with a warning.
-// No Dashi hook sees the calls before Google runs them; use AllowedTools to
-// leave out tools that change data, or Dashi's mcp package to approve each
-// call.
+// No Dashi hook sees the calls before Google runs them: list only
+// read-only tools in AllowedTools, or use Dashi's mcp package to approve
+// each call.
 func NewMCPTool(options MCPToolOptions) (tool.Tool, error) {
 	if err := validateMCPTool(options); err != nil {
 		return tool.Tool{}, err
@@ -184,7 +184,7 @@ func (wire codec) providerTool(
 	definition tool.Definition,
 ) (map[string]any, error) {
 	spec := definition.ProviderTool
-	if spec.API == InteractionsAPI && boundTo(spec, wire.origin.Provider) {
+	if spec.API == InteractionsAPI {
 		return nil, wire.unsupported(
 			"provider tool %q needs gemini.NewInteractions",
 			definition.Name,

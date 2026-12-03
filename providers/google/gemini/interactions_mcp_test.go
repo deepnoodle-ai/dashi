@@ -124,6 +124,9 @@ func TestInteractionsMCPActivity(t *testing.T) {
 				}
 			}
 		}
+		if result.Usage == nil || len(result.Usage.Requests) != 0 {
+			t.Fatalf("%s: usage = %+v, want no meters", tc.fixture, result.Usage)
+		}
 		if uses == 0 || uses != outcomes || result.Message.Text() == "" {
 			t.Fatalf("%s: uses=%d results=%d text=%q", tc.fixture, uses, outcomes, result.Message.Text())
 		}
@@ -198,5 +201,43 @@ func TestInteractionsMCPToolIsNotDeferred(t *testing.T) {
 	}
 	if got := request.Snapshot().DeferLoadingIgnoredTools; !slices.Equal(got, []string{"mcp:weather_service"}) {
 		t.Fatalf("ignored = %v", got)
+	}
+}
+
+// A tool that returns structured content leaves result without text; the
+// text comes from call_tool_result_json.
+func TestInteractionsMCPResultTextFromCallToolResult(t *testing.T) {
+	fixture := `{"status":"completed","object":"interaction","model":"m","steps":[` +
+		`{"type":"mcp_server_tool_call","id":"c1","name":"weather_service:get_weather","server_name":"weather_service","arguments":{"city":"Paris"}},` +
+		`{"type":"mcp_server_tool_result","call_id":"c1","name":"weather_service:get_weather","server_name":"weather_service","result":{"call_tool_result_json":"{\"content\":[{\"type\":\"text\",\"text\":\"18 C\"}],\"structuredContent\":{\"temp_c\":18}}","structured_content":{"temp_c":18}}},` +
+		`{"type":"model_output","content":[{"type":"text","text":"It is 18 C."}]}]}`
+	_, client := newInteractionsServer(t, 200, fixture)
+	input := hello("gemini-4-hydrogen", false)
+	input.Tools = []tool.Definition{weatherServer(t, gemini.MCPToolOptions{})}
+	result, _, err := interactionsCall(t, client, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range result.Message.Content {
+		if r := part.ProviderToolResult; r != nil {
+			if r.IsError || len(r.Output) != 1 || r.Output[0].Text.Text != "18 C" {
+				t.Fatalf("result = %+v", r)
+			}
+			return
+		}
+	}
+	t.Fatal("no provider tool result")
+}
+
+// A Vertex gemini.New client also names NewInteractions.
+func TestGenerateContentVertexRefusesMCPTool(t *testing.T) {
+	client, err := gemini.New(gemini.Config{Vertex: true, Project: "p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := hello("gemini-4-hydrogen", false)
+	input.Tools = []tool.Definition{weatherServer(t, gemini.MCPToolOptions{})}
+	if _, err := client.Prepare(t.Context(), input); err == nil || !strings.Contains(err.Error(), "NewInteractions") {
+		t.Fatalf("err = %v", err)
 	}
 }

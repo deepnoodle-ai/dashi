@@ -376,8 +376,8 @@ func (wire interactionsCodec) decodeToolResult(raw json.RawMessage, replay *llm.
 }
 
 // toolResultText returns a tool result's text: a string result, the text
-// blocks of a content list, or the "result" string of a remote MCP result
-// object.
+// blocks of a content list, or the text of a remote MCP result object: its
+// "result", else the content of its call_tool_result_json.
 func toolResultText(raw json.RawMessage) []content.Block {
 	var text string
 	if json.Unmarshal(raw, &text) == nil {
@@ -387,10 +387,21 @@ func toolResultText(raw json.RawMessage) []content.Block {
 		return []content.Block{content.TextBlock(text)}
 	}
 	var object struct {
-		Result json.RawMessage `json:"result"`
+		Result     json.RawMessage `json:"result"`
+		ToolResult string          `json:"call_tool_result_json"`
 	}
-	if json.Unmarshal(raw, &object) == nil && len(object.Result) > 0 {
-		return toolResultText(object.Result)
+	if json.Unmarshal(raw, &object) == nil {
+		if out := toolResultText(object.Result); len(out) > 0 {
+			return out
+		}
+		// The MCP CallToolResult holds the text when result does not, as
+		// for a tool that returns structured content.
+		var call struct {
+			Content json.RawMessage `json:"content"`
+		}
+		if object.ToolResult != "" && json.Unmarshal([]byte(object.ToolResult), &call) == nil {
+			return toolResultText(call.Content)
+		}
 	}
 	var items []struct {
 		Type string `json:"type"`
