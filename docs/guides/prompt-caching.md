@@ -86,12 +86,13 @@ the number of 5-to-60-minute pauses the token lives through:
 | Default (5 minutes, with or without `StableTTL`) | 1.25 | 2.5 | 5.0 |
 | `TTL: time.Hour` | 2.0 | 2.0 | 2.0 |
 
-`TTL: time.Hour` costs less once history tokens live through about 0.6
-such pauses on average (1.25 x (p + 1) = 2.0); reads cost 0.1x either way. A chat that pauses
-between most user messages should set it; a chat that never pauses should
-not. There is no middle setting: a 1-hour point inside history that a
-5-minute entry already covers writes nothing, so it cannot keep the history
-on its own (see [design/prompt-cache.md](../../design/prompt-cache.md#alternatives-considered)).
+`TTL: time.Hour` costs less once history tokens live through about 0.6 such
+pauses on average (1.25 x (p + 1) = 2.0); reads cost 0.1x either way. A chat
+that pauses between most user messages should set it; a chat that never pauses
+should not. There is no middle setting: a 1-hour point inside history that a
+5-minute entry already covers writes nothing, so it cannot keep the history on
+its own (see
+[design/prompt-cache.md](../../design/prompt-cache.md#alternatives-considered)).
 
 OpenAI, from GPT-5.6, bills 30-minute writes at 1.25x input and 12-hour
 writes at 2.5x. `CacheCreation12hInputTokens` and `CacheWrite12h` work the
