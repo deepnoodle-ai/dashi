@@ -64,6 +64,10 @@ type Usage struct {
 	// written with a one-hour lifetime; the rest used the default lifetime.
 	// It is a subset, not an additional bucket.
 	CacheCreation1hInputTokens int `json:"cache_creation_1h_input_tokens,omitempty"`
+	// CacheCreation12hInputTokens is the part of CacheCreationInputTokens
+	// written with a 12-hour lifetime, as OpenAI reports from GPT-5.6. Like
+	// CacheCreation1hInputTokens it is a subset, not an additional bucket.
+	CacheCreation12hInputTokens int `json:"cache_creation_12h_input_tokens,omitempty"`
 	// ToolUseInputTokens is the subset of InputTokens attributable to results
 	// from provider-managed tool executions that were supplied back to the
 	// model. It is not additive, just as ReasoningTokens is not additive.
@@ -119,6 +123,7 @@ func (u Usage) Validate() error {
 		u.CacheCreationInputTokens,
 		u.CacheReadInputTokens,
 		u.CacheCreation1hInputTokens,
+		u.CacheCreation12hInputTokens,
 		u.ToolUseInputTokens,
 		u.ReasoningTokens,
 	} {
@@ -126,9 +131,12 @@ func (u Usage) Validate() error {
 			return errors.New("llm: usage counters cannot be negative")
 		}
 	}
-	if u.CacheCreation1hInputTokens > u.CacheCreationInputTokens {
+	if long, ok := sumNonnegative(
+		u.CacheCreation1hInputTokens,
+		u.CacheCreation12hInputTokens,
+	); !ok || long > u.CacheCreationInputTokens {
 		return errors.New(
-			"llm: one-hour cache writes cannot exceed all cache writes",
+			"llm: one-hour and 12-hour cache writes cannot exceed all cache writes",
 		)
 	}
 	for _, count := range u.Requests {
@@ -167,8 +175,11 @@ func (u Usage) Validate() error {
 func (u *Usage) UnmarshalJSON(data []byte) error {
 	type usageAlias Usage
 	type inputTokensDetails struct {
-		CachedTokens     int `json:"cached_tokens,omitempty"`
-		CacheWriteTokens int `json:"cache_write_tokens,omitempty"`
+		CachedTokens            int `json:"cached_tokens,omitempty"`
+		CacheWriteTokens        int `json:"cache_write_tokens,omitempty"`
+		CacheWriteTokensDetails *struct {
+			TTL12hTokens int `json:"ttl_12h_tokens,omitempty"`
+		} `json:"cache_write_tokens_details,omitempty"`
 	}
 	var raw struct {
 		usageAlias
@@ -195,14 +206,21 @@ func (u *Usage) UnmarshalJSON(data []byte) error {
 	_, hasCanonicalCacheRead := fields["cache_read_input_tokens"]
 	_, hasCanonicalCacheCreation := fields["cache_creation_input_tokens"]
 	if !hasCanonicalCacheRead && !hasCanonicalCacheCreation {
-		normalize := func(prompt, cached, written int) {
+		normalize := func(prompt int, details *inputTokensDetails) {
 			prompt = max(0, prompt)
-			cached = min(max(0, cached), prompt)
-			written = min(max(0, written), prompt-cached)
+			cached := min(max(0, details.CachedTokens), prompt)
+			written := min(max(0, details.CacheWriteTokens), prompt-cached)
 			input := prompt - cached - written
 			u.InputTokens = input
 			u.CacheReadInputTokens = cached
 			u.CacheCreationInputTokens = written
+			// OpenAI splits writes by lifetime from GPT-5.6.
+			if d := details.CacheWriteTokensDetails; d != nil {
+				u.CacheCreation12hInputTokens = min(
+					max(0, d.TTL12hTokens),
+					written,
+				)
+			}
 		}
 
 		_, hasInputTokens := fields["input_tokens"]
@@ -213,20 +231,12 @@ func (u *Usage) UnmarshalJSON(data []byte) error {
 		case hasInputTokens &&
 			hasInputDetails &&
 			raw.InputTokensDetails != nil:
-			normalize(
-				u.InputTokens,
-				raw.InputTokensDetails.CachedTokens,
-				raw.InputTokensDetails.CacheWriteTokens,
-			)
+			normalize(u.InputTokens, raw.InputTokensDetails)
 		case hasPromptTokens &&
 			hasPromptDetails &&
 			raw.PromptTokens != nil &&
 			raw.PromptTokensDetails != nil:
-			normalize(
-				*raw.PromptTokens,
-				raw.PromptTokensDetails.CachedTokens,
-				raw.PromptTokensDetails.CacheWriteTokens,
-			)
+			normalize(*raw.PromptTokens, raw.PromptTokensDetails)
 		}
 	}
 
@@ -251,6 +261,7 @@ func (u *Usage) Clone() *Usage {
 		CacheCreationInputTokens:                u.CacheCreationInputTokens,
 		CacheReadInputTokens:                    u.CacheReadInputTokens,
 		CacheCreation1hInputTokens:              u.CacheCreation1hInputTokens,
+		CacheCreation12hInputTokens:             u.CacheCreation12hInputTokens,
 		ToolUseInputTokens:                      u.ToolUseInputTokens,
 		ReasoningTokens:                         u.ReasoningTokens,
 		InputModalityTokenDetailsIncomplete:     u.InputModalityTokenDetailsIncomplete,
@@ -290,6 +301,10 @@ func (u *Usage) Absorb(other *Usage) {
 	u.CacheCreation1hInputTokens = max(
 		u.CacheCreation1hInputTokens,
 		other.CacheCreation1hInputTokens,
+	)
+	u.CacheCreation12hInputTokens = max(
+		u.CacheCreation12hInputTokens,
+		other.CacheCreation12hInputTokens,
 	)
 	u.ToolUseInputTokens = max(
 		u.ToolUseInputTokens,
@@ -365,6 +380,10 @@ func (u *Usage) Add(other *Usage) error {
 		{
 			&next.CacheCreation1hInputTokens,
 			other.CacheCreation1hInputTokens,
+		},
+		{
+			&next.CacheCreation12hInputTokens,
+			other.CacheCreation12hInputTokens,
 		},
 		{&next.ToolUseInputTokens, other.ToolUseInputTokens},
 		{&next.ReasoningTokens, other.ReasoningTokens},

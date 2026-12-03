@@ -93,3 +93,71 @@ func TestRatesOneHourWriteIsOptionalInJSON(t *testing.T) {
 		t.Fatal("clone shares the one-hour rate")
 	}
 }
+
+func TestPricingEstimatePricesTwelveHourWritesSeparately(t *testing.T) {
+	p := pricedSheet()
+	twelve := amt("2.5")
+	p.Base.CacheWrite12h = &twelve
+	u := &Usage{
+		InputTokens:                 1_000_000,
+		CacheCreationInputTokens:    3_000_000,
+		CacheCreation12hInputTokens: 1_000_000,
+	}
+	cost, ok := p.Estimate(u)
+	// 2M × 1.25 + 1M × 2.5 = 5.
+	if !ok || cost.CacheWrite != amt("5") || cost.Total != amt("6") {
+		t.Fatalf("12-hour writes priced wrong: %+v, %v", cost, ok)
+	}
+	p.Base.CacheWrite12h = nil
+	if _, ok := p.Estimate(u); ok {
+		t.Fatal("12-hour writes were priced without a 12-hour rate")
+	}
+	bad := Usage{
+		CacheCreationInputTokens:    3,
+		CacheCreation1hInputTokens:  2,
+		CacheCreation12hInputTokens: 2,
+	}
+	if err := bad.Validate(); err == nil {
+		t.Fatal("long-lifetime writes above all writes were accepted")
+	}
+	clone := pricedSheet()
+	clone.Base.CacheWrite12h = &twelve
+	copied := clone.Clone()
+	*copied.Base.CacheWrite12h = amt("3")
+	if *clone.Base.CacheWrite12h != amt("2.5") {
+		t.Fatal("clone shares the 12-hour rate")
+	}
+}
+
+func TestUsageReadsOpenAITwelveHourWrites(t *testing.T) {
+	var u Usage
+	if err := json.Unmarshal([]byte(`{
+		"input_tokens": 12000,
+		"output_tokens": 10,
+		"input_tokens_details": {
+			"cached_tokens": 4000,
+			"cache_write_tokens": 7000,
+			"cache_write_tokens_details": {"ttl_30m_tokens": 3000, "ttl_12h_tokens": 4000}
+		}
+	}`), &u); err != nil {
+		t.Fatal(err)
+	}
+	if u.InputTokens != 1000 || u.CacheReadInputTokens != 4000 ||
+		u.CacheCreationInputTokens != 7000 ||
+		u.CacheCreation12hInputTokens != 4000 {
+		t.Fatalf("usage = %+v", u)
+	}
+	total := u
+	if err := total.Add(&u); err != nil ||
+		total.CacheCreation12hInputTokens != 8000 {
+		t.Fatalf("add lost 12-hour writes: %+v, %v", total, err)
+	}
+	if cp := u.Clone(); cp.CacheCreation12hInputTokens != 4000 {
+		t.Fatalf("copy lost 12-hour writes: %+v", cp)
+	}
+	frame := u
+	frame.Absorb(&Usage{OutputTokens: 9})
+	if frame.CacheCreation12hInputTokens != 4000 {
+		t.Fatalf("absorb erased 12-hour writes: %+v", frame)
+	}
+}

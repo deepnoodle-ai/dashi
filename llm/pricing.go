@@ -19,8 +19,8 @@ import (
 
 // Rates prices disjoint token buckets per million tokens, so a price of
 // "$3 / MTok" is money.MustParseAmount("3"). Every value is literal: zero
-// means free, never inherited from another rate. CacheWrite1h is the one
-// optional rate: nil means unknown.
+// means free, never inherited from another rate. CacheWrite1h and CacheWrite12h
+// are optional: nil means unknown.
 type Rates struct {
 	// Input prices uncached input not classified as a cache write.
 	Input money.Amount `json:"input"`
@@ -36,6 +36,10 @@ type Rates struct {
 	// usage with one-hour writes then has no estimate, and a call that may
 	// write them has no worst-case bound.
 	CacheWrite1h *money.Amount `json:"cache_write_1h,omitempty"`
+	// CacheWrite12h prices cache writes with a 12-hour lifetime
+	// (Usage.CacheCreation12hInputTokens), as OpenAI offers from GPT-5.6.
+	// Nil means unknown, never free, as for CacheWrite1h.
+	CacheWrite12h *money.Amount `json:"cache_write_12h,omitempty"`
 }
 
 // UnmarshalJSON requires all four literal rates. An absent rate must not
@@ -87,17 +91,23 @@ func (r Rates) validate() error {
 			return errors.New("llm: pricing requires nonnegative rates")
 		}
 	}
-	if r.CacheWrite1h != nil && *r.CacheWrite1h < 0 {
-		return errors.New("llm: pricing requires nonnegative rates")
+	for _, rate := range []*money.Amount{r.CacheWrite1h, r.CacheWrite12h} {
+		if rate != nil && *rate < 0 {
+			return errors.New("llm: pricing requires nonnegative rates")
+		}
 	}
 	return nil
 }
 
-// clone returns rates that share no one-hour rate with r.
+// clone returns rates that share no optional rate with r.
 func (r Rates) clone() Rates {
 	if r.CacheWrite1h != nil {
 		rate := *r.CacheWrite1h
 		r.CacheWrite1h = &rate
+	}
+	if r.CacheWrite12h != nil {
+		rate := *r.CacheWrite12h
+		r.CacheWrite12h = &rate
 	}
 	return r
 }
@@ -260,9 +270,10 @@ func (p *Pricing) UnmarshalJSON(data []byte) error {
 // zero usage.
 //
 // One-hour cache writes (Usage.CacheCreation1hInputTokens) are priced at the
-// selected rates' CacheWrite1h and the rest of the writes at CacheWrite; both
-// parts are in Cost.CacheWrite. With one-hour writes and no CacheWrite1h rate
-// there is no estimate.
+// selected rates' CacheWrite1h, 12-hour writes (CacheCreation12hInputTokens)
+// at CacheWrite12h, and the rest of the writes at CacheWrite; all parts are in
+// Cost.CacheWrite. With one-hour or 12-hour writes and no rate for them there
+// is no estimate.
 //
 // Provider tool requests whose meter key the sheet does not price do not make
 // the whole estimate unavailable. The estimate then prices everything else and
@@ -287,8 +298,9 @@ func (p Pricing) Estimate(u *Usage) (Cost, bool) {
 			rates = tier.Rates
 		}
 	}
-	// Only the aggregate reports one-hour writes, so they are priced at the
-	// selected rates and must come from the unattributed writes.
+	// Only the aggregate reports one-hour and 12-hour writes, so they are
+	// priced at the selected rates and must come from the unattributed
+	// writes.
 	long := u.CacheCreation1hInputTokens
 	if long > 0 {
 		if rates.CacheWrite1h == nil ||
@@ -296,6 +308,14 @@ func (p Pricing) Estimate(u *Usage) (Cost, bool) {
 			return Cost{}, false
 		}
 		unattributed.CacheCreationInputTokens -= long
+	}
+	longer := u.CacheCreation12hInputTokens
+	if longer > 0 {
+		if rates.CacheWrite12h == nil ||
+			longer > unattributed.CacheCreationInputTokens {
+			return Cost{}, false
+		}
+		unattributed.CacheCreationInputTokens -= longer
 	}
 	if !pricingDetailAvailable(p, rates, u, unattributed) {
 		return Cost{}, false
@@ -312,6 +332,9 @@ func (p Pricing) Estimate(u *Usage) (Cost, bool) {
 	}
 	if long > 0 {
 		cacheWrite.add(long, *rates.CacheWrite1h)
+	}
+	if longer > 0 {
+		cacheWrite.add(longer, *rates.CacheWrite12h)
 	}
 	applyRates(unattributed, rates)
 	for _, modality := range slices.Sorted(maps.Keys(u.ModalityTokens)) {
@@ -592,6 +615,10 @@ func pricingDetailAvailable(
 			(rates.CacheWrite1h == nil ||
 				*rates.CacheWrite1h != *base.CacheWrite1h):
 			// One-hour writes are unattributed too.
+			return false
+		case u.CacheCreation12hInputTokens > 0 &&
+			(rates.CacheWrite12h == nil ||
+				*rates.CacheWrite12h != *base.CacheWrite12h):
 			return false
 		}
 		if u.CacheCreationInputTokensUnavailable &&

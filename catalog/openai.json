@@ -43,18 +43,21 @@
           "max"
         ],
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-11-17",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
           "input": "8",
           "output": "40",
           "cache_read": "0.4",
-          "cache_write": "10"
+          "cache_write": "10",
+
+          "cache_write_12h": "20"
         },
         "tiers": [
           {
@@ -63,7 +66,9 @@
               "input": "16",
               "output": "60",
               "cache_read": "0.8",
-              "cache_write": "20"
+              "cache_write": "20",
+
+              "cache_write_12h": "40"
             }
           }
         ],
@@ -103,18 +108,21 @@
           "max"
         ],
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-11-17",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
           "input": "2",
           "output": "10",
           "cache_read": "0.1",
-          "cache_write": "2.5"
+          "cache_write": "2.5",
+
+          "cache_write_12h": "5"
         },
         "tiers": [
           {
@@ -123,7 +131,9 @@
               "input": "4",
               "output": "15",
               "cache_read": "0.2",
-              "cache_write": "5"
+              "cache_write": "5",
+
+              "cache_write_12h": "10"
             }
           }
         ],
@@ -164,18 +174,21 @@
           "max"
         ],
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-09-05",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
           "input": "10",
           "output": "50",
           "cache_read": "1",
-          "cache_write": "12.5"
+          "cache_write": "12.5",
+
+          "cache_write_12h": "25"
         },
         "tiers": [
           {
@@ -184,7 +197,9 @@
               "input": "20",
               "output": "75",
               "cache_read": "2",
-              "cache_write": "25"
+              "cache_write": "25",
+
+              "cache_write_12h": "50"
             }
           }
         ],
@@ -224,18 +239,21 @@
           "max"
         ],
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-10-05",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
           "input": "2",
           "output": "10",
           "cache_read": "0.1",
-          "cache_write": "2.5"
+          "cache_write": "2.5",
+
+          "cache_write_12h": "5"
         },
         "tiers": [
           {
@@ -244,7 +262,9 @@
               "input": "4",
               "output": "15",
               "cache_read": "0.2",
-              "cache_write": "5"
+              "cache_write": "5",
+
+              "cache_write_12h": "10"
             }
           }
         ],
@@ -285,18 +305,21 @@
           "max"
         ],
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-11-12",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
           "input": "1",
           "output": "5",
           "cache_read": "0.05",
-          "cache_write": "1.25"
+          "cache_write": "1.25",
+
+          "cache_write_12h": "2.5"
         },
         "tiers": [
           {
@@ -305,7 +328,9 @@
               "input": "2",
               "output": "7.5",
               "cache_read": "0.1",
-              "cache_write": "2.5"
+              "cache_write": "2.5",
+
+              "cache_write_12h": "5"
             }
           }
         ],
@@ -346,18 +371,21 @@
           "max"
         ],
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-09-22",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
           "input": "2",
           "output": "10",
           "cache_read": "0.2",
-          "cache_write": "2.5"
+          "cache_write": "2.5",
+
+          "cache_write_12h": "5"
         },
         "tiers": [
           {
@@ -366,7 +394,9 @@
               "input": "4",
               "output": "15",
               "cache_read": "0.4",
-              "cache_write": "5"
+              "cache_write": "5",
+
+              "cache_write_12h": "10"
             }
           }
         ],
@@ -407,18 +437,21 @@
           "max"
         ],
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-09-22",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
           "input": "0.1",
           "output": "0.5",
           "cache_read": "0.01",
-          "cache_write": "0.125"
+          "cache_write": "0.125",
+
+          "cache_write_12h": "0.25"
         },
         "tiers": [
           {
@@ -427,7 +460,9 @@
               "input": "0.2",
               "output": "0.75",
               "cache_read": "0.02",
-              "cache_write": "0.25"
+              "cache_write": "0.25",
+
+              "cache_write_12h": "0.5"
             }
           }
         ],
@@ -469,27 +504,32 @@
           "max"
         ],
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-09-09",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
-          "input": "4",
-          "output": "20",
-          "cache_read": "0.4",
-          "cache_write": "5"
+          "input": "5",
+          "output": "30",
+          "cache_read": "0.5",
+          "cache_write": "6.25",
+
+          "cache_write_12h": "12.5"
         },
         "tiers": [
           {
             "min_input_tokens": 272001,
             "rates": {
-              "input": "8",
-              "output": "30",
-              "cache_read": "0.8",
-              "cache_write": "10"
+              "input": "10",
+              "output": "45",
+              "cache_read": "1",
+              "cache_write": "12.5",
+
+              "cache_write_12h": "25"
             }
           }
         ],
@@ -531,27 +571,32 @@
           "max"
         ],
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-09-09",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
-          "input": "4",
-          "output": "20",
-          "cache_read": "0.4",
-          "cache_write": "5"
+          "input": "5",
+          "output": "30",
+          "cache_read": "0.5",
+          "cache_write": "6.25",
+
+          "cache_write_12h": "12.5"
         },
         "tiers": [
           {
             "min_input_tokens": 272001,
             "rates": {
-              "input": "8",
-              "output": "30",
-              "cache_read": "0.8",
-              "cache_write": "10"
+              "input": "10",
+              "output": "45",
+              "cache_read": "1",
+              "cache_write": "12.5",
+
+              "cache_write_12h": "25"
             }
           }
         ],
@@ -593,18 +638,21 @@
           "max"
         ],
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-09-09",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
           "input": "2",
           "output": "12",
           "cache_read": "0.2",
-          "cache_write": "2.5"
+          "cache_write": "2.5",
+
+          "cache_write_12h": "5"
         },
         "tiers": [
           {
@@ -613,7 +661,9 @@
               "input": "4",
               "output": "18",
               "cache_read": "0.4",
-              "cache_write": "5"
+              "cache_write": "5",
+
+              "cache_write_12h": "10"
             }
           }
         ],
@@ -655,18 +705,21 @@
           "max"
         ],
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-09-09",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
           "input": "0.2",
           "output": "1.2",
           "cache_read": "0.02",
-          "cache_write": "0.25"
+          "cache_write": "0.25",
+
+          "cache_write_12h": "0.5"
         },
         "tiers": [
           {
@@ -675,7 +728,9 @@
               "input": "0.4",
               "output": "1.8",
               "cache_read": "0.04",
-              "cache_write": "0.5"
+              "cache_write": "0.5",
+
+              "cache_write_12h": "1"
             }
           }
         ],
@@ -707,18 +762,21 @@
         "max_output_tokens": 128000,
         "context_window": 400000,
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-09-09",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
           "input": "12.5",
           "output": "75",
           "cache_read": "1.25",
-          "cache_write": "15.625"
+          "cache_write": "15.625",
+
+          "cache_write_12h": "31.25"
         },
         "requests": {
           "file_search": "0.0025",
@@ -748,27 +806,32 @@
         "max_output_tokens": 128000,
         "context_window": 1050000,
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-09-09",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
-          "input": "4",
-          "output": "20",
-          "cache_read": "0.4",
-          "cache_write": "5"
+          "input": "5",
+          "output": "30",
+          "cache_read": "0.5",
+          "cache_write": "6.25",
+
+          "cache_write_12h": "12.5"
         },
         "tiers": [
           {
             "min_input_tokens": 272001,
             "rates": {
-              "input": "8",
-              "output": "30",
-              "cache_read": "0.8",
-              "cache_write": "10"
+              "input": "10",
+              "output": "45",
+              "cache_read": "1",
+              "cache_write": "12.5",
+
+              "cache_write_12h": "25"
             }
           }
         ],
@@ -800,18 +863,21 @@
         "max_output_tokens": 128000,
         "context_window": 400000,
         "cache_ttls": [
-          "30m"
+          "30m",
+          "12h"
         ]
       },
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-09-09",
+        "updated_at": "2026-12-03",
         "reference": "https://developers.openai.com/api/docs/pricing.md",
         "base": {
           "input": "12.5",
           "output": "75",
           "cache_read": "1.25",
-          "cache_write": "15.625"
+          "cache_write": "15.625",
+
+          "cache_write_12h": "31.25"
         },
         "requests": {
           "file_search": "0.0025",

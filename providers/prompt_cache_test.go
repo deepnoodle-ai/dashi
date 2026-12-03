@@ -217,15 +217,17 @@ func TestResponsesCacheKeyAndRetention(t *testing.T) {
 		model     string
 		ttl       time.Duration
 		retention any // nil means absent
+		options   any // prompt_cache_options.ttl; nil means absent
 		effective time.Duration
 		action    llm.AdjustmentAction
 	}{
-		{"listed model keeps its default for 5m", "gpt-5.5", 5 * time.Minute, nil, 5 * time.Minute, ""},
-		{"listed model sends 24h for 1h", "gpt-5.5", time.Hour, "24h", time.Hour, ""},
-		{"unlisted model clamps 1h to 5m", "gpt-5-mini", time.Hour, nil, 5 * time.Minute, llm.AdjustmentClamp},
-		{"GPT-5.6 meets 30m without a field", "gpt-5.6", 30 * time.Minute, nil, 30 * time.Minute, ""},
-		{"GPT-5.6 clamps 1h to 30m", "gpt-5.6", time.Hour, nil, 30 * time.Minute, llm.AdjustmentClamp},
-		{"zero sends no lifetime", "gpt-5.5", 0, nil, 0, ""},
+		{"listed model keeps its default for 5m", "gpt-5.5", 5 * time.Minute, nil, nil, 5 * time.Minute, ""},
+		{"listed model sends 24h for 1h", "gpt-5.5", time.Hour, "24h", nil, time.Hour, ""},
+		{"unlisted model clamps 1h to 5m", "gpt-5-mini", time.Hour, nil, nil, 5 * time.Minute, llm.AdjustmentClamp},
+		{"GPT-5.6 meets 30m without a field", "gpt-5.6", 30 * time.Minute, nil, nil, 30 * time.Minute, ""},
+		{"GPT-5.6 sends 12h for 1h", "gpt-5.6", time.Hour, nil, "12h", time.Hour, ""},
+		{"GPT-5.6 clamps 24h to 12h", "gpt-6-luna", 24 * time.Hour, nil, "12h", 12 * time.Hour, llm.AdjustmentClamp},
+		{"zero sends no lifetime", "gpt-5.5", 0, nil, nil, 0, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			in := cacheInput(tc.model, tc.ttl)
@@ -235,9 +237,13 @@ func TestResponsesCacheKeyAndRetention(t *testing.T) {
 				t.Fatal(err)
 			}
 			body := cacheBody(t, r)
+			var options any
+			if o, ok := body["prompt_cache_options"].(map[string]any); ok {
+				options = o["ttl"]
+			}
 			if body["prompt_cache_key"] != "conversation-7" ||
 				body["prompt_cache_retention"] != tc.retention ||
-				body["prompt_cache_options"] != nil {
+				options != tc.options {
 				t.Fatalf("cache fields: %s", r.Body())
 			}
 			if got := r.Effective().PromptCache.TTL; got != tc.effective {
@@ -254,7 +260,7 @@ func TestResponsesCacheKeyAndRetention(t *testing.T) {
 		APIKey:           "test",
 		CapabilityPolicy: llm.CapabilityStrict,
 	})
-	if _, err := strict.Prepare(t.Context(), cacheInput("gpt-5.6", time.Hour)); err == nil {
+	if _, err := strict.Prepare(t.Context(), cacheInput("gpt-5.6", 24*time.Hour)); err == nil {
 		t.Fatal("strict clamped a cache lifetime")
 	}
 

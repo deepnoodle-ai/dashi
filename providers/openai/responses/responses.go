@@ -467,12 +467,18 @@ func (p *Client) encodePromptCache(r llm.Input, body map[string]any) {
 		body["prompt_cache_key"] = wireCacheKey(cache.Key)
 	}
 	// The shortest lifetime is the default, which needs no field. Before
-	// GPT-5.6 the only other one is 24h.
+	// GPT-5.6 the only other one is 24h; from GPT-5.6 it is 12h. One
+	// lifetime covers the request, so the longer TTL picks it.
 	offered := info.Capabilities.CacheTTLs
 	ttl := cache.StableLifetime()
-	if ttl > 0 && len(offered) > 1 &&
-		llm.CacheLifetime(ttl, offered) == 24*time.Hour {
+	if ttl <= 0 || len(offered) < 2 {
+		return
+	}
+	switch llm.CacheLifetime(ttl, offered) {
+	case 24 * time.Hour:
 		body["prompt_cache_retention"] = "24h"
+	case 12 * time.Hour:
+		body["prompt_cache_options"] = map[string]any{"ttl": "12h"}
 	}
 }
 
