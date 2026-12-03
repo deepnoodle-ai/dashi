@@ -60,7 +60,7 @@ func TestInputAndProviderResultRejectRepeatedLoadedNames(t *testing.T) {
 func TestEstimateCountsDeferredToolsWithoutSchemas(t *testing.T) {
 	schema := json.RawMessage(`{"type":"object","properties":{"q":{"type":"string","description":"` +
 		strings.Repeat("x", 4000) + `"}}}`)
-	estimate := func(loaded []string, deferred bool) int {
+	estimate := func(loaded []string, deferred bool, ignored ...string) int {
 		input := Input{
 			Model:    "fixture",
 			Messages: []Message{UserMessage(Text("hi"))},
@@ -78,6 +78,8 @@ func TestEstimateCountsDeferredToolsWithoutSchemas(t *testing.T) {
 			Input:            input,
 			Body:             body,
 			CapabilityPolicy: CapabilityAdjust,
+			// The adapter sent these in full although flagged.
+			DeferLoadingIgnoredTools: ignored,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -85,6 +87,9 @@ func TestEstimateCountsDeferredToolsWithoutSchemas(t *testing.T) {
 		return EstimatedInputTokens(request)
 	}
 	full, deferred, loaded := estimate(nil, false), estimate(nil, true), estimate([]string{"big"}, true)
+	if ignored := estimate(nil, true, "big"); ignored < full {
+		t.Fatalf("ignored=%d full=%d: a tool sent in full counts in full", ignored, full)
+	}
 	if deferred >= full-900 {
 		t.Fatalf("deferred=%d full=%d: schema still counted", deferred, full)
 	}

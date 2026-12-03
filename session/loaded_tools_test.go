@@ -72,9 +72,17 @@ func TestHistoryKeepsLoadedToolsMessage(t *testing.T) {
 	if !slices.ContainsFunc(in.Tools, func(d tool.Definition) bool { return d.Name == "refund" }) {
 		t.Fatalf("resumed call sent %v; want refund in full", in.Tools)
 	}
-	for _, m := range in.Messages {
+	if n := loadedToolsMessages(in.Messages); n != 1 {
+		t.Fatalf("request holds %d loaded-tools messages, want 1", n)
+	}
+}
+
+func loadedToolsMessages(messages []llm.Message) int {
+	n := 0
+	for _, m := range messages {
 		if m.Content[0].Kind == llm.ContentLoadedTools {
-			t.Fatal("the loaded-tools message reached the model")
+			n++
 		}
 	}
+	return n
 }

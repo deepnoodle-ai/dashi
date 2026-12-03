@@ -107,9 +107,27 @@ func (r *runtime) applyToolSearch(input *llm.Input, defs []tool.Definition, load
 		// A call whose tool choice is not auto offers no search and sends
 		// every tool in full, so only a real tool can meet the choice.
 		// Deferred tools that are not loaded are dropped, except a named
-		// one. They stay in offered, so a call to one still runs.
+		// one. They stay in offered, so a call to one still runs. A
+		// deferred provider tool goes in full, as in Dashi mode, where it
+		// is already cleared (R-5).
+		wire := defs
+		if plan.mode == ToolSearchModeProvider {
+			var ignored []string
+			for i, d := range defs {
+				if d.DeferLoading && d.ProviderTool != nil {
+					if ignored == nil {
+						wire = slices.Clone(defs)
+					}
+					wire[i].DeferLoading = false
+					ignored = append(ignored, d.Name)
+				}
+			}
+			if len(ignored) > 0 {
+				plan.warnings = append(plan.warnings, deferLoadingIgnored(ignored))
+			}
+		}
 		var dropped []string
-		input.Tools = wireTools(defs, loaded, func(d tool.Definition) bool {
+		input.Tools = wireTools(wire, loaded, func(d tool.Definition) bool {
 			if isLoaded(d) || choice.Mode == llm.ToolChoiceTool && choice.Name == d.Name {
 				return true
 			}

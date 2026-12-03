@@ -142,10 +142,15 @@ func turnMessagesState(t Turn, history []llm.Message, compact bool, state *repla
 			index++
 		}
 	}
-	for _, m := range history {
-		if loadedToolsOf(m) != nil {
-			// The loaded-tools message is never model input. Its index
-			// stays taken, so other history refs keep their positions.
+	// The last loaded-tools message stays in the request: adapters drop it
+	// before the wire (providercontent), but first read it to tell loaded
+	// function tools from tools a deferred provider-run toolset loaded, so
+	// a search for a tool hidden since then drops instead of failing.
+	// Earlier ones are superseded. A skipped message keeps its index, so
+	// other history refs keep their positions.
+	last := lastLoadedToolsIndex(history)
+	for i, m := range history {
+		if i != last && loadedToolsOf(m) != nil {
 			index++
 			continue
 		}

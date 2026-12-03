@@ -46,7 +46,9 @@ when the call offered no deferred tool.
    structured, then loaded tools and a named deferred tool. No
    `dashi_search_tools` and no flag, so no adapter adds a search tool;
    `Input.OfferedLoadedTools` is empty; one
-   `WarningDeferredToolsDropped` names the dropped tools. Skip step 4.
+   `WarningDeferredToolsDropped` names the dropped tools. In both modes a
+   deferred provider tool stays in its place, sent in full with
+   `WarningDeferLoadingIgnored` (R-5), and is not dropped. Skip step 4.
 4. **Wire list (`llm.Input.Tools`).** Dashi mode: tools that are not
    deferred, `dashi_submit_output` if structured, `dashi_search_tools`,
    then loaded tools in load order with the flag cleared; unloaded
@@ -79,14 +81,15 @@ wins. `BuildHistory` and
 
 - `llm.Input.Validate` and `validateHistory` accept it only alone in a
   user message; `ContextItem` rejects it.
-- The root strips these messages from `Input.Messages`;
-  `providercontent` drops any left (direct `llm` callers) with no
-  content change, since it was never model content.
+- The root keeps the history's last one in `Input.Messages` (earlier
+  ones are left out) so the adapter can read it (see Provider adapters);
+  `providercontent` drops it before the wire with no content change,
+  since it was never model content. Every adapter goes through it.
   `ForeignProviderToolActivity` does not touch it, so handoff keeps it.
 - `compaction.Compactor` keeps the last one in `Keep[:SummaryAt]` with
   the system messages; the summary transcript and deterministic fallback
-  skip it. Active compaction needs none: replay state carries the set.
-  Transcripts render it as one line, "Loaded tools: refund, …".
+  skip it. Active compaction needs none: replay state carries the set,
+  and it never covers history. Transcripts skip it.
 
 ## Dashi search
 
@@ -133,8 +136,9 @@ direct `llm` caller has no runner record, so beside a deferred connector
 it must add `llm.LoadedToolsMessage` naming its loaded function tools to
 get the drop or the error; without one the pair is kept. Known limit
 (#434): a function tool loaded and hidden in the same Turn, never
-called, beside a connector, is taken as the connector's. Handoff, compaction, and hiding fall back
-to this. Dashi-mode providers need no adapter change: they never see a
+called, beside a connector, is taken as the connector's; from the next
+Turn the loaded-tools message names it. Handoff, compaction, and hiding
+fall back to this. Dashi-mode providers need no adapter change: they never see a
 deferred tool.
 
 **Anthropic Messages.** Deferred tool: `defer_loading: true`, never with
@@ -192,9 +196,11 @@ flat.
 any namespace; without it, `DeferLoading` leaves `Namespace` as it is,
 so plain tools stay flat. `mcp` sets `Name` to the sanitized configured
 server name and `Description` to `serverInfo.description`, else the
-short description of `instructions`, else empty. Names are validated
-like tool names. To split a server, two small `tool.Toolset` filters
-over it each go through `DeferLoading`; `mcp.md` shows it.
+short description of `instructions`, else empty. `toolsearch.Namespaces`
+sanitizes each name like an MCP tool name (letters, digits, `_`, `-`;
+anything else becomes `_`; cut to the tool name limit), never failing.
+To split a server, two small `tool.Toolset` filters over it each go
+through `DeferLoading`; `mcp.md` shows it.
 
 **Root (step 4).** Tools with one namespace name form one namespace,
 placed at its first tool; the first nonempty description wins, and two
@@ -257,9 +263,9 @@ Each PRD use case gets a test, plus:
   wins; hidden loaded tool; reserved name. Dispatch, in each mode: a
   call to an unloaded deferred tool runs and loads it.
   `ExampleRunner_deferLoading`: fake client, one search, one call.
-- **Non-auto tool choice:** in each mode, a named deferred tool and
-  `any`: no search tool on the wire, no flag on any tool, one
-  `deferred_tools_dropped` warning.
+- **Non-auto tool choice:** in each mode, a named deferred tool, `any`,
+  and `none`: no search tool on the wire, no flag on any tool, one
+  `deferred_tools_dropped` warning; a deferred provider tool sent in full.
 - **`dashi_search_tools`:** query, names, neither; a no-match query with
   300 deferred tools returns 200 names and the count of the rest.
   `internal/toolsearch`: short description cuts; ranking.
