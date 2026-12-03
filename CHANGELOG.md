@@ -21,6 +21,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   Google's skip signature, so a tool loop can move from Interactions or
   another provider without a 400.
 
+### Fixed
+
+- **Gemini 4 Carbon and Argon prices** now match Google's 2026-12-01 rates:
+  $4 input, $20 output, $0.20 cache read per 1M tokens. Spend for both
+  doubles, so existing budget limits are reached sooner.
+
 ## [0.25.0] - 2026-12-01
 
 ### Added
