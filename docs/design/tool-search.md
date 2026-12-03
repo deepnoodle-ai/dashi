@@ -168,10 +168,16 @@ adds no `tool_search`, and lists them in `DeferLoadingIgnoredTools`
 search (args `{query, limit}`) is for alpha users only, so Grok uses
 Dashi search.
 
-**Gemini Interactions (last part).** `defer_loading` and
-`short_description` on functions; `tool_search_call` and
-`tool_search_result` steps with signatures replay unchanged.
-`usage.total_tool_use_tokens` is input.
+**Gemini Interactions (part 5).** `defer_loading` on deferred functions,
+plus `short_description` when Dashi's is shorter; `{"type":"tool_search"}`
+last. `tool_search_call` decodes as `ProviderToolUse` named
+`tool_search` (no meter: no separate charge), `tool_search_result` as
+`ProviderToolResult` with `LoadedTools` from `result[].name` minus
+Google's `default_api:` prefix (live); both replay unchanged with their
+signatures. `usage.total_tool_use_tokens` is input. Provider tools go in
+full (Dashi sends no `mcp_server`). Vertex: Google documents no tool
+search, so the client reports the feature unsupported and Dashi search
+runs.
 
 ## Namespaces
 

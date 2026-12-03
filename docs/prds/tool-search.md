@@ -48,9 +48,9 @@ host that stores, replays, and bills turns.
 `ModelFact.ToolSearch` is `provider` on Anthropic Messages and on
 OpenAI and Meta Responses for models the catalog marks
 `llm.FeatureToolSearch` supported; Meta runs its own tool search. Grok
-stays `dashi` until xAI opens tool search beyond alpha users (#421),
-and Gemini Interactions gets `provider` in a later part, `dashi` until
-then. Everything else, and any unmarked model, is `dashi`: Dashi
+stays `dashi` until xAI opens tool search beyond alpha users (#421).
+Gemini Interactions is `provider` on the Gemini API (#422) and `dashi`
+on Vertex, where Google documents no tool search. Everything else, and any unmarked model, is `dashi`: Dashi
 offers `dashi_search_tools`, which
 lists each deferred tool's short description and loads tools by query
 or exact name ([spec](../design/tool-search.md#dashi-search)). Loaded

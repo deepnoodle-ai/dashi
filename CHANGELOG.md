@@ -17,9 +17,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Anthropic tool search:** Claude models run tool search themselves, with
   `defer_loading` and `messages.Config.ToolSearchVariant` (BM25 or regex);
   the MCP connector defers too. Adapters report `DeferLoadingIgnoredTools`.
-- **OpenAI and Meta tool search:** GPT-5.4 and later and Meta's Muse models
-  on Responses run hosted tool search over deferred functions
-  (`defer_loading`, `tool_search`); Chat Completions and Grok keep Dashi's.
+- **OpenAI, Meta, and Gemini tool search:** GPT-5.4 and later and Muse models
+  on Responses, and Gemini 4 and 3.6+ Flash on Interactions, run their own tool
+  search over deferred functions; Chat Completions, Grok, and Vertex keep Dashi's.
 - **Tool namespaces:** `tool.Namespace` and `tool.WithNamespace` group deferred
   tools; each MCP server is one. OpenAI Responses shows only the group's name
   and description until it loads tools (30 short tools: 444 vs 1,250 tokens).

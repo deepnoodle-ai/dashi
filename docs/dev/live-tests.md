@@ -467,3 +467,37 @@ xAI documents `tool_search` and `defer_loading` in its API reference only,
 with no model list. A raw call on `grok-4.3` returned 403: "The
 tool_search tool and defer_loading are only available for alpha users".
 Grok stays on Dashi's search.
+
+## Gemini tool search
+
+`providers/google/gemini/interactions_tool_search_live_test.go` runs
+`TestLiveInteractionsToolSearch` on `gemini-3.8-flash` and
+`claude-haiku-5-5`:
+
+```sh
+(cd providers/google/gemini && DASHI_LIVE_TEST=1 go test -tags live . \
+  -run TestLiveInteractionsToolSearch -v)
+```
+
+On 2026-12-02 it passed. Turn: the model sent a `tool_search_call`
+(`function_names: ["get_weather"]`), the `tool_search_result` loaded
+`get_weather` (named `default_api:get_weather` on the wire), and it called
+the tool; the second call replayed both steps with their signatures and
+read 2,128 cached tokens. A second Turn on the same history replayed the
+search (no omission, no 400) and called the tool again. A call with tool
+choice `any` sent no search tool, dropped the pair, sent `get_weather` in
+full, and got a tool call. Handoff: a Turn on Haiku dropped Gemini's pair,
+searched with Anthropic's tool, and called `refund_order`; a Haiku Turn
+that searched and called `get_weather`, continued on Gemini, dropped
+Anthropic's pair, sent `get_weather` in full with Anthropic's call under
+Google's skip signature, then searched and called `track_order` (no 400).
+A streamed raw call assembled the same steps
+(`testdata/interactions/tool-search-stream.txt`).
+
+Each search is an extra model call over the whole context: on a
+2,000-token prompt, `total_tool_use_tokens` was 4,086 to 4,258, which
+Dashi counts as input. Tokens, 30 tools with twelve described parameters
+each, one call each: in full 13,472 input tokens, deferred 812. The
+recorded response is `testdata/interactions/tool-search.json` (raw probe,
+same day). Vertex Interactions documents no tool search, so it was not
+probed and runs Dashi's search.
