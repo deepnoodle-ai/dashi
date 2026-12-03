@@ -127,9 +127,11 @@ runner.Tools = tool.Join(
 )
 ```
 
-Anthropic's server-side connector defers the same way: set `DeferLoading`
-on the tool from `messages.NewMCPTool`, or wrap it in `tool.DeferLoading`,
-and Dashi sends `default_config.defer_loading`.
+Provider-run servers (below) on Anthropic and Gemini Interactions defer
+the same way: set `DeferLoading` on the tool from `messages.NewMCPTool` or
+`gemini.NewMCPTool`, or wrap it in `tool.DeferLoading`. Dashi sends
+Anthropic's `default_config.defer_loading`, or `defer_loading` on Google's
+`mcp_server` beside its `tool_search`.
 
 ## Provider-run servers
 

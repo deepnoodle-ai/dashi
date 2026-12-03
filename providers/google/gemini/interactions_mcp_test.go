@@ -1,12 +1,14 @@
 package gemini_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/deepnoodle-ai/dashi"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/providers/google/gemini"
 	"github.com/deepnoodle-ai/dashi/tool"
@@ -184,23 +186,152 @@ func TestInteractionsMCPReplay(t *testing.T) {
 	}
 }
 
-// The MCP tool is never deferred behind Google's tool search: a deferred
-// copy goes in full and is reported (tool search R-5).
-func TestInteractionsMCPToolIsNotDeferred(t *testing.T) {
+// A deferred MCP tool goes behind Google's tool search with defer_loading
+// on its mcp_server entry, alone or beside deferred function tools, and
+// is not reported as ignored. A model without Google's tool search sends
+// it in full.
+func TestInteractionsDefersMCPTool(t *testing.T) {
 	client := newInteractionsClient(t, gemini.InteractionsConfig{APIKey: "test"})
-	server := weatherServer(t, gemini.MCPToolOptions{})
+	server := weatherServer(t, gemini.MCPToolOptions{AllowedTools: []string{"get_weather"}})
 	server.DeferLoading = true
-	input := hello("gemini-3.8-flash", false)
-	input.Tools = []tool.Definition{weatherTool, server}
+	for _, tc := range []struct {
+		name  string
+		tools []tool.Definition
+		want  []string
+	}{
+		{"alone", []tool.Definition{server}, []string{
+			`{"allowed_tools":[{"mode":"auto","tools":["get_weather"]}],"defer_loading":true,"name":"weather_service","type":"mcp_server","url":"https://gemini-api-demos.uc.r.appspot.com/mcp"}`,
+			`{"type":"tool_search"}`,
+		}},
+		{"with functions", []tool.Definition{weatherTool, server, deferredRefund}, []string{
+			"", `{"allowed_tools":[{"mode":"auto","tools":["get_weather"]}],"defer_loading":true,"name":"weather_service","type":"mcp_server","url":"https://gemini-api-demos.uc.r.appspot.com/mcp"}`,
+			"", `{"type":"tool_search"}`,
+		}},
+	} {
+		input := hello("gemini-3.8-flash", false)
+		input.Tools = tc.tools
+		request, err := client.Prepare(t.Context(), input)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		var body struct {
+			Tools []json.RawMessage `json:"tools"`
+		}
+		if err := json.Unmarshal(request.Body(), &body); err != nil || len(body.Tools) != len(tc.want) {
+			t.Fatalf("%s: body = %s", tc.name, request.Body())
+		}
+		for i, want := range tc.want {
+			if want != "" && string(body.Tools[i]) != want {
+				t.Fatalf("%s: tool %d = %s, want %s", tc.name, i, body.Tools[i], want)
+			}
+		}
+		if tc.name == "with functions" && !strings.Contains(string(body.Tools[2]), `"defer_loading":true`) {
+			t.Fatalf("%s: refund not deferred: %s", tc.name, body.Tools[2])
+		}
+		if got := request.Snapshot().DeferLoadingIgnoredTools; len(got) != 0 {
+			t.Fatalf("%s: ignored = %v", tc.name, got)
+		}
+	}
+
+	input := hello("gemini-4-hydrogen-unknown", false)
+	input.Tools = []tool.Definition{server}
 	request, err := client.Prepare(t.Context(), input)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(request.Body()), "defer_loading") || strings.Contains(string(request.Body()), `"tool_search"`) {
-		t.Fatalf("body = %s", request.Body())
+		t.Fatalf("no tool search: body = %s", request.Body())
 	}
 	if got := request.Snapshot().DeferLoadingIgnoredTools; !slices.Equal(got, []string{"mcp:weather_service"}) {
-		t.Fatalf("ignored = %v", got)
+		t.Fatalf("no tool search: ignored = %v", got)
+	}
+}
+
+// mcpSearchFixture has the shape of a live response (gemini-3.8-flash,
+// 2026-12-03): Google's search loads a deferred server's tool under its
+// server-prefixed name, and the model calls it on the server.
+const mcpSearchFixture = `{"status":"completed","object":"interaction","model":"m","steps":[` +
+	`{"type":"tool_search_call","id":"ts1","signature":"c2lnMQ==","arguments":{"function_names":["deepwiki:ask_wiki_question"]}},` +
+	`{"type":"tool_search_result","call_id":"ts1","signature":"c2lnMg==","result":[{"type":"function","name":"deepwiki:ask_wiki_question","description":"Ask about a repository.","parameters":{"type":"object"}}]},` +
+	`{"type":"mcp_server_tool_call","id":"c1","signature":"c2lnMw==","name":"deepwiki:ask_wiki_question","server_name":"deepwiki","arguments":{"repoName":"golang/go","question":"What is it?"}},` +
+	`{"type":"mcp_server_tool_result","call_id":"c1","signature":"c2lnNA==","name":"deepwiki:ask_wiki_question","server_name":"deepwiki","result":{"call_tool_result_json":"{\"content\":[{\"type\":\"text\",\"text\":\"The Go repository.\"}]}"}},` +
+	`{"type":"model_output","content":[{"type":"text","text":"It is the Go repository."}]}]}`
+
+// A deferred MCP server holds the names Google's search loads from it, so
+// a later Turn replays the search and MCP steps unchanged, alone or beside
+// deferred function tools. The runner's loaded set stays empty: it names
+// only function tools.
+func TestInteractionsReplaysDeferredMCPSearch(t *testing.T) {
+	deepwiki, err := gemini.NewMCPTool(gemini.MCPToolOptions{Name: "deepwiki", URL: "https://mcp.deepwiki.com/mcp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name  string
+		tools tool.Toolset
+	}{
+		{"alone", tool.DeferLoading(tool.List{deepwiki})},
+		{"with functions", tool.Join(tool.DeferLoading(tool.List{deepwiki}), searchTools(t, new([]string)))},
+	} {
+		url, sent := sequenceServer(t, mcpSearchFixture, "text.json")
+		endpoint := url + "/v1beta/interactions"
+		client, err := gemini.NewInteractions(gemini.InteractionsConfig{
+			Provider: "google", APIKey: "test", Endpoint: endpoint,
+			Models: map[string]llm.ModelInfo{"fixture": testModel(gemini.InteractionsAPI, endpoint)},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		runner := &dashi.Runner{Client: client, Tools: tc.tools}
+		first, err := runner.Run(t.Context(), dashi.Turn{}, dashi.Start{
+			Agent: dashi.Agent{Model: "fixture"},
+			Input: []llm.Message{llm.UserMessage(llm.Text("What is golang/go?"))},
+		})
+		if err != nil || first.Stop.Kind != dashi.StopCompleted {
+			t.Fatalf("%s: stop=%+v err=%v", tc.name, first.Stop, err)
+		}
+		if strings.Count((*sent)[0], `"defer_loading":true`) == 0 || !strings.Contains((*sent)[0], `{"type":"tool_search"}`) {
+			t.Fatalf("%s: first request %s", tc.name, (*sent)[0])
+		}
+		history, err := dashi.TurnMessages(first.Turn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := runner.Run(t.Context(), dashi.Turn{}, dashi.Start{
+			Agent:   dashi.Agent{Model: "fixture"},
+			History: history,
+			Input:   []llm.Message{llm.UserMessage(llm.Text("And golang/tools?"))},
+		})
+		if err != nil || second.Stop.Kind != dashi.StopCompleted {
+			t.Fatalf("%s: stop=%+v err=%v", tc.name, second.Stop, err)
+		}
+		if n := omissions(second.Turn); n != 0 {
+			t.Fatalf("%s: %d omissions", tc.name, n)
+		}
+		start := modelStarts(second.Turn)[0]
+		if start.ToolSearch != dashi.ToolSearchModeProvider || len(start.LoadedTools) != 0 {
+			t.Fatalf("%s: mode %q loaded %v", tc.name, start.ToolSearch, start.LoadedTools)
+		}
+		var req struct {
+			Input []json.RawMessage `json:"input"`
+			Tools []json.RawMessage `json:"tools"`
+		}
+		if err := json.Unmarshal([]byte((*sent)[1]), &req); err != nil {
+			t.Fatal(err)
+		}
+		var resp struct {
+			Steps []json.RawMessage `json:"steps"`
+		}
+		_ = json.Unmarshal([]byte(mcpSearchFixture), &resp)
+		for i := range 2 {
+			if !bytes.Equal(req.Input[i+1], resp.Steps[i]) {
+				t.Fatalf("%s: replayed step %d = %s\nwant %s", tc.name, i, req.Input[i+1], resp.Steps[i])
+			}
+		}
+		if !strings.Contains(string(req.Tools[0]), `"defer_loading":true`) ||
+			string(req.Tools[len(req.Tools)-1]) != `{"type":"tool_search"}` {
+			t.Fatalf("%s: tools %s", tc.name, req.Tools)
+		}
 	}
 }
 

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Gemini MCP tool search:** a deferred `gemini.NewMCPTool` goes behind
+  Google's tool search on Interactions instead of in full.
+
 ### Fixed
 
 - **Tool search cache:** in provider mode a deferred tool the model calls

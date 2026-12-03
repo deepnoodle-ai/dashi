@@ -235,9 +235,9 @@ func (wire interactionsCodec) toolChoice(
 }
 
 // encodeTools returns the tools array and whether it holds Google-run tools
-// and function tools. Deferred function tools carry defer_loading, and
-// Google's tool_search goes last; it is neither kind, so tool choice treats
-// a request with it like one without.
+// and function tools. Deferred function tools and MCP servers carry
+// defer_loading, and Google's tool_search goes last; it is neither kind, so
+// tool choice treats a request with it like one without.
 func (wire interactionsCodec) encodeTools(
 	definitions []tool.Definition,
 ) ([]any, bool, bool, error) {
@@ -248,6 +248,11 @@ func (wire interactionsCodec) encodeTools(
 			config, err := wire.providerTool(d)
 			if err != nil {
 				return nil, false, false, err
+			}
+			if d.DeferLoading {
+				// Only an mcp_server reaches here deferred
+				// (canDeferInteractions).
+				config["defer_loading"] = true
 			}
 			tools = append(tools, config)
 			providerTools = true
