@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/deepnoodle-ai/dashi"
+	"github.com/deepnoodle-ai/dashi/cmd/dashi/sessionstore"
 	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/dashitest"
 	"github.com/deepnoodle-ai/dashi/llm"
@@ -189,6 +190,48 @@ func TestMCPToolSearchDefersByModel(t *testing.T) {
 		}
 		if c.mode == dashi.ToolSearchModeDashi && !slices.ContainsFunc(f.Tools, func(d tool.Definition) bool { return d.Name == dashi.SearchToolsTool }) {
 			t.Errorf("%s: no %s offered", c.name, dashi.SearchToolsTool)
+		}
+	}
+}
+
+// Through the CLI's own wiring, tool_search "on" sends the MCP tools of a
+// real stdio server through Dashi's search, and /mcp says so; the default
+// sends them in full.
+func TestCLIWiringAppliesToolSearch(t *testing.T) {
+	for _, setting := range []toolSearchSetting{{Mode: toolSearchOn}, {}} {
+		home, dir := t.TempDir(), t.TempDir()
+		dir, _ = filepath.EvalSymlinks(dir)
+		docs, _ := mcpTestEntry(t)
+		writeMCPConfig(t, filepath.Join(home, ".dashi", "settings.json"), map[string]any{"docs": docs})
+		client := &fakeClient{script: []reply{say("done")}}
+		store := sessionstore.NewStore(t.TempDir())
+		a, err := buildApp(t.Context(), appConfig{Dir: dir, HomeDir: home, InvocationDir: dir, Model: "fixture",
+			Client: client, Store: store, ToolSearch: setting}, newRecorderUI())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { a.eng.Close(); a.wiring.Close() })
+		if _, err = a.openSession(store, dir, Options{}); err != nil {
+			t.Fatal(err)
+		}
+		if err = a.eng.cfg.MCP.Initialize(t.Context(), nil); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = a.eng.Prompt(t.Context(), "hello"); err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, d := range client.inputAt(0).Tools {
+			names = append(names, d.Name)
+		}
+		search, docsTool := slices.Contains(names, dashi.SearchToolsTool), slices.Contains(names, "mcp__docs__search")
+		inventory := a.eng.cfg.MCP.Inventory()
+		if setting.mode() == toolSearchOn {
+			if !search || docsTool || !strings.Contains(inventory, "Tool search: on (on, default). The model sees the 5 MCP tools") {
+				t.Fatalf("on: tools %q\n%s", names, inventory)
+			}
+		} else if search || !docsTool || !strings.Contains(inventory, "Tool search: off (auto, default). It starts at 10 MCP tools.") {
+			t.Fatalf("auto: tools %q\n%s", names, inventory)
 		}
 	}
 }

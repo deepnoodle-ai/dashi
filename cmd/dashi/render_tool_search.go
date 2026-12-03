@@ -88,10 +88,12 @@ func dashiSearchLoaded(data json.RawMessage) []string {
 // providerSearches returns one tool row for each tool search the provider
 // ran in a finished model call. The library tells a search from other
 // provider tool activity (llm.ProviderToolResult.IsToolSearch); the row
-// shows the paired call's input when the result has one.
+// shows the paired call's input when the result has one. The rows come with
+// the finished call, so a live turn shows them after the text that streamed
+// and a replay before it; both orders are fine.
 func (r *Renderer) providerSearches(s dashi.Step) []Block {
 	m := s.Model
-	if m == nil || m.Result == nil {
+	if m == nil || m.Result == nil || m.Interrupted != "" {
 		return nil
 	}
 	uses := map[string]*llm.ProviderToolUse{}

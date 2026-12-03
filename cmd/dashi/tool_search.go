@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/deepnoodle-ai/dashi"
-	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/tool"
 	"github.com/deepnoodle-ai/dashi/workspace"
 )
@@ -151,16 +150,21 @@ func providerSearch(ctx context.Context) bool {
 }
 
 // nextToolSearch returns the next turn's model and whether it runs its own
-// tool search, for /mcp. With configured destinations it reads the selected
-// destination's catalog facts, as the turn's client will; the bound client
-// may still be the previous turn's.
+// tool search, for /mcp. With configured destinations it asks a client for
+// the selected destination, as /settings does; the bound client may still
+// be the previous turn's.
 func (e *Engine) nextToolSearch() (string, bool) {
 	if p := e.cfg.Preferences; p != nil {
 		p.mu.RLock()
 		selection := p.launch.Selection
 		p.mu.RUnlock()
-		info, ok := selection.Destination.modelInfo(selection.Model)
-		return selection.Model, ok && info.Capabilities.Features[llm.FeatureToolSearch] == llm.SupportSupported
+		d := selection.Destination
+		hash, _ := d.hash()
+		client, err := p.routes.factory(d, p.routes.lookup, d.trustedBy(p.routes.user) || p.routes.granted(hash))
+		if err != nil {
+			return selection.Model, false
+		}
+		return selection.Model, dashi.ToolSearchModeFor(client, selection.Model) == dashi.ToolSearchModeProvider
 	}
 	model := e.Model()
 	return model, dashi.ToolSearchModeFor(e.cfg.Client, model) == dashi.ToolSearchModeProvider
