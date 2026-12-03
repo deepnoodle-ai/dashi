@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -280,6 +281,11 @@ func TestCallToDeferredToolNotLoadedRunsAndLoads(t *testing.T) {
 				len(in.Tools) != 4 || !in.Tools[1].DeferLoading ||
 				!slices.Equal(in.OfferedLoadedTools, []string{"get_weather"}) {
 				t.Fatalf("provider wire %+v offered %q", toolNames(in.Tools), in.OfferedLoadedTools)
+			}
+			// The tools are the first request's, defer flags included, so
+			// the adapter can keep the prompt cache (see toolSearchReplay).
+			if first := client.Inputs()[0].Tools; !reflect.DeepEqual(in.Tools, first) {
+				t.Fatalf("provider tools changed: %+v, first %+v", in.Tools, first)
 			}
 		} else if got := toolNames(in.Tools); !slices.Equal(got, []string{"lookup", dashi.SearchToolsTool, "get_weather"}) {
 			t.Fatalf("dashi wire %q", got)

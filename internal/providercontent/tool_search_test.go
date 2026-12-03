@@ -1,9 +1,11 @@
 package providercontent
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
+	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/tool"
 )
@@ -56,5 +58,34 @@ func TestFitDeferLoading(t *testing.T) {
 	}
 	if !input.Tools[0].DeferLoading {
 		t.Fatal("FitDeferLoading changed its input")
+	}
+}
+
+func TestToolSearchReplayKeepsCalledLoadedToolDeferred(t *testing.T) {
+	tools := []tool.Definition{
+		{Name: "a"},
+		{Name: "x", DeferLoading: true},
+		{Name: "y", DeferLoading: true},
+	}
+	call := llm.AssistantMessage(llm.Content{
+		Kind: llm.ContentToolCall, ToolCall: &tool.Call{ID: "c1", Name: "x"},
+	})
+	// The model called x directly, without a search: x stays deferred in
+	// place, so the tools are unchanged.
+	_, got, _ := toolSearchReplay(llm.Input{
+		Tools: tools, OfferedLoadedTools: []string{"x"},
+		Messages: []llm.Message{llm.UserMessage(llm.Text("hi")), call},
+	}, content.Origin{}, "search")
+	if !reflect.DeepEqual(got, tools) {
+		t.Fatalf("called: tools %+v, want %+v", got, tools)
+	}
+	// No call and no search pair: x is sent in full, after the others.
+	_, got, _ = toolSearchReplay(llm.Input{
+		Tools: tools, OfferedLoadedTools: []string{"x"},
+		Messages: []llm.Message{llm.UserMessage(llm.Text("hi"))},
+	}, content.Origin{}, "search")
+	want := []tool.Definition{{Name: "a"}, {Name: "y", DeferLoading: true}, {Name: "x"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("not called: tools %+v, want %+v", got, want)
 	}
 }

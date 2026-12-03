@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Tool search cache:** in provider mode a deferred tool the model calls
+  directly stays deferred on the wire, so the prompt cache is not reset
+  mid-turn.
+
 ## [0.26.0] - 2026-12-03
 
 ### Added

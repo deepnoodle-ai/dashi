@@ -179,7 +179,8 @@ func TestNamespaceReplay(t *testing.T) {
 	}
 
 	// Renamed group: the pair drops, and the loaded tools go in full,
-	// inside the new namespace after its deferred tools, in load order.
+	// inside the new namespace after its deferred tools, in load order,
+	// except get_weather, which the history calls: it stays deferred.
 	renamed := namespaceTools()
 	for i := range renamed {
 		if renamed[i].Namespace.Name == "weather" {
@@ -193,7 +194,7 @@ func TestNamespaceReplay(t *testing.T) {
 		t.Fatalf("renamed: changes %d items %s", n, items)
 	}
 	if got, want := namespaceShape(tools),
-		"shop_hours forecasts[get_uv_index(deferred),get_weather,get_forecast] orders[get_order(deferred),refund_order(deferred)] tool_search"; got != want {
+		"shop_hours forecasts[get_weather(deferred),get_uv_index(deferred),get_forecast] orders[get_order(deferred),refund_order(deferred)] tool_search"; got != want {
 		t.Fatalf("renamed: tools %s, want %s", got, want)
 	}
 }

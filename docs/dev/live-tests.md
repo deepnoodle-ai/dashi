@@ -424,6 +424,14 @@ the loaded tools in full, dropped the search, and got a tool call (no 400).
 Regex: a pattern search loaded `get_rate`, which the model called. The
 recorded responses are `providers/anthropic/messages/testdata/tool-search-*.json`.
 
+On 2026-12-03 the `direct` subtest passed: with an earlier `get_weather` call
+in history, the model called the still-deferred tool directly, with no search,
+and the next call read 6,425 cached tokens. With the fix reverted, that call
+sent the tool in full and read none (6,580 written). Haiku will not call a
+deferred tool it has never seen; it says the tool is not available. The same
+day `TestLiveInteractionsToolSearch` and `TestLiveOpenAINamespaces/handoff`
+passed with called tools still deferred after handoff (no 400).
+
 ## OpenAI tool search
 
 The same file runs `TestLiveOpenAIToolSearch` on `gpt-6-luna`, the cheapest
