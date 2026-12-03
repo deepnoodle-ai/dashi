@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Draft, 2026-12-03 |
 | Roadmap | [Item 8, speech transport](remaining-work.md): "other providers" |
-| Consumers | Mobius Developer dictation (`mobius-developer` `docs/design/dictation.md`), Mobius Cloud (`mobius-cloud` `docs/design/desktop-dictation.md`), later a local whisper.cpp server |
+| Consumers | A local whisper.cpp server (later). Mobius dictation no longer uses it: it streams through [streaming speech recognition](speech-streaming.md) and a Mobius Cloud relay. |
 
 ## Problem
 
