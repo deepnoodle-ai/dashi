@@ -445,6 +445,17 @@ func TestProviderModeOffersLoadedFromProviderResult(t *testing.T) {
 	if slices.Contains(toolNames(in.Tools), "send_email") || len(in.OfferedLoadedTools) != 0 {
 		t.Fatalf("hidden: wire %q offered %q", toolNames(in.Tools), in.OfferedLoadedTools)
 	}
+	// The input still ends with this Turn's loaded set, which no history
+	// message holds yet, so the adapter's replay rule knows send_email is
+	// a function tool, not a deferred connector's (#434). The first call
+	// has no set to add.
+	if got := loadedToolsMessages(client.Inputs()[0].Messages); len(got) != 0 {
+		t.Fatalf("first call holds loaded-tools messages %q", got)
+	}
+	last := in.Messages[len(in.Messages)-1]
+	if last.Content[0].Kind != llm.ContentLoadedTools || !slices.Equal(last.Content[0].LoadedTools, []string{"send_email"}) {
+		t.Fatalf("hidden: input ends with %+v", last)
+	}
 }
 
 func TestSearchToolsNameIsReserved(t *testing.T) {

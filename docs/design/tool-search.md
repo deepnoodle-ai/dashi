@@ -136,12 +136,14 @@ does; then the pair drops. Without `ProviderToolOmit`,
 a pair that loaded a tool the request does not offer fails Prepare. A
 direct `llm` caller has no runner record, so beside a deferred connector
 it must add `llm.LoadedToolsMessage` naming its loaded function tools to
-get the drop or the error; without one the pair is kept. Known limit
-(#434): a function tool loaded and hidden in the same Turn, never
-called, beside a connector, is taken as the connector's; from the next
-Turn the loaded-tools message names it. Handoff, compaction, and hiding
-fall back to this. Dashi-mode providers need no adapter change: they never see a
-deferred tool.
+get the drop or the error; without one the pair is kept. The runner is
+such a caller within a Turn: in provider mode, after the Turn's first
+model call, it ends the model input with a loaded-tools message naming
+the replayed loaded set, so a function tool loaded and hidden in the
+same Turn, never called, is not taken as the connector's (#434).
+Preparation drops the message, so the wire body is unchanged. Handoff,
+compaction, and hiding fall back to this. Dashi-mode providers need no
+adapter change: they never see a deferred tool.
 
 **Anthropic Messages.** Deferred tool: `defer_loading: true`, never with
 `cache_control` (breakpoints move to the last tool that is not
