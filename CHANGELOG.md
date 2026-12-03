@@ -38,6 +38,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Gemini 4 Carbon and Argon prices** now match Google's 2026-12-01 rates:
   $4 input, $20 output, $0.20 cache read per 1M tokens. Spend for both
   doubles, so existing budget limits are reached sooner.
+- **`gemini.New` on Vertex defaults `CredentialScope`** to `project:<Project>`,
+  as `NewInteractions` does, instead of failing when it is empty.
+- **Gemini Interactions URL context** no longer counts its call step as an
+  unpriced meter, and a stream whose completed event has no status completes.
 
 ## [0.25.0] - 2026-12-01
 

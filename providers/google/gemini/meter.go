@@ -218,6 +218,8 @@ func stepMeters(raw json.RawMessage, counts map[string]int) {
 		if json.Unmarshal(step.Result, &entries) == nil && len(entries) > 0 {
 			counts[llm.MeterURLContext] += len(entries)
 		}
+	case "url_context_call":
+		// Counted once per fetched URL from its url_context_result.
 	case "code_execution_call":
 		counts[llm.MeterCodeExecution]++
 	case "file_search_call":

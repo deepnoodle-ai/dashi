@@ -121,6 +121,16 @@ On 2026-12-02, `TestLiveInteractionsCitedHandoff` (`providers/google/gemini`,
 citations, and the next call on `claude-haiku-5-5` recorded one
 `omit_citations` change and answered "Buenos Aires". Two small paid calls.
 
+On 2026-12-02, `TestLiveInteractionsVertex` (`DASHI_LIVE_TEST=1
+DASHI_LIVE_VERTEX_TEST=1`, ADC, project set) passed on Vertex AI with
+`GOOGLE_CLOUD_LOCATION` `global`, `us-central1`, and `europe-west4`; the two
+regions went to the `us` and `eu` multi-regions with a `location`
+adjustment. One small streamed call each. The same day,
+`TestLiveInteractionsStreamedReplay` (`DASHI_LIVE_AGENT_TEST=1`,
+`gemini-3.8-flash`) passed: two streamed calls produced a signed thought and
+`function_call` rebuilt from deltas and an answer, and a third, complete call
+replayed that history with no signature error. Three small paid calls.
+
 ## Prompt caching
 
 `TestLivePromptCache` in `./providers` sends two calls with a long shared
@@ -533,4 +543,8 @@ Dashi counts as input. Tokens, 30 tools with twelve described parameters
 each, one call each: in full 13,472 input tokens, deferred 812. The
 recorded response is `testdata/interactions/tool-search.json` (raw probe,
 same day). Vertex Interactions documents no tool search, so it was not
-probed and runs Dashi's search.
+probed and runs Dashi's search. On 2026-12-02,
+`TestLiveInteractionsVertexToolSearch` (`DASHI_LIVE_VERTEX_TEST=1`, `global`)
+passed: every call recorded mode `dashi`, the model called
+`dashi_search_tools`, which loaded `get_weather`, then called it and
+answered. Three small paid calls.

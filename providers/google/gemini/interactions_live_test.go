@@ -7,10 +7,12 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/deepnoodle-ai/dashi"
 	"github.com/deepnoodle-ai/dashi/internal/providertest"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/providers/anthropic/messages"
@@ -286,5 +288,89 @@ func TestLiveInteractionsVertex(t *testing.T) {
 	}
 	if !strings.Contains(strings.ToLower(result.Message.Text()), "ready") || result.Usage.InputTokens == 0 {
 		t.Fatalf("result = %q, usage %+v", result.Message.Text(), result.Usage)
+	}
+}
+
+// VertexToolSearch: Vertex has no Google tool search, so a Turn with deferred
+// tools uses Dashi's: the model calls dashi_search_tools, the tool loads,
+// and the model calls it. Gated like TestLiveInteractionsVertex; two or three
+// small calls.
+func TestLiveInteractionsVertexToolSearch(t *testing.T) {
+	if os.Getenv("DASHI_LIVE_VERTEX_TEST") != "1" {
+		t.Skip("set DASHI_LIVE_VERTEX_TEST=1 to make paid Vertex Interactions calls")
+	}
+	if os.Getenv("GOOGLE_CLOUD_PROJECT") == "" {
+		t.Fatal("GOOGLE_CLOUD_PROJECT is required")
+	}
+	client, err := gemini.NewInteractions(gemini.InteractionsConfig{Vertex: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+	defer cancel()
+	out, err := (&dashi.Runner{Client: client, Tools: liveShopTools(t)}).Run(ctx, dashi.Turn{}, dashi.Start{
+		Agent: dashi.Agent{
+			Model:        cmp.Or(os.Getenv("GEMINI_MODEL"), "gemini-3.8-flash"),
+			Instructions: "Use tools for facts; never guess. Keep answers to one sentence.",
+			Limits:       dashi.Limits{ModelCalls: 5},
+		},
+		Input: []llm.Message{llm.UserMessage(llm.Text("What is the weather in Paris right now?"))},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	starts, ran := liveSearchReport(t, out)
+	if out.Stop.Kind != dashi.StopCompleted || len(starts) == 0 {
+		t.Fatalf("stop = %+v", out.Stop)
+	}
+	last := starts[len(starts)-1]
+	if starts[0].ToolSearch != dashi.ToolSearchModeDashi || !slices.Contains(ran, dashi.SearchToolsTool) ||
+		!slices.Contains(ran, "get_weather") || !slices.Contains(last.LoadedTools, "get_weather") {
+		t.Fatalf("mode %q ran %v loaded %v", starts[0].ToolSearch, ran, last.LoadedTools)
+	}
+}
+
+// StreamedReplay: the first two calls stream, so their thought and
+// function_call steps are rebuilt from deltas; the third, complete call
+// replays that history, signatures included, and must not be refused.
+// DASHI_LIVE_AGENT_TEST=1 with GEMINI_API_KEY and GEMINI_MODEL; three small
+// paid calls.
+func TestLiveInteractionsStreamedReplay(t *testing.T) {
+	client, modelName := liveInteractionsAgent(t)
+	summary := true
+	input := llm.Input{
+		Model:  modelName,
+		Stream: true,
+		Tools:  []tool.Definition{liveWeather},
+		Settings: llm.Settings{
+			MaxTokens:        2048,
+			Reasoning:        &llm.ReasoningSettings{Effort: "low"},
+			ReasoningSummary: &summary,
+			ToolChoice:       &llm.ToolChoice{Mode: llm.ToolChoiceAny},
+		},
+		Messages: []llm.Message{llm.UserMessage(llm.Text("What is the weather in Paris? Use the tool."))},
+	}
+	first, messages := liveCall(t, client, input)
+	signed := false
+	for _, part := range first.Message.Content {
+		if part.Replay != nil && strings.Contains(string(part.Replay.Raw), `"signature"`) {
+			signed = true
+		}
+	}
+	if len(messages) != 3 || !signed {
+		t.Fatalf("streamed call: signed=%t content %+v", signed, first.Message.Content)
+	}
+	input.Messages = messages
+	input.Settings.ToolChoice = nil
+	second, messages := liveCall(t, client, input)
+	if !strings.Contains(second.Message.Text(), "21") {
+		t.Fatalf("streamed answer = %q", second.Message.Text())
+	}
+	input.Stream = false
+	input.Messages = append(messages, llm.UserMessage(llm.Text("In one word, was it cloudy or sunny?")))
+	third, _ := liveCall(t, client, input)
+	t.Logf("first %d parts, answer %q, follow-up %q", len(first.Message.Content), second.Message.Text(), third.Message.Text())
+	if !strings.Contains(strings.ToLower(third.Message.Text()), "cloudy") {
+		t.Fatalf("follow-up = %q", third.Message.Text())
 	}
 }

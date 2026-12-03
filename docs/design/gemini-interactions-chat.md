@@ -67,8 +67,8 @@ Prepare runs `providercontent.Adapt`, `Fit`, and the encoder (`model`,
   `file_search{file_search_store_names, top_k, metadata_filter}`.
 - `ToolChoice` auto / none / any / named: `auto` / `none` / `any` /
   `{allowed_tools:{mode:"any", tools}}`. `MaxTokens`:
-  `max_output_tokens`, fitted to the catalog limit. `StopSequences`:
-  `stop_sequences`.
+  `max_output_tokens`, fitted to the catalog limit. `llm.Settings` has
+  no stop sequences, so none are sent.
 - `Reasoning.Effort`: `thinking_level`, fitted to the model's levels.
   `Reasoning.BudgetTokens`: `thinking_level` from the table below.
   `ReasoningSummary`: `thinking_summaries` `auto` or `none`.
@@ -132,7 +132,8 @@ an error with the first `errors[]` message; `cancelled` gives
 - `step.delta{index, delta}`: apply the delta (below), emit a Dashi
   delta. `step.stop{index}`: marshal the buffer, decode as in section 3.
 - `interaction.status_update` / `.completed`: keep the latest `usage`,
-  `status`; completed ends the content.
+  `status`; completed ends the content, as `completed` when no event
+  gave a terminal status.
 - `error`: `providerhttp` stream failure, classified as in section 7.
   `done` / `[DONE]`: end; without a prior `interaction.completed`, error
   and keep the partial message. Other events: ignore, as Google asks.
@@ -160,8 +161,9 @@ and `message_part` units) mirrors the Responses rules. Interactions
 history going to another provider needs no new code.
 
 - **Guarantee.** Replay keeps Google's step boundaries. A step from a
-  complete call replays byte-equal to Google's; one from a stream
-  JSON-equal (same fields and values, signature unchanged).
+  complete call replays byte-equal to Google's until the history is saved
+  and reloaded, and JSON-equal after; one from a stream JSON-equal (same
+  fields and values, signature unchanged).
 - **`model_output` regrouping.** Consecutive contents with the same
   `step_index` and `step` are one step, sent once when blocks `0..n-1`
   are all present and unedited; if any is edited, the encoder sends a
@@ -179,14 +181,12 @@ history going to another provider needs no new code.
   `ContentChangeOmitReasoning`, completed provider tool
   activity omitted under `ProviderToolOmit`, other replay stripped,
   unknown opaque content refused, non-portable IDs remapped).
-- **Unsigned tool calls.** A foreign tool call is sent as a plain
-  `function_call` step (Interactions docs put signatures on `thought` and
-  Google-run tool steps only). Part 1's live check also sends the
-  `generateContent` skip form; if the plain form gets "missing
-  thought_signature", the encoder adds
-  `"signature":"skip_thought_signature_validator"` to foreign
-  `function_call` steps only. The verdict and request bytes go into a
-  fixture, so the choice is tested offline.
+- **Unsigned tool calls.** A tool call without a usable Interactions
+  signature (foreign, or an edited unsigned call) is always sent as a
+  `function_call` step with `"signature":"skip_thought_signature_validator"`:
+  the live check found that Interactions refuses a plain one with "missing
+  thought_signature". The request bytes are in a fixture, so this is
+  tested offline.
 
 ### 6. Unknown steps: the contract for tool search
 
@@ -240,9 +240,9 @@ is not retried. Stream `error` events go through
   JSON, including a two-block `model_output` step next to another; also
   request bytes, adjustments, budget table, decoding, stream indexes and
   equality, replay edits, foreign history, meters, usage.
-- **Contract:** `contract_test.go`, `missing_key_test.go`,
-  `credential_isolation_test.go`, `tool_id_remap_test.go`, and timeout
-  tests run on both clients via one constructor table.
+- **Contract:** `interactions_contract_test.go` runs the contract cases
+  (reminders, final facts, catalog, missing key, key isolation, tool ID
+  remap, timeouts) on the Interactions client.
   `ExampleNewInteractions` runs a turn on an `httptest` fixture server,
   with checked output.
 - **Live** (tag `live`, a few small calls): the PRD's Success probes;

@@ -417,6 +417,42 @@ func TestVertexModelCallsDefaultToGlobal(t *testing.T) {
 	}
 }
 
+// An empty Vertex CredentialScope defaults to the project, as on
+// NewInteractions and VertexVideoConfig; a missing project still fails.
+func TestVertexCredentialScopeDefaultsToProject(t *testing.T) {
+	t.Setenv("GOOGLE_CLOUD_PROJECT", "")
+	p, err := New(Config{Vertex: true, Project: "p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.config.CredentialScope != "project:p" {
+		t.Fatalf("credential scope = %q", p.config.CredentialScope)
+	}
+	scoped, err := New(Config{Vertex: true, Project: "p", CredentialScope: "project:p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := p.httpClient("gemini-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := scoped.httpClient("gemini-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Origin("gemini-test") != b.Origin("gemini-test") {
+		t.Fatal("default scope differs from an explicit project:p scope")
+	}
+	_, err = New(Config{Vertex: true})
+	if err == nil || !strings.Contains(err.Error(), "GOOGLE_CLOUD_PROJECT") {
+		t.Fatalf("missing project error = %v", err)
+	}
+	_, err = New(Config{Vertex: true, Project: "p", APIKey: "k"})
+	if err == nil || !strings.Contains(err.Error(), "APIKey") {
+		t.Fatalf("API key error = %v", err)
+	}
+}
+
 // Gemini needs each function call answered before the next model turn. The
 // answers may span several user messages, as Dashi records one per result.
 func TestPrepareRejectsCallsUnansweredBeforeNextModelTurn(t *testing.T) {

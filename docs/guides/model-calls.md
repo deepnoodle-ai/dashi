@@ -159,7 +159,8 @@ for `/v1`.
 
 On Vertex AI, set `Vertex: true` with `Project` (or `GOOGLE_CLOUD_PROJECT`).
 The client sends an Application Default Credentials token, as `gemini.New`
-does, and takes no API key. Vertex runs Interactions only in the `global`,
+does, and takes no API key. On both clients an empty `CredentialScope`, the
+principal private replay is bound to, defaults to `project:<Project>`. Vertex runs Interactions only in the `global`,
 `us`, and `eu` locations. A `us-*` or `europe-*` region, from `Location` or
 `GOOGLE_CLOUD_LOCATION`, goes to `us` or `eu`, and each request records a
 `location` adjustment with a warning; any other location fails
@@ -168,8 +169,9 @@ is no default model and Spend shows no cost, as with `gemini.New` on Vertex.
 History from the API-key route is foreign on Vertex, and the reverse, so its
 reasoning needs `ReasoningOmit` there, as with any other provider.
 
-The Vertex path has not been run against the live service yet. To check it,
-with Application Default Credentials, run this in `providers/google/gemini`:
+The Vertex path passes live tests in `global`, `us-central1`, and
+`europe-west4`. To rerun them with Application Default Credentials, run this in
+`providers/google/gemini`:
 `DASHI_LIVE_VERTEX_TEST=1 GOOGLE_CLOUD_PROJECT=<project> go test -tags live
 -run TestLiveInteractionsVertex .`
 

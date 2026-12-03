@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -894,5 +895,122 @@ func TestInteractionsRefusesUnsupportedInput(t *testing.T) {
 	}
 	if _, err := gemini.NewInteractions(gemini.InteractionsConfig{Endpoint: "https://proxy.example/v1beta/interactions"}); err == nil {
 		t.Fatal("custom endpoint without a provider was accepted")
+	}
+}
+
+// The url_context, code_execution, and file_search steps and the file and
+// place citations follow the shapes in Google's Interactions API reference
+// (UrlContextCallStep, UrlContextResultStep, CodeExecutionCallStep,
+// CodeExecutionResultStep, FileSearchCallStep, FileSearchResultStep,
+// FileCitation, PlaceCitation; read 2026-12-02), not a recorded call. Google
+// documents no file_search_result fields beyond call_id and signature.
+func TestInteractionsGoogleToolResultsAndMeters(t *testing.T) {
+	_, client := newInteractionsServer(t, 200, "google-tools.json")
+	result, _, err := interactionsCall(t, client, hello("gemini-3.8-flash", false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := result.Message.Content
+	if len(parts) != 7 || result.Stop.Kind != llm.StopFinished {
+		t.Fatalf("stop = %+v content = %+v", result.Stop, parts)
+	}
+	for i, want := range []struct{ name, id string }{
+		{"url_context", "url_call_10219"},
+		{"code_execution", "code_call_71021"},
+		{"file_search", "file_call_1"},
+	} {
+		use, res := parts[2*i].ProviderToolUse, parts[2*i+1].ProviderToolResult
+		if use == nil || use.Name != want.name || use.ID != want.id || use.Type != want.name+"_call" {
+			t.Fatalf("use %d = %+v", i, use)
+		}
+		if res == nil || res.CallID != want.id || res.Type != want.name+"_result" || parts[2*i+1].Replay == nil {
+			t.Fatalf("result %d = %+v", i, res)
+		}
+	}
+	if !strings.Contains(string(parts[0].ProviderToolUse.Input), "https://www.example.org") {
+		t.Fatalf("url_context input = %s", parts[0].ProviderToolUse.Input)
+	}
+	if out := parts[3].ProviderToolResult.Output; len(out) != 1 || out[0].Text.Text != "55\n" {
+		t.Fatalf("code result output = %+v", out)
+	}
+	want := map[string]int{llm.MeterURLContext: 2, llm.MeterCodeExecution: 1, llm.MeterFileSearch: 1}
+	if got := result.Usage.Requests; !maps.Equal(got, want) {
+		t.Fatalf("meters = %v, want %v", got, want)
+	}
+	if u := result.Usage; u.InputTokens != 50 || u.ToolUseInputTokens != 30 {
+		t.Fatalf("usage = %+v", u)
+	}
+}
+
+func TestInteractionsFileAndPlaceCitations(t *testing.T) {
+	_, client := newInteractionsServer(t, 200, "google-tools.json")
+	result, _, err := interactionsCall(t, client, hello("gemini-3.8-flash", false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := result.Message.Content[6].Block.Text
+	if len(text.Citations) != 2 {
+		t.Fatalf("citations = %+v", text.Citations)
+	}
+	file, place := text.Citations[0], text.Citations[1]
+	if file.URL != "fileSearchStores/a/documents/manual" || file.Title != "manual.pdf" ||
+		!strings.Contains(string(file.Raw), `"page_number":3`) {
+		t.Fatalf("file citation = %+v", file)
+	}
+	if place.URL != "https://maps.google.com/?cid=123" || place.Title != "Corner Cafe" ||
+		!strings.Contains(string(place.Raw), `"place_id":"places/ChIJ123"`) {
+		t.Fatalf("place citation = %+v", place)
+	}
+}
+
+// Quota exhaustion is a rate limit that keeps Google's code, and a media
+// message counts as media only when the request carried media.
+func TestInteractionsQuotaAndMediaErrors(t *testing.T) {
+	withImage := hello("m", false)
+	withImage.Messages = []llm.Message{llm.UserMessage(
+		llm.Text("describe"),
+		llm.Block(content.ImageBlock(content.Source{MIMEType: "image/png", Data: []byte("png")})),
+	)}
+	media := `{"error":{"code":"invalid_request","message":"Unable to process input image. Please retry or report in https://developers.generativeai.google/guide/troubleshooting"}}`
+	for _, tc := range []struct {
+		name     string
+		status   int
+		body     string
+		input    llm.Input
+		category llm.ErrorCategory
+		reason   llm.ErrorReason
+		code     string
+	}{
+		{"quota", 429, `{"error":{"code":"quota_exceeded","message":"You exceeded your current quota, please check your plan and billing details."}}`, hello("m", false), llm.ErrorRateLimited, "", "quota_exceeded"},
+		{"media", 400, media, withImage, llm.ErrorInvalidRequest, llm.ReasonMediaRejected, "invalid_request"},
+		{"media message without media", 400, media, hello("m", false), llm.ErrorInvalidRequest, "", "invalid_request"},
+		{"payload too large", 413, `{"error":{"code":"invalid_request","message":"Request payload size exceeds the limit: 20971520 bytes."}}`, withImage, llm.ErrorInvalidRequest, llm.ReasonMediaRejected, "invalid_request"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, client := newInteractionsServer(t, tc.status, tc.body)
+			_, _, err := interactionsCall(t, client, tc.input)
+			e, ok := errors.AsType[*llm.Error](err)
+			if !ok || e.Category != tc.category || e.Reason != tc.reason || e.Code != tc.code {
+				t.Fatalf("error = %#v", err)
+			}
+		})
+	}
+}
+
+// A completed event without a status still ends the interaction as
+// completed.
+func TestInteractionsStreamCompletedWithoutStatus(t *testing.T) {
+	stream := "data: " + `{"event_type":"interaction.created","interaction":{"object":"interaction","model":"m","status":"in_progress"}}` + "\n\n" +
+		"data: " + `{"event_type":"step.start","index":0,"step":{"type":"model_output","content":[{"type":"text","text":"Hi"}]}}` + "\n\n" +
+		"data: " + `{"event_type":"step.stop","index":0}` + "\n\n" +
+		"data: " + `{"event_type":"interaction.completed","interaction":{"object":"interaction","usage":{"total_input_tokens":3,"total_output_tokens":1,"total_tokens":4}}}` + "\n\n"
+	_, client := newInteractionsServer(t, 200, stream)
+	result, _, err := interactionsCall(t, client, hello("m", true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Stop.Kind != llm.StopFinished || result.Message.Text() != "Hi" ||
+		result.Usage == nil || !result.Usage.RequestsComplete {
+		t.Fatalf("result = %+v", result)
 	}
 }
