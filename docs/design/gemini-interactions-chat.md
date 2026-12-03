@@ -13,7 +13,7 @@ https://ai.google.dev/api/interactions-api (read 2026-12-02).
 In `providers/google/gemini`: `interactions.go` (config, client,
 `NewInteractions`, `llm.Client` methods), `interactions_request.go`,
 `interactions_response.go`, `interactions_stream.go`, `vertex.go`
-(`vertexTransport`, the ADC transport shared with `sdk.go`), and
+(`vertexAuth`, the ADC headers shared with the Vertex video client), and
 `reason.go` (section 7).
 
 ```go
@@ -22,8 +22,8 @@ type InteractionsConfig struct {
     APIKey          string // as Config; never read for Vertex
     Vertex          bool   // Project, Location, CredentialScope as in Config
     Project         string
-    Location        string // global, us, or eu; others fail NewInteractions
-    CredentialScope string
+    Location        string // global, us, or eu; us-*/europe-* mapped with an adjustment
+    CredentialScope string // "" means "project:" + Project
     Endpoint        string // "" means DefaultInteractionsEndpoint or the Vertex URL
     Client           *http.Client
     Models           map[string]llm.ModelInfo
@@ -36,11 +36,12 @@ func NewInteractions(config InteractionsConfig) (*InteractionsClient, error)
 
 The Vertex endpoint is
 `https://{vertexHost(location)}/v1/projects/{p}/locations/{l}/interactions`.
-With Vertex and no `Client`, `vertexTransport` wraps the default
-transport with `httptransport.AddAuthorizationMiddleware` and the
-quota-project header, as `sdk.go` does today and will via this helper.
-ADC is found on the first send, so a missing credential fails before
-dispatch. `InteractionsAPI`'s doc comment widens to "chat, image, and
+With Vertex and no `Client`, `Send` adds `vertexAuth`'s headers (ADC
+token, quota project), as the Vertex video client does; `sdk.go` keeps
+the SDK's credential path. ADC is found on the first send, so a missing
+credential fails before dispatch. API-key and Vertex origins differ in
+provider, endpoint, and credential, so each one's history is foreign on
+the other, as on `gemini.New`. `InteractionsAPI`'s doc comment widens to "chat, image, and
 video". `internal/providercontent` gets an `interactions_replay.go` case
 in `checkReplay`; `catalog/google.json` gets entries (section 7);
 `cmd/dashi` accepts `"google.interactions"` in `destinations.go` and
@@ -251,7 +252,7 @@ is not retried. Stream `error` events go through
 PRs: (1) `feat(gemini): run chat on the Interactions API`: sections 1-8
 for the API-key client, guides, CHANGELOG (PRD R-5). (2) `feat(gemini):
 Interactions on Vertex AI and in the CLI`: Vertex fields,
-`vertexTransport` (`sdk.go` moved onto it), the CLI `api` value, guide
+`vertexAuth` (the Vertex video client moved onto it), the CLI `api` value, guide
 lines.
 
 ### 9. Alternatives, tradeoffs, open questions

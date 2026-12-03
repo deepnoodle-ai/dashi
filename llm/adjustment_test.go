@@ -110,3 +110,34 @@ func TestRequestRejectsUnaccountedSettingChanges(t *testing.T) {
 		})
 	}
 }
+
+// A location is client configuration, so its clamp is accepted without a
+// matching Settings field, shows as a warning, and may appear only once.
+func TestRequestAcceptsLocationAdjustment(t *testing.T) {
+	location := Adjustment{
+		Field:     SettingLocation,
+		Action:    AdjustmentClamp,
+		Requested: json.RawMessage(`"us-central1"`),
+		Effective: json.RawMessage(`"us"`),
+		Reason:    "region sent to its multi-region",
+	}
+	p := RequestSnapshot{
+		Origin:      content.Origin{Provider: "test", API: "api", Model: "m", Scope: "scope"},
+		Input:       Input{Model: "m"},
+		Body:        []byte(`{}`),
+		Adjustments: []Adjustment{location},
+	}
+	request, err := NewRequest(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	warnings := request.Warnings()
+	if len(warnings) != 1 || warnings[0].Field != SettingLocation ||
+		warnings[0].Code != WarningSettingClamped {
+		t.Fatalf("warnings = %+v", warnings)
+	}
+	p.Adjustments = append(p.Adjustments, location)
+	if _, err := NewRequest(p); err == nil {
+		t.Fatal("duplicate location adjustment accepted")
+	}
+}

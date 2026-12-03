@@ -31,6 +31,11 @@ const (
 	SettingPromptCacheTTL Setting = "prompt_cache.ttl"
 	// SettingTaskBudget identifies the task budget as one value.
 	SettingTaskBudget Setting = "task_budget"
+	// SettingLocation identifies the cloud location a client sends to, such
+	// as a Vertex AI region. It is client configuration, not a Settings
+	// field: the location is in the request URL, so its adjustment is checked
+	// for form only.
+	SettingLocation Setting = "location"
 )
 
 // AdjustmentAction names an authorized preparation behavior. Defaults fill
@@ -111,7 +116,8 @@ func (a Adjustment) Validate() error {
 		SettingParallelTools,
 		SettingCitations,
 		SettingPromptCacheTTL,
-		SettingTaskBudget:
+		SettingTaskBudget,
+		SettingLocation:
 	default:
 		return fmt.Errorf("llm: invalid adjustment field %q", a.Field)
 	}
@@ -215,6 +221,10 @@ func validateAdjustments(
 	for _, a := range adjustments {
 		if err := a.Validate(); err != nil {
 			return err
+		}
+		if a.Field == SettingLocation && !seen[a.Field] {
+			seen[a.Field] = true
+			continue
 		}
 		if seen[a.Field] ||
 			!bytes.Equal(

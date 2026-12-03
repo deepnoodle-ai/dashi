@@ -3,6 +3,7 @@
 package gemini_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"os"
@@ -191,5 +192,38 @@ func TestLiveInteractionsForeignHistory(t *testing.T) {
 	result, _ = liveCall(t, generate, input)
 	if !strings.Contains(result.Message.Text(), "21") {
 		t.Fatalf("answer on gemini.New = %q", result.Message.Text())
+	}
+}
+
+// DASHI_LIVE_VERTEX_TEST=1 with GOOGLE_CLOUD_PROJECT and ADC (gcloud auth
+// application-default login); GOOGLE_CLOUD_LOCATION (global, us, eu, or a
+// us-* or europe-* region) and GEMINI_MODEL are optional. One small streamed call on Vertex AI.
+func TestLiveInteractionsVertex(t *testing.T) {
+	if os.Getenv("DASHI_LIVE_VERTEX_TEST") != "1" {
+		t.Skip("set DASHI_LIVE_VERTEX_TEST=1 to make a paid Vertex Interactions call")
+	}
+	if os.Getenv("GOOGLE_CLOUD_PROJECT") == "" {
+		t.Fatal("GOOGLE_CLOUD_PROJECT is required")
+	}
+	client, err := gemini.NewInteractions(gemini.InteractionsConfig{Vertex: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	request, err := client.Prepare(ctx, llm.Input{
+		Model:    cmp.Or(os.Getenv("GEMINI_MODEL"), "gemini-3.8-flash"),
+		Stream:   true,
+		Messages: []llm.Message{llm.UserMessage(llm.Text("Reply with the single word: ready"))},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := client.Send(ctx, llm.Call{Request: request})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.ToLower(result.Message.Text()), "ready") || result.Usage.InputTokens == 0 {
+		t.Fatalf("result = %q, usage %+v", result.Message.Text(), result.Usage)
 	}
 }

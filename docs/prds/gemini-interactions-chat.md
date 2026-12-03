@@ -52,9 +52,12 @@ later.
       `GOOGLE_API_KEY`, and calls `DefaultInteractionsEndpoint`; with no
       key, the first call fails before dispatch with `llm.ErrNoAPIKey`.
 - [ ] `InteractionsConfig{Vertex: true}` resolves `Project`, `Location`,
-      and `CredentialScope` as `gemini.Config` does and sends an ADC
-      token; a location other than `global`, `us`, or `eu` fails
-      `NewInteractions` with a message that lists them.
+      and `CredentialScope` as `gemini.Config` does (an empty scope
+      defaults to `project:` + Project) and sends an ADC token. A
+      `us-*` or `europe-*` region goes to `us` or `eu` with a recorded
+      `location` adjustment; any other location outside `global`, `us`,
+      and `eu` fails `NewInteractions` with a message that names its
+      source and lists them.
 - [ ] `client.API()` is `"google.interactions"`; the turn records it.
 - [ ] Streamed text, reasoning, and tool-call deltas reach live updates,
       with indexes that match the final message content.

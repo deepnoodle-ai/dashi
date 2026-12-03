@@ -153,6 +153,8 @@ func newDestinationClient(d configuredDestination, lookup func(string) (string, 
 			client, err = messages.New(messages.Config{Provider: d.ID, APIKey: key, Endpoint: d.Definition.Endpoint, Client: transport})
 		case "google.generate_content":
 			client, err = gemini.New(gemini.Config{Provider: d.ID, APIKey: key, Endpoint: d.Definition.Endpoint, Client: transport})
+		case gemini.InteractionsAPI:
+			client, err = gemini.NewInteractions(gemini.InteractionsConfig{Provider: d.ID, APIKey: key, Endpoint: d.Definition.Endpoint, Client: transport})
 		}
 	}
 	if err != nil {

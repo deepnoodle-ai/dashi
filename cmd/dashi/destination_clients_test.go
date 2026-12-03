@@ -36,12 +36,15 @@ func TestRegisteredAdaptersPrepareWithoutDispatch(t *testing.T) {
 			}
 		})
 	}
-	for _, api := range []string{"anthropic.messages", "openai.responses", "openai.completions", "google.generate_content"} {
+	for _, api := range []string{"anthropic.messages", "openai.responses", "openai.completions", "google.generate_content", "google.interactions"} {
 		t.Run("custom/"+api, func(t *testing.T) {
 			d := fixtureDestination("team", "https://proxy.example/v1/responses", "TEAM_LLM_KEY")
 			d.Definition.API = api
 			if api == "google.generate_content" {
 				d.Definition.Endpoint = "https://proxy.example/v1/models/{model}:generateContent"
+			}
+			if api == "google.interactions" {
+				d.Definition.Endpoint = "https://proxy.example/v1beta/interactions"
 			}
 			client, err := newDestinationClient(d, func(name string) (string, bool) {
 				if name != "TEAM_LLM_KEY" {
@@ -63,7 +66,7 @@ func TestRegisteredAdaptersPrepareWithoutDispatch(t *testing.T) {
 	}
 }
 func TestDestinationAdaptersRefuseRedirects(t *testing.T) {
-	for _, api := range []string{"anthropic.messages", "openai.responses", "openai.completions", "google.generate_content"} {
+	for _, api := range []string{"anthropic.messages", "openai.responses", "openai.completions", "google.generate_content", "google.interactions"} {
 		t.Run(api, func(t *testing.T) {
 			var initial, redirected atomic.Int32
 			target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { redirected.Add(1) }))
@@ -77,6 +80,9 @@ func TestDestinationAdaptersRefuseRedirects(t *testing.T) {
 			d.Definition.API = api
 			if api == "google.generate_content" {
 				d.Definition.Endpoint = server.URL + "/v1/models/{model}:generateContent"
+			}
+			if api == "google.interactions" {
+				d.Definition.Endpoint = server.URL + "/v1beta/interactions"
 			}
 			client, err := newDestinationClient(d, func(string) (string, bool) { return "fixture", true }, true)
 			if err != nil {
@@ -133,6 +139,7 @@ func TestRegisteredAdaptersDispatchExactModelsToLocalFixtures(t *testing.T) {
 		"openai.completions":      `{"id":"c","object":"chat.completion","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"fixture answer"}}]}`,
 		"anthropic.messages":      `{"id":"m","type":"message","role":"assistant","content":[{"type":"text","text":"fixture answer"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":2}}`,
 		"google.generate_content": `{"candidates":[{"content":{"role":"model","parts":[{"text":"fixture answer"}]},"finishReason":"STOP"}],"modelVersion":"acme/code-v1"}`,
+		"google.interactions":     `{"status":"completed","model":"acme/code-v1","steps":[{"type":"model_output","content":[{"type":"text","text":"fixture answer"}]}]}`,
 	}
 	for api, body := range bodies {
 		t.Run(api, func(t *testing.T) {
@@ -161,6 +168,9 @@ func TestRegisteredAdaptersDispatchExactModelsToLocalFixtures(t *testing.T) {
 			d.Definition.API = api
 			if api == "google.generate_content" {
 				d.Definition.Endpoint = server.URL + "/v1/models/{model}:generateContent"
+			}
+			if api == "google.interactions" {
+				d.Definition.Endpoint = server.URL + "/v1beta/interactions"
 			}
 			client, err := newDestinationClient(d, func(string) (string, bool) { return "fixture-key", true }, true)
 			if err != nil {
@@ -224,5 +234,50 @@ func TestFeaturedModelsAreRegistered(t *testing.T) {
 				t.Errorf("%s: featured model %q is not registered", id, model)
 			}
 		}
+	}
+}
+
+// A settings destination may use the Interactions API; the built-in "google"
+// destination stays on generateContent and cannot be switched in place.
+func TestSettingsDestinationUsesGeminiInteractions(t *testing.T) {
+	var settings preferenceFile
+	if err := json.Unmarshal([]byte(`{"providers": {
+  "gemini-interactions": {"api":"google.interactions","endpoint":"https://generativelanguage.googleapis.com/v1beta/interactions","models":["gemini-3.8-flash"],"default_model":"gemini-3.8-flash","credential_env":"GEMINI_API_KEY"}
+}}`), &settings); err != nil {
+		t.Fatal(err)
+	}
+	registry, err := mergeDestinations(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if api := registry["google"].Definition.API; api != "google.generate_content" {
+		t.Fatalf("built-in google api = %s", api)
+	}
+	client, err := newDestinationClient(registry["gemini-interactions"], func(name string) (string, bool) {
+		return "fixture-key", name == "GEMINI_API_KEY"
+	}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if client.API() != "google.interactions" || client.Provider() != "gemini-interactions" {
+		t.Fatalf("client = %s %s", client.Provider(), client.API())
+	}
+	if _, ok := registry["gemini-interactions"].modelInfo("gemini-3.8-flash"); !ok {
+		t.Fatal("public Interactions endpoint has no catalog facts")
+	}
+	request, err := client.Prepare(t.Context(), llm.Input{Model: "gemini-3.8-flash", Messages: []llm.Message{llm.UserMessage(llm.Text("hello"))}})
+	if err != nil || !strings.Contains(string(request.Body()), `"store":false`) {
+		t.Fatalf("prepare: %v", err)
+	}
+
+	native := settings
+	native.Providers = map[string]destinationDefinition{"google": settings.Providers["gemini-interactions"]}
+	if _, err := mergeDestinations(native); err == nil || !strings.Contains(err.Error(), "custom identity") {
+		t.Fatalf("built-in google switched to Interactions: %v", err)
+	}
+	bad := registry["gemini-interactions"]
+	bad.Definition.Endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+	if err := bad.validate(); err == nil {
+		t.Fatal("Interactions destination accepted a generateContent endpoint")
 	}
 }

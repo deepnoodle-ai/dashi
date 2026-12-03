@@ -14,10 +14,8 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
-	"cloud.google.com/go/auth"
 	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/internal/mp4"
 	"github.com/deepnoodle-ai/dashi/media"
@@ -85,16 +83,12 @@ type VertexVideoConfig struct {
 type VertexVideoJobClient struct {
 	config VertexVideoConfig
 	models map[string]media.ModelInfo
-	// adc is true when Dashi attaches its own ADC token.
-	adc bool
+	// auth attaches Dashi's own ADC token; nil with a supplied Client.
+	auth *vertexAuth
 	// globalAdjusted is true when a "global" location became us-central1.
 	globalAdjusted bool
 	// client is the HTTP client for sends; nil means doGeminiMedia's default.
 	client *http.Client
-	detect func() (*auth.Credentials, error)
-
-	mu          sync.Mutex
-	credentials *auth.Credentials
 }
 
 var _ media.VideoJobClient = (*VertexVideoJobClient)(nil)
@@ -156,11 +150,11 @@ func NewVertexVideoJobs(config VertexVideoConfig) (*VertexVideoJobClient, error)
 	p := &VertexVideoJobClient{
 		config:         config,
 		models:         map[string]media.ModelInfo{},
-		adc:            config.Client == nil,
 		globalAdjusted: globalAdjusted,
-		detect:         vertexCredentials,
 	}
-	if config.Client != nil {
+	if config.Client == nil {
+		p.auth = newVertexAuth()
+	} else {
 		client := *config.Client
 		p.client = &client
 		p.config.Client = &client
@@ -903,42 +897,14 @@ func videoResolution(width, height int) string {
 }
 
 // header returns the request credential headers. With a configured Client it
-// adds none. It detects ADC on first use and keeps it; a failed detection is
-// not kept, so the next send tries again. auth.Credentials caches and
-// refreshes the token.
+// adds none; otherwise it sends ADC (see vertexAuth).
 func (p *VertexVideoJobClient) header(ctx context.Context) (http.Header, error) {
-	if !p.adc {
+	if p.auth == nil {
 		return nil, nil
 	}
-	p.mu.Lock()
-	credentials := p.credentials
-	if credentials == nil {
-		var err error
-		credentials, err = p.detect()
-		if err != nil {
-			p.mu.Unlock()
-			return nil, p.failure(
-				media.ErrorAuthentication,
-				"find Application Default Credentials: %w",
-				err,
-			)
-		}
-		p.credentials = credentials
-	}
-	p.mu.Unlock()
-	token, err := credentials.Token(ctx)
+	header, err := p.auth.header(ctx)
 	if err != nil {
-		return nil, p.failure(media.ErrorAuthentication, "get access token: %w", err)
-	}
-	header := http.Header{}
-	header.Set("Authorization", cmp.Or(token.Type, "Bearer")+" "+token.Value)
-	// User credentials need a quota project for Vertex, as in Config.
-	quota, err := credentials.QuotaProjectID(ctx)
-	if err != nil {
-		return nil, p.failure(media.ErrorAuthentication, "get quota project: %w", err)
-	}
-	if quota != "" {
-		header.Set("X-Goog-User-Project", quota)
+		return nil, p.failure(media.ErrorAuthentication, "%w", err)
 	}
 	return header, nil
 }

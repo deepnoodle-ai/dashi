@@ -153,8 +153,23 @@ step sent back as Google returned it. Interactions has no temperature or
 reasoning token budget, so temperature is omitted and a budget becomes a
 thinking level, each recorded as an adjustment. Native `OutputSchema` is
 refused, as on generateContent. The default endpoint is the beta (`/v1beta`)
-route, which tool retrieval needs; set `Endpoint` for `/v1`. It takes an API key;
-Vertex AI support comes later.
+route, which tool retrieval needs; set `Endpoint` for `/v1`.
+
+On Vertex AI, set `Vertex: true` with `Project` (or `GOOGLE_CLOUD_PROJECT`).
+The client sends an Application Default Credentials token, as `gemini.New`
+does, and takes no API key. Vertex runs Interactions only in the `global`,
+`us`, and `eu` locations. A `us-*` or `europe-*` region, from `Location` or
+`GOOGLE_CLOUD_LOCATION`, goes to `us` or `eu`, and each request records a
+`location` adjustment with a warning; any other location fails
+`NewInteractions`. The catalog has no Vertex facts, so without `Models` there
+is no default model and Spend shows no cost, as with `gemini.New` on Vertex.
+History from the API-key route is foreign on Vertex, and the reverse, so its
+reasoning needs `ReasoningOmit` there, as with any other provider.
+
+The Vertex path has not been run against the live service yet. To check it,
+with Application Default Credentials, run this in `providers/google/gemini`:
+`DASHI_LIVE_VERTEX_TEST=1 GOOGLE_CLOUD_PROJECT=<project> go test -tags live
+-run TestLiveInteractionsVertex .`
 
 ## Clients and keys
 
