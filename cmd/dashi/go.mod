@@ -4,10 +4,10 @@ go 1.27
 
 require (
 	github.com/alecthomas/chroma/v2 v2.27.0
-	github.com/deepnoodle-ai/dashi v0.27.0
-	github.com/deepnoodle-ai/dashi/mcp v0.27.0
-	github.com/deepnoodle-ai/dashi/providers/bedrock v0.27.0
-	github.com/deepnoodle-ai/dashi/providers/google/gemini v0.27.0
+	github.com/deepnoodle-ai/dashi v0.27.1
+	github.com/deepnoodle-ai/dashi/mcp v0.27.1
+	github.com/deepnoodle-ai/dashi/providers/bedrock v0.27.1
+	github.com/deepnoodle-ai/dashi/providers/google/gemini v0.27.1
 	github.com/deepnoodle-ai/decide v0.5.0
 	github.com/deepnoodle-ai/wonton v0.14.2
 	github.com/modelcontextprotocol/go-sdk v1.8.0
