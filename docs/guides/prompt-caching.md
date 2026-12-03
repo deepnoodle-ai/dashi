@@ -43,6 +43,15 @@ agent := dashi.Agent{
   such as Grok's whose model info does not state `prompt_cache` support) it
   is omitted with a `setting_omitted` warning. Under `CapabilityStrict` both
   are errors.
+- `StableTTL` is the shortest lifetime you want for the stable part: the tools
+  and system prompt, which every run and conversation of an agent shares.
+  Zero uses `TTL`. On Claude, `StableTTL: time.Hour` with the default `TTL`
+  keeps the stable part for an hour, so a routine that runs every 20 minutes,
+  or a new conversation, reads it at 0.1x. The changing end of the
+  conversation keeps the cheaper 5-minute writes. OpenAI Responses sends one
+  retention for the longer of the two; other routes omit it with a warning.
+  For one long chat that pauses, `TTL: time.Hour` keeps the history too and
+  can cost less overall.
 - `Key` groups calls that share a prefix, such as one conversation's. OpenAI
   Responses receives it as `prompt_cache_key`, as given, so OpenAI's per-key
   accounting shows your label; a key over 64 characters is sent as a hash.
@@ -60,7 +69,8 @@ Claude bills 5-minute writes at 1.25x input and 1-hour writes at 2x.
 `llm.Usage.CacheCreation1hInputTokens` is the one-hour part of
 `CacheCreationInputTokens`, and `Pricing.Estimate` prices it at the sheet's
 `CacheWrite1h` rate. A turn with `MaxCost` and a one-hour lifetime reserves
-each call at that rate; a price sheet without it cannot bound the call, so the
+each call at that rate (with only `StableTTL` at one hour, only the estimated
+tokens of the tools and system prompt); a price sheet without it cannot bound the call, so the
 turn stops `limited` as it does for an unpriced model.
 
 ## Keeping the prefix stable

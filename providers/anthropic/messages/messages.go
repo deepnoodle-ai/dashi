@@ -330,7 +330,7 @@ func (p *Client) Prepare(
 	if err != nil {
 		return llm.Request{}, err
 	}
-	cachePoint, adjustments := p.cachePoint(&r, adjustments)
+	stablePoint, tailPoint, adjustments := p.cachePoints(&r, adjustments)
 	wire.citations = r.Settings.Citations
 	// Fit leaves MaxTokens unset only when the model rejects an output limit
 	// or, under the strict policy, when support for one is unknown.
@@ -469,14 +469,14 @@ func (p *Client) Prepare(
 		defs = append(defs, map[string]any{"type": p.toolSearch[0], "name": p.toolSearch[1]})
 	}
 	if len(defs) > 0 {
-		if cachePoint != nil && r.System == "" {
+		if stablePoint != nil && r.System == "" {
 			// Without system text the fixed cache point covers the tools.
 			// A deferred tool cannot carry one and is not in the cached
 			// prefix, so it goes on the last tool that is not deferred.
 			for i := len(defs) - 1; i >= 0; i-- {
 				def := defs[i].(map[string]any)
 				if def["defer_loading"] == nil && def["default_config"] == nil {
-					def["cache_control"] = cachePoint
+					def["cache_control"] = stablePoint
 					break
 				}
 			}
@@ -536,10 +536,10 @@ func (p *Client) Prepare(
 	var system []any
 	if r.System != "" {
 		block := map[string]any{"type": "text", "text": r.System}
-		if cachePoint != nil {
+		if stablePoint != nil {
 			// The fixed cache point covers the tools and the system prompt.
 			// System text hoisted from the history comes after it.
-			block["cache_control"] = cachePoint
+			block["cache_control"] = stablePoint
 		}
 		system = append(system, block)
 	}
@@ -592,10 +592,10 @@ func (p *Client) Prepare(
 		body["system"] = system
 	}
 	body["messages"] = messages
-	if cachePoint != nil {
+	if tailPoint != nil {
 		// The automatic cache point: Anthropic places it on the last
 		// cacheable block and moves it forward as the conversation grows.
-		body["cache_control"] = cachePoint
+		body["cache_control"] = tailPoint
 	}
 	return p.client.Prepare(requested, r, body, adjustments, changes)
 }
@@ -613,31 +613,35 @@ func deferred(d tool.Definition) bool { return d.DeferLoading }
 // The shortest is the default, sent without a ttl field.
 var cacheTTLs = []time.Duration{5 * time.Minute, time.Hour}
 
-// cachePoint returns the cache_control value for both cache points, or nil
-// when the request caches nothing. PromptCache.Disable sends none. A zero
-// TTL caches by default only on a catalog destination marked AutoCache,
-// recorded as a default lifetime; it is skipped where the model rejects a
+// cachePoints returns the cache_control values for the fixed cache point on
+// the stable part (tools and system prompt) and for the automatic point on
+// the end of the conversation, or nils when the request caches nothing.
+// PromptCache.Disable sends none. With TTL and StableTTL zero, Dashi caches
+// by default only on a catalog destination marked AutoCache, recorded as a
+// default lifetime; it is skipped where the model rejects a
 // cache request, and under strict policy where its support is unknown. A
-// nonzero TTL is an explicit request, checked like any feature.
-func (p *Client) cachePoint(
+// nonzero TTL or StableTTL is an explicit request, checked like any feature.
+// The fixed point comes first, so it can take the longer lifetime, as
+// Anthropic requires.
+func (p *Client) cachePoints(
 	r *llm.Input,
 	adjustments []llm.Adjustment,
-) (map[string]any, []llm.Adjustment) {
+) (stable, tail map[string]any, _ []llm.Adjustment) {
 	cache := &r.Settings.PromptCache
 	if cache.Disable {
-		return nil, adjustments
+		return nil, nil, adjustments
 	}
-	if cache.TTL == 0 {
+	if cache.TTL == 0 && cache.StableTTL == 0 {
 		if !catalog.AutoCache(API, p.client.Endpoint) {
-			return nil, adjustments
+			return nil, nil, adjustments
 		}
 		info, _ := p.client.ModelInfo(r.Model)
 		switch info.Capabilities.Features[llm.FeaturePromptCache] {
 		case llm.SupportUnsupported:
-			return nil, adjustments
+			return nil, nil, adjustments
 		case llm.SupportUnknown:
 			if p.client.Policy() == llm.CapabilityStrict {
-				return nil, adjustments
+				return nil, nil, adjustments
 			}
 		}
 		cache.TTL = cacheTTLs[0]
@@ -653,11 +657,17 @@ func (p *Client) cachePoint(
 			},
 		)
 	}
+	return cachePoint(cache.StableLifetime()), cachePoint(cache.TTL), adjustments
+}
+
+// cachePoint returns the cache_control value for the lifetime Messages sends
+// for ttl. Zero, like the 5-minute default, sends no ttl field.
+func cachePoint(ttl time.Duration) map[string]any {
 	point := map[string]any{"type": "ephemeral"}
-	if llm.CacheLifetime(cache.TTL, cacheTTLs) == time.Hour {
+	if llm.CacheLifetime(ttl, cacheTTLs) == time.Hour {
 		point["ttl"] = "1h"
 	}
-	return point, adjustments
+	return point
 }
 
 // Beta features this client sends in the Anthropic-Beta header.

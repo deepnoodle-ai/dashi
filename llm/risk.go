@@ -1,6 +1,7 @@
 package llm
 
 import (
+	"encoding/json"
 	"maps"
 	"math/big"
 	"slices"
@@ -23,7 +24,8 @@ import (
 //
 // A call that may write one-hour cache entries (see writesOneHour) includes
 // Rates.CacheWrite1h among the input rates; without that rate it has no
-// worst case.
+// worst case. When only PromptCache.StableTTL asks for one hour, only the
+// estimated tokens of the tools and system prompt take that rate.
 //
 // The amount rounds up to the nano: Input and Output each round up, and
 // Total rounds up the exact sum of both products once, so Total never exceeds
@@ -34,7 +36,7 @@ func WorstCaseCost(request Request, pricing Pricing) (Cost, bool) {
 		return Cost{}, false
 	}
 	var input, output, total exactSum
-	input.add(bound.input, bound.inputRate)
+	bound.addInput(&input)
 	output.add(bound.maxOutput, bound.outputRate)
 	total.addSum(&input)
 	total.addSum(&output)
@@ -98,7 +100,7 @@ func FitOutputTokens(
 	// remaining × tokensPerRate.
 	var available, spent exactSum
 	available.add(tokensPerRate, remaining)
-	spent.add(bound.input, bound.inputRate)
+	bound.addInput(&spent)
 	room := new(big.Int).Sub(&available.value, &spent.value)
 	if room.Sign() < 0 {
 		return 0
@@ -120,6 +122,10 @@ type risk struct {
 	maxOutput  int
 	inputRate  money.Amount
 	outputRate money.Amount
+	// stableInput is the part of input priced at stableRate, the one-hour
+	// write rate, when only the stable part may be written for an hour.
+	stableInput int
+	stableRate  money.Amount
 }
 
 func riskBound(request Request, pricing Pricing) (risk, bool) {
@@ -139,36 +145,70 @@ func riskBound(request Request, pricing Pricing) (risk, bool) {
 			rates = tier.Rates
 		}
 	}
-	oneHour := writesOneHour(request)
+	cache := request.Effective().PromptCache
+	oneHour := writesOneHour(request, cache.TTL)
+	// Only the stable part (tools and system prompt) may be written for an
+	// hour when StableTTL alone asks for it, so only its tokens take the
+	// one-hour rate.
+	stableOneHour := !oneHour && writesOneHour(request, cache.StableLifetime())
 	inputRate := max(rates.Input, rates.CacheRead, rates.CacheWrite)
 	outputRate := rates.Output
+	var oneHourRate money.Amount
 	sets := append([]Rates{rates}, slices.Collect(maps.Values(pricing.Modality))...)
 	for _, set := range sets {
 		inputRate = max(inputRate, set.Input, set.CacheRead, set.CacheWrite)
 		outputRate = max(outputRate, set.Output)
-		if oneHour {
+		if oneHour || stableOneHour {
 			if set.CacheWrite1h == nil {
 				return risk{}, false
 			}
-			inputRate = max(inputRate, *set.CacheWrite1h)
+			oneHourRate = max(oneHourRate, *set.CacheWrite1h)
 		}
 	}
-	return risk{
+	bound := risk{
 		input:      input,
 		maxOutput:  maxOutput,
 		inputRate:  inputRate,
 		outputRate: outputRate,
-	}, true
+	}
+	switch {
+	case oneHour:
+		bound.inputRate = max(inputRate, oneHourRate)
+	case stableOneHour:
+		bound.stableInput = min(stableTokens(request.Input()), input)
+		bound.stableRate = max(inputRate, oneHourRate)
+	}
+	return bound, true
+}
+
+// stableTokens estimates the tokens of the stable part of input: the system
+// prompt and the tool definitions as JSON, keys and all, plus an allowance
+// for what the provider adds, such as a tool search tool and its tool-use
+// instructions. Deferred tools count too, which can only raise the estimate.
+func stableTokens(input Input) int {
+	const providerAllowance = 4096 // bytes, about 1,000 tokens
+	size := len(input.System)
+	if len(input.Tools) > 0 {
+		tools, _ := json.Marshal(input.Tools)
+		size = addTokens(size, len(tools)+providerAllowance)
+	}
+	return estimatedTokens(size, nil)
+}
+
+// addInput adds the input side of a bound to sum: the stable part at its
+// rate and the rest at the input rate.
+func (r risk) addInput(sum *exactSum) {
+	sum.add(r.input-r.stableInput, r.inputRate)
+	sum.add(r.stableInput, r.stableRate)
 }
 
 // writesOneHour reports whether a prepared call may write one-hour cache
-// entries: its effective lifetime is above the 5-minute default and the
+// entries for the lifetime ttl: ttl is above the 5-minute default and the
 // model's known lifetimes do not show that the route sends another one, as
 // OpenAI's 24 hours or 30 minutes. With no lifetimes known it assumes one
 // hour, so a bound never falls below the charge.
-func writesOneHour(request Request) bool {
+func writesOneHour(request Request, ttl time.Duration) bool {
 	snapshot := request.Snapshot()
-	ttl := snapshot.Effective.PromptCache.TTL
 	if ttl <= 5*time.Minute {
 		return false
 	}

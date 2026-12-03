@@ -29,6 +29,10 @@ const (
 	// SettingPromptCacheTTL identifies the prompt cache lifetime,
 	// PromptCache.TTL. Its values are duration strings such as "1h".
 	SettingPromptCacheTTL Setting = "prompt_cache.ttl"
+	// SettingPromptCacheStableTTL identifies the lifetime of the stable
+	// part of the request, PromptCache.StableTTL. Its values are duration
+	// strings such as "1h".
+	SettingPromptCacheStableTTL Setting = "prompt_cache.stable_ttl"
 	// SettingTaskBudget identifies the task budget as one value.
 	SettingTaskBudget Setting = "task_budget"
 	// SettingLocation identifies the cloud location a client sends to, such
@@ -116,6 +120,7 @@ func (a Adjustment) Validate() error {
 		SettingParallelTools,
 		SettingCitations,
 		SettingPromptCacheTTL,
+		SettingPromptCacheStableTTL,
 		SettingTaskBudget,
 		SettingLocation:
 	default:

@@ -175,6 +175,9 @@ These replace the lifecycle meanings currently carried by Dive's `WithInput`,
 - **Cache lifetime (TTL)**: How long the provider keeps an unused entry. The
   caller asks for a minimum; Dashi picks the shortest lifetime the route offers
   that meets it.
+- **Stable part**: The tools and system prompt, which stay the same for every
+  call of an agent. `PromptCache.StableTTL` asks for a longer lifetime for it
+  than for the changing end of the conversation.
 - **Cache key**: An application label, such as a session ID, that groups calls
   sharing a prefix so the provider can route them to the same cache. Dashi sends
   it as given, hashed only when too long for the API.

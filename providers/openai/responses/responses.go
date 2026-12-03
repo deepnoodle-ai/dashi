@@ -453,9 +453,10 @@ func (p *Client) Prepare(
 const maxCacheKey = 64
 
 // encodePromptCache sends the key and, when the model's default lifetime may
-// fall short of TTL, a retention. Both go to OpenAI's endpoint, or to another
-// endpoint whose ModelInfo states prompt cache support; a key is a hint and
-// is dropped silently elsewhere.
+// fall short of TTL or StableTTL, a retention. One retention covers the
+// whole request, so it meets the longer of the two. Both go to OpenAI's
+// endpoint, or to another endpoint whose ModelInfo states prompt cache
+// support; a key is a hint and is dropped silently elsewhere.
 func (p *Client) encodePromptCache(r llm.Input, body map[string]any) {
 	if !p.sendsPromptCache(r.Model) {
 		return
@@ -468,8 +469,9 @@ func (p *Client) encodePromptCache(r llm.Input, body map[string]any) {
 	// The shortest lifetime is the default, which needs no field. Before
 	// GPT-5.6 the only other one is 24h.
 	offered := info.Capabilities.CacheTTLs
-	if cache.TTL > 0 && len(offered) > 1 &&
-		llm.CacheLifetime(cache.TTL, offered) == 24*time.Hour {
+	ttl := cache.StableLifetime()
+	if ttl > 0 && len(offered) > 1 &&
+		llm.CacheLifetime(ttl, offered) == 24*time.Hour {
 		body["prompt_cache_retention"] = "24h"
 	}
 }

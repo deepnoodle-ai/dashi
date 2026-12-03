@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Gemini structured output:** `gemini.New` and `gemini.NewInteractions`
   accept `llm.Input.OutputSchema` natively, alone or with tools, and fill a
   locally validated `Result.Output`.
+- **Prompt cache `StableTTL`:** a longer lifetime for the tools and system
+  prompt than for the end of the conversation, such as 1 hour beside the
+  default 5 minutes on Claude, so runs after a pause read them from the cache.
 - **Tool search:** `tool.Definition.DeferLoading` and `tool.DeferLoading` defer
   tools; models load them with the `dashi_search_tools` tool. `ModelFact`
   records `LoadedTools` and `ToolSearch`, and the history carries the set.
