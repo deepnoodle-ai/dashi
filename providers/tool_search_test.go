@@ -542,7 +542,8 @@ func TestAnthropicToolSearchHandsOffToOpenAIToolSearch(t *testing.T) {
 		names = append(names, name)
 	}
 	// The Anthropic search loaded five tools; get_rate was not loaded.
-	want := "shop_hours,get_rate(deferred),get_weather,refund_order,list_coupons,get_stock,track_order,tool_search"
+	// get_weather, which the history calls, stays deferred in place.
+	want := "shop_hours,get_weather(deferred),get_rate(deferred),refund_order,list_coupons,get_stock,track_order,tool_search"
 	if got := strings.Join(names, ","); got != want || strings.Contains(raw, "srvtoolu_") {
 		t.Fatalf("handoff tools %s, want %s; body %s", got, want, raw)
 	}
@@ -702,7 +703,7 @@ func metaSearchClient(t *testing.T, endpoint string) *meta.Client {
 // loads all six deferred tools, get_weather runs, and the next call
 // replays the search items. A later Turn on Anthropic (Dashi search) or
 // on OpenAI (its own search) drops Meta's search and sends the loaded
-// tools in full.
+// tools in full, except get_weather, which the history calls.
 func TestMetaProviderToolSearchRunsAndHandsOff(t *testing.T) {
 	fixture, err := os.ReadFile("meta/testdata/tool-search.json")
 	if err != nil {
@@ -772,10 +773,17 @@ func TestMetaProviderToolSearchRunsAndHandsOff(t *testing.T) {
 			t.Fatalf("%s: stop=%+v err=%v", next.name, result.Stop, err)
 		}
 		body := sent[len(sent)-1]
-		// Every deferred tool was loaded, so none stays deferred and no
-		// search tool is offered.
-		if strings.Contains(body, "tsc_") || strings.Contains(body, "tool_search") ||
-			strings.Contains(body, "defer_loading") || !strings.Contains(body, `"name":"get_stock"`) {
+		// Every deferred tool was loaded, so all go in full but
+		// get_weather: OpenAI keeps it deferred (the history calls it) and
+		// offers its search; Anthropic's model here runs Dashi search.
+		deferred := 0
+		if next.name == "openai" {
+			deferred = 1
+		}
+		if strings.Contains(body, "tsc_") || strings.Count(body, `"defer_loading":true`) != deferred ||
+			(deferred == 1) != strings.Contains(body, `{"type":"tool_search"}`) ||
+			(deferred == 1) != strings.Contains(body, `"defer_loading":true,"description":"get_weather tool."`) ||
+			!strings.Contains(body, `"name":"get_stock"`) {
 			t.Fatalf("%s handoff body %s", next.name, body)
 		}
 		if n := omissions(result.Turn); n != 2 {

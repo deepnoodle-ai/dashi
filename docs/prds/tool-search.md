@@ -2,7 +2,7 @@
 
 Status: Shipped in #427, #432, #435, #437, #438, and #440\
 PRD PR: #423  Implementation PRs: #427 (core), #432 (Anthropic), #435 (OpenAI),
-#438 (namespaces, #419), #437 (Meta), #440 (Gemini)  Updated: 2026-12-02\
+#438 (namespaces, #419), #437 (Meta), #440 (Gemini)  Updated: 2026-12-03\
 Spec: [`docs/design/tool-search.md`](../design/tool-search.md)
 
 ## Problem
@@ -168,7 +168,8 @@ through `tool.DeferLoading(part, tool.WithNamespace(...))`.
 - R-2: A call to a deferred tool that is not loaded runs like any other
   call, after argument validation, and loads the tool, in both modes
   (Dashi mode does not send that tool): a deferred tool is offered, only
-  shorter.
+  shorter. In provider mode the tool stays deferred on the wire while a
+  call to it is in the history, so the prompt cache holds.
 - R-3: Dashi recognizes provider search blocks by type, never by tool
   name. `dashi_search_tools` (`dashi.SearchToolsTool`) is a reserved
   name, like `dashi_submit_output`.

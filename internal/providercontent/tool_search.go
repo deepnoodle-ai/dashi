@@ -2,6 +2,7 @@ package providercontent
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 
 	"github.com/deepnoodle-ai/dashi/content"
@@ -78,12 +79,16 @@ type toolSearchPair struct {
 // carries) and every tool the search loaded. Otherwise, under
 // llm.ProviderToolOmit, the pair is dropped: a provider rejects a search
 // call for a tool it was not given and a reference to a tool that is not
-// in the request. Each name in Input.OfferedLoadedTools that no kept pair
-// loaded is then sent in full, flag cleared, after the other tools in load
-// order, so the model keeps the tools it found. A pair whose loaded tool is
-// in another namespace on this request (a renamed group) is dropped the
-// same way, so the tool is sent in full in its new namespace. When that leaves no
-// deferred tool, the adapter offers no search tool, so every pair drops.
+// in the request. A loaded tool is covered by a kept pair that loaded it
+// or by a tool call naming it in the messages: a covered tool stays
+// deferred in place, so tools, and the prompt cache, are unchanged. Each
+// name in Input.OfferedLoadedTools not covered is then sent in full, flag
+// cleared, after the other tools in load order, so the model keeps the
+// tools it found. A pair whose loaded tool is in another namespace on
+// this request (a renamed group) is dropped the same way, so the tool,
+// unless called, is sent in full in its new namespace. When that leaves
+// no deferred tool, the adapter offers no search tool, so every pair
+// drops.
 //
 // It returns the positions to drop, the request's tools, and, without the
 // omission policy, the search calls that loaded a tool the request does
@@ -98,10 +103,11 @@ func toolSearchReplay(
 	omit := input.ContentPolicy.ForeignProviderToolActivity == llm.ProviderToolOmit
 	offered := searchTool != ""
 	functions := functionTools(input)
+	called := calledTools(input.Messages)
 	for {
 		drop := map[providerToolPosition]bool{}
 		missing := map[providerToolPosition]string{}
-		covered := map[string]bool{}
+		covered := maps.Clone(called)
 		for _, pair := range pairs {
 			absent := missingTool(input, functions, pair.loaded)
 			if omit && (!offered || pair.name != searchTool || absent != "" ||
@@ -204,9 +210,25 @@ func functionTools(input llm.Input) map[string]bool {
 	return names
 }
 
+// calledTools returns the names of the tool calls in messages, of any
+// origin.
+func calledTools(messages []llm.Message) map[string]bool {
+	names := map[string]bool{}
+	for _, m := range messages {
+		for _, c := range m.Content {
+			if c.ToolCall != nil {
+				names[c.ToolCall.Name] = true
+			}
+		}
+	}
+	return names
+}
+
 // loadedInFull returns tools with each deferred tool named in loaded and
 // not covered moved after the others, in load order, with the flag
-// cleared. Without such a tool it returns tools unchanged.
+// cleared. covered holds the tools a kept search pair loaded and those a
+// tool call in the history names; they stay deferred in place. Without
+// an uncovered loaded tool it returns tools unchanged.
 func loadedInFull(tools []tool.Definition, loaded []string, covered map[string]bool) []tool.Definition {
 	var out, later []tool.Definition
 	for _, d := range tools {

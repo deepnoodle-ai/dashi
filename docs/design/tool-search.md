@@ -125,12 +125,14 @@ Shared rule (`providercontent`): a replayed search block pair is sent
 only if the request offers the provider search tool and every tool the
 block loaded; otherwise it is dropped with an
 `omit_provider_tool_activity` change (R-4, non-`auto` calls, Meta
-conflicts). Each name in `Input.OfferedLoadedTools` that no kept block
-loaded is sent in full (flag cleared), after the other tools in load
-order. A deferred MCP connector counts as holding any loaded name the
-request does not list, unless the history shows it is a function tool: a
-loaded-tools message names it (that set holds only function tools) or a
-function tool call does; then the pair drops. Without `ProviderToolOmit`,
+conflicts). A name in `Input.OfferedLoadedTools` is covered by a kept
+block that loaded it or by a tool call to it in the messages; covered
+tools stay deferred in place, and only uncovered ones are sent in full
+(flag cleared), after the other tools in load order. A deferred MCP
+connector counts as holding any loaded name the request does not list,
+unless the history shows it is a function tool: a loaded-tools message
+names it (that set holds only function tools) or a function tool call
+does; then the pair drops. Without `ProviderToolOmit`,
 a pair that loaded a tool the request does not offer fails Prepare. A
 direct `llm` caller has no runner record, so beside a deferred connector
 it must add `llm.LoadedToolsMessage` naming its loaded function tools to
@@ -250,7 +252,10 @@ full), but a search without a query loads all 40 (PRD Decisions), so
 - **Tradeoffs** (alternatives are in the PRD's Decisions). A non-`auto`
   call in provider mode changes the tools list and drops search blocks:
   it and the next call miss the cache. After handoff or compaction,
-  loaded tools flip from deferred to full, a one-time cache reset.
+  loaded tools the kept history does not call flip from deferred to
+  full, a one-time cache reset. A direct call to a deferred tool keeps
+  it deferred, so the cache holds; if compaction drops that call, the
+  tool goes in full, a one-time reset.
   `ModelFact.Tools` still records every deferred definition per call, so
   records do not shrink. Each Turn with loads stores one message that is
   never sent.

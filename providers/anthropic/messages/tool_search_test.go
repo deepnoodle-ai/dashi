@@ -366,10 +366,11 @@ func TestToolSearchReplayKeepsOrDropsSearchBlocks(t *testing.T) {
 		return wireNames(tools), string(req.Body())
 	}
 	// A loaded tool is no longer offered (hidden): the pair drops, and the
-	// other loaded tools go in full after the rest, in load order.
+	// other loaded tools go in full after the rest, in load order, except
+	// get_weather, which the history calls: it stays deferred in place.
 	hidden := slices.DeleteFunc(searchTools(searchFixture...), func(d tool.Definition) bool { return d.Name == "refund_order" })
 	got, _ := dropped("hidden", llm.Input{Tools: hidden, OfferedLoadedTools: []string{"get_weather", "list_coupons", "get_stock", "track_order"}}, "")
-	if want := "shop_hours,get_rate(deferred),get_weather,list_coupons,get_stock,track_order,tool_search_tool_bm25"; got != want {
+	if want := "shop_hours,get_weather(deferred),get_rate(deferred),list_coupons,get_stock,track_order,tool_search_tool_bm25"; got != want {
 		t.Fatalf("hidden: tools %s, want %s", got, want)
 	}
 	// No deferred tool, so no search tool: the pair drops.
@@ -380,10 +381,18 @@ func TestToolSearchReplayKeepsOrDropsSearchBlocks(t *testing.T) {
 	// The client now offers the regex variant: a BM25 search drops.
 	dropped("variant", llm.Input{Tools: searchTools(searchFixture...), OfferedLoadedTools: loaded}, ToolSearchVariantRegex)
 	// Every deferred tool is loaded and none is covered by a kept search:
-	// all go in full, so no search tool is offered.
+	// all go in full except get_weather, which the history calls.
 	got, _ = dropped("all loaded", llm.Input{Tools: searchTools(loaded...), OfferedLoadedTools: loaded}, ToolSearchVariantRegex)
-	if strings.Contains(got, "deferred") || strings.Contains(got, "tool_search") {
-		t.Fatalf("all loaded: tools %s", got)
+	if want := "shop_hours,get_weather(deferred),get_rate,refund_order,list_coupons,get_stock,track_order,tool_search_tool_regex"; got != want {
+		t.Fatalf("all loaded: tools %s, want %s", got, want)
+	}
+	// With no call in the history either, all go in full, so no search
+	// tool is offered.
+	req, tools = prepareSearch(t, searchClient(t, llm.SupportSupported, Config{}), llm.Input{
+		Tools: searchTools(loaded...), OfferedLoadedTools: loaded, ContentPolicy: omit,
+	})
+	if got := wireNames(tools); strings.Contains(got, "deferred") || strings.Contains(got, "tool_search") {
+		t.Fatalf("all loaded, no call: tools %s", got)
 	}
 
 	// Without the omission policy the blocks are sent as they are while
@@ -563,5 +572,42 @@ func TestToolSearchDirectCallerNamesLoadedFunctionTools(t *testing.T) {
 	})
 	if bytes.Contains(req.Body(), []byte("srvtoolu_")) {
 		t.Fatalf("message, omit: pair kept: %s", req.Body())
+	}
+}
+
+// TestToolSearchDirectCallKeepsToolsBytes pins the cache rule: the model
+// calls a deferred tool without a search, so the next request lists it in
+// OfferedLoadedTools; the call in the history keeps it deferred in place,
+// and the tools array is byte for byte the one sent before the call.
+func TestToolSearchDirectCallKeepsToolsBytes(t *testing.T) {
+	client := searchClient(t, llm.SupportSupported, Config{})
+	settings := llm.Settings{PromptCache: llm.PromptCache{TTL: 5 * time.Minute}}
+	toolsJSON := func(input llm.Input) string {
+		t.Helper()
+		req, _ := prepareSearch(t, client, input)
+		var body struct {
+			Tools json.RawMessage `json:"tools"`
+		}
+		if err := json.Unmarshal(req.Body(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return string(body.Tools)
+	}
+	before := toolsJSON(llm.Input{Tools: searchTools(searchFixture...), Settings: settings})
+	call := &tool.Call{ID: "toolu_1", Name: "get_weather", Args: json.RawMessage(`{"value":"Paris"}`)}
+	after := toolsJSON(llm.Input{
+		Tools: searchTools(searchFixture...), Settings: settings,
+		OfferedLoadedTools: []string{"get_weather"},
+		Messages: []llm.Message{
+			llm.UserMessage(llm.Text("weather in Paris?")),
+			llm.AssistantMessage(llm.Content{Kind: llm.ContentToolCall, ToolCall: call}),
+			llm.UserMessage(llm.Content{
+				Kind:       llm.ContentToolResult,
+				ToolResult: &llm.ToolResult{CallID: "toolu_1", Output: tool.TextOutput("Sunny.")},
+			}),
+		},
+	})
+	if before != after {
+		t.Fatalf("tools changed after a direct call:\nbefore %s\nafter  %s", before, after)
 	}
 }

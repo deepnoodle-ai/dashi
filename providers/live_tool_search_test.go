@@ -28,7 +28,8 @@ import (
 // DASHI_LIVE_TEST=1 ANTHROPIC_API_KEY=... go test -tags live ./providers \
 // -run TestLiveAnthropicToolSearch -v
 // Haiku 5.5, a few small paid calls: a BM25 turn that searches, loads, and
-// calls a deferred tool, with a later call reading the cache; a call whose
+// calls a deferred tool, with a later call reading the cache; a direct call
+// to a deferred tool that keeps the cache; a call whose
 // tool choice is any with the search blocks in history; and a regex turn.
 // DASHI_LIVE_RECORD names a directory that receives each request and
 // response body, for fixtures.
@@ -97,6 +98,46 @@ func TestLiveAnthropicToolSearch(t *testing.T) {
 			t.Fatalf("any call: stop %+v", next.Stop)
 		}
 	})
+	t.Run("direct", func(t *testing.T) {
+		// The model calls a deferred tool directly, with no search, when the
+		// history shows an earlier call to it (and no loaded-tools message,
+		// so it is not yet loaded). The call loads it; the next call keeps
+		// it deferred, so the tools and the cache hold.
+		client := newClient(t, "")
+		history := []llm.Message{
+			llm.UserMessage(llm.Text("What is the weather in Paris right now?")),
+			llm.AssistantMessage(llm.Content{Kind: llm.ContentToolCall, ToolCall: &tool.Call{
+				ID: "toolu_01", Name: "get_weather", Args: json.RawMessage(`{"value":"Paris"}`),
+			}}),
+			llm.UserMessage(llm.Content{Kind: llm.ContentToolResult, ToolResult: &llm.ToolResult{
+				CallID: "toolu_01", Output: tool.TextOutput("Sunny, 21 C."),
+			}}),
+			llm.AssistantMessage(llm.Text("It is sunny and 21 C in Paris.")),
+		}
+		out, err := (&dashi.Runner{Client: client, Tools: tools}).Run(t.Context(), dashi.Turn{}, dashi.Start{
+			Agent:   dashi.Agent{Model: model, Instructions: system},
+			History: history,
+			Input:   []llm.Message{llm.UserMessage(llm.Text("Call get_weather again directly for Rome, without searching."))},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		starts, results := liveToolSearchReport(t, out)
+		if !slices.Contains(results, "get_weather") || len(starts) < 2 {
+			t.Fatalf("get_weather was not called: %v; stop %+v", results, out.Stop)
+		}
+		for _, c := range starts[0].Result.Message.Content {
+			if c.ProviderToolUse != nil {
+				t.Fatal("the model searched first; the direct-call path was not exercised")
+			}
+		}
+		if !slices.Contains(starts[1].LoadedTools, "get_weather") {
+			t.Fatalf("second call loaded %v", starts[1].LoadedTools)
+		}
+		if read := starts[1].Result.Usage.CacheReadInputTokens; read <= 0 {
+			t.Errorf("call after the direct call read no cache: %+v", starts[1].Result.Usage)
+		}
+	})
 	t.Run("regex", func(t *testing.T) {
 		out := run(t, newClient(t, messages.ToolSearchVariantRegex), "Convert 20 USD to EUR, please.")
 		_, results := liveToolSearchReport(t, out)
@@ -116,7 +157,8 @@ var liveShopSystem = "You help with a small online shop. Use tools for facts; ne
 // DASHI_LIVE_TEST=1 OPENAI_API_KEY=... go test -tags live ./providers \
 // -run TestLiveOpenAIToolSearch -v
 // gpt-6-luna, a few small paid calls: a turn that searches, loads, and
-// calls a deferred tool, with a later call reading the cache; a call whose
+// calls a deferred tool, with a later call reading the cache; a direct call
+// to a deferred tool that keeps the cache; a call whose
 // tool choice is any with the search items in history; and the
 // token saving of deferral: one call with 30 short tools deferred and one
 // with the same tools in full.

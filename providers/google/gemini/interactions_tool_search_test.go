@@ -274,7 +274,8 @@ func testModel(api, endpoint string) llm.ModelInfo {
 // gemini-3.8-flash, 2026-12-02) loads get_weather, which runs; the next
 // call replays the search steps unchanged with their signatures, and the
 // search's prompt counts as input. A later Turn on Anthropic or OpenAI
-// drops the search and sends get_weather in full.
+// drops the search and keeps get_weather deferred, since the history
+// calls it.
 func TestInteractionsToolSearchRunsAndHandsOff(t *testing.T) {
 	{
 		const fixture = "tool-search.json"
@@ -375,19 +376,18 @@ func TestInteractionsToolSearchRunsAndHandsOff(t *testing.T) {
 			if n := omissions(result.Turn); n != 2 {
 				t.Fatalf("%s handoff recorded %d omissions, want the search pair", target.name, n)
 			}
-			// The loaded tool is sent in full, after the deferred ones.
-			at := strings.LastIndex(body, `"name":"`+loaded+`"`)
-			if at < 0 || strings.Contains(body[at:], "defer_loading") {
-				t.Fatalf("%s: %s not in full: %s", target.name, loaded, body)
+			// The history calls the loaded tool, so it stays deferred.
+			if !strings.Contains(body, `"defer_loading":true,"description":"`+loaded) {
+				t.Fatalf("%s: %s not deferred: %s", target.name, loaded, body)
 			}
 		}
 	}
 }
 
 // A Turn whose search ran on Anthropic continues on Gemini: Anthropic's
-// search blocks drop, the loaded tool goes in full, the rest stay deferred
-// behind Google's tool_search, and Anthropic's tool call carries Google's
-// skip signature.
+// search blocks drop, the loaded tool stays deferred (the history calls
+// it) with the rest behind Google's tool_search, and Anthropic's tool
+// call carries Google's skip signature.
 func TestInteractionsToolSearchFromAnthropic(t *testing.T) {
 	claudeURL, _ := sequenceServer(t,
 		`{"type":"message","id":"m1","model":"served","stop_reason":"tool_use","content":[
@@ -445,8 +445,8 @@ func TestInteractionsToolSearchFromAnthropic(t *testing.T) {
 	}
 	_ = json.Unmarshal([]byte(body), &req)
 	for _, f := range req.Tools {
-		if f["name"] == "get_weather" && f["defer_loading"] != nil {
-			t.Fatalf("get_weather still deferred: %v", f)
+		if f["name"] == "get_weather" && f["defer_loading"] != true {
+			t.Fatalf("get_weather not deferred: %v", f)
 		}
 	}
 }
