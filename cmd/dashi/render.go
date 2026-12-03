@@ -287,6 +287,7 @@ func (r *Renderer) step(s dashi.Step) []Block {
 			break
 		}
 		out = append(out, r.reasoningFinished(s)...)
+		out = append(out, r.providerSearches(s)...)
 		out = append(out, r.modelFinished(s)...)
 	case dashi.StepToolDecision:
 		out = append(out, r.toolDecision(s)...)
@@ -487,6 +488,13 @@ func (r *Renderer) toolFinished(s dashi.Step) []Block {
 	if c.name == workspace.ToolWriteFile && state == StateOK && strings.HasPrefix(outputText(s.Tool.Outcome), "Created ") {
 		c.label = c.label.created()
 	}
+	var loaded []string
+	if c.name == dashi.SearchToolsTool && s.Tool.Outcome != nil {
+		loaded = dashiSearchLoaded(s.Tool.Outcome.Data)
+		if len(loaded) > 0 {
+			c.label.Done = loadedLabel(loaded)
+		}
+	}
 	b := r.toolBlock(id, c, state)
 	// A started task's output only instructs the model. The status line
 	// under the tool line tells the user more.
@@ -494,6 +502,10 @@ func (r *Renderer) toolFinished(s dashi.Step) []Block {
 		b.Detail = outputText(s.Tool.Outcome)
 	}
 	b.Summary = toolSummary(c.name, s.Tool.Call.Args, state, outputText(s.Tool.Outcome), c.denied)
+	if c.name == dashi.SearchToolsTool && state == StateOK {
+		b.Summary = searchSummary(loaded)
+		b.Detail = searchDetail(loaded, b.Detail)
+	}
 	b.Done = state != StateWaiting
 	if !c.started.IsZero() && !s.At.IsZero() {
 		b.Elapsed = s.At.Sub(c.started)

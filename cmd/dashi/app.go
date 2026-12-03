@@ -27,6 +27,8 @@ type appConfig struct {
 	Preferences   *cliPreferences
 	InvocationDir string
 	MCPFiles      []string
+	// ToolSearch is the "tool_search" setting; the zero value is off.
+	ToolSearch toolSearchSetting
 	// ModelCalls overrides the per-turn model-call limit; zero means 100.
 	ModelCalls int
 	// ApproveAll approves every tool call without asking.
@@ -80,6 +82,7 @@ func buildApp(ctx context.Context, cfg appConfig, ui UI) (*app, error) {
 		invocation, _ = os.Getwd()
 	}
 	mcp := newMCPRuntime(cfg.Dir, selectMCP(home, cfg.Dir, invocation, cfg.MCPFiles, os.ReadFile, os.LookupEnv))
+	mcp.toolSearch = cfg.ToolSearch
 	setup := cfg.DecideSetup
 	if cfg.decideClient != nil {
 		setup = decideSetup{Setup: defaultclient.Setup{Provider: defaultclient.ProviderTypeSafe, Client: cfg.decideClient}}

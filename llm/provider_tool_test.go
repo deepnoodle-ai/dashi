@@ -7,6 +7,21 @@ import (
 	"github.com/deepnoodle-ai/dashi/content"
 )
 
+func TestProviderToolResultIsToolSearch(t *testing.T) {
+	for typ, want := range map[string]bool{
+		"tool_search_tool_result": true, // Anthropic Messages
+		"tool_search_output":      true, // OpenAI Responses
+		"tool_search_result":      true, // Gemini Interactions
+		"web_search_tool_result":  false,
+		"tool_search_call":        false, // a call, not a result
+		"":                        false,
+	} {
+		if got := (ProviderToolResult{Type: typ}).IsToolSearch(); got != want {
+			t.Errorf("IsToolSearch(%q) = %v, want %v", typ, got, want)
+		}
+	}
+}
+
 func TestProviderToolApprovalResponseRejectsProviderReplay(t *testing.T) {
 	origin := content.Origin{
 		Provider: "openai",

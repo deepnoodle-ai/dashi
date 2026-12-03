@@ -179,5 +179,5 @@ func mcpWiring(env Env) (wiring, error) {
 	if env.MCP == nil {
 		return wiring{}, nil
 	}
-	return wiring{Tools: env.MCP, Close: env.MCP.Close}, nil
+	return wiring{Tools: mcpToolSearch{set: env.MCP, defers: env.MCP.defersTool}, Close: env.MCP.Close}, nil
 }

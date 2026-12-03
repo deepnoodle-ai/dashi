@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/deepnoodle-ai/dashi/content"
+	"github.com/deepnoodle-ai/dashi/internal/toolsearch"
 )
 
 // ProviderToolUse reports provider-executed work. Output is populated only when the
@@ -95,6 +96,11 @@ func (r ProviderToolResult) Validate() error {
 	}
 	return nil
 }
+
+// IsToolSearch reports whether r is the result of the provider's own tool
+// search. Its LoadedTools name the tools it loaded, possibly none. Pair it
+// with its ProviderToolUse by CallID to show the search input.
+func (r ProviderToolResult) IsToolSearch() bool { return toolsearch.ResultType(r.Type) }
 
 // Clone detaches the result's output blocks.
 func (r ProviderToolResult) Clone() ProviderToolResult {

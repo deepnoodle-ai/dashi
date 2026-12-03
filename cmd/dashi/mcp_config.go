@@ -24,6 +24,9 @@ type mcpEntry struct {
 	server        dashimcp.Server
 	state, reason string
 	ignored       []string
+	// toolSearch is the entry's "toolSearch" key; nil inherits the
+	// "tool_search" setting.
+	toolSearch *bool
 }
 type mcpSelection struct {
 	config   dashimcp.Config
@@ -91,7 +94,14 @@ func selectMCP(home, dir, invocation string, explicit []string, read func(string
 			s.Source, s.Untrusted = src.path, src.project
 			cfg.Servers[name] = s
 			state, reason := preflightMCP(s, raw.Servers[name])
-			metadata[name] = mcpEntry{server: s, state: state, reason: reason}
+			e := mcpEntry{server: s, state: state, reason: reason}
+			if on, ok, bad := parseToolSearch(raw.Servers[name]["toolSearch"]); ok {
+				e.toolSearch = &on
+			} else if bad {
+				out.warnings = append(out.warnings, fmt.Sprintf("MCP server %s in %s: toolSearch must be true or false; ignored.",
+					workspace.PrintableText(name), workspace.PrintableText(src.path)))
+			}
+			metadata[name] = e
 		}
 		// Keep metadata by hash: explicitly naming the project file gives
 		// the identical raw definition trusted status, so trust is also in the key.

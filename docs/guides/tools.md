@@ -85,6 +85,9 @@ sends the same request as before.
 | Gemini Interactions (`gemini.NewInteractions`): Gemini 4 Carbon, Neon, Hydrogen, and Argon, Gemini 3.8 Flash, and 3.6 Flash on the Gemini API (the catalog marks `llm.FeatureToolSearch`; preview) | `provider`: Google's tool search |
 | Every other destination: Chat Completions (also for those GPT models), Mistral, OpenRouter, DeepInfra, Ollama, Grok, Bedrock, Gemini `generateContent` (`gemini.New`), Vertex Interactions | `dashi`: the `dashi_search_tools` tool |
 
+To show a provider's search, `llm.ProviderToolResult.IsToolSearch` tells it
+from other provider tool activity.
+
 On Anthropic, deferred tools go with `defer_loading`, and Dashi adds the
 search tool. The variant is a client setting; the zero value is BM25
 (natural-language queries):
