@@ -33,6 +33,7 @@ import (
 	"github.com/deepnoodle-ai/dashi/internal/outputschema"
 	"github.com/deepnoodle-ai/dashi/internal/providercontent"
 	"github.com/deepnoodle-ai/dashi/internal/providerhttp"
+	"github.com/deepnoodle-ai/dashi/internal/toolsearch"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/tool"
 )
@@ -159,7 +160,7 @@ func (p *Client) Prepare(
 	ctx context.Context,
 	r llm.Input,
 ) (llm.Request, error) {
-	wire := codec{origin: p.client.Origin(r.Model)}
+	wire := codec{origin: p.client.Origin(r.Model), namespaces: map[string]string{}}
 	requested := r
 	if err := ctx.Err(); err != nil {
 		return llm.Request{}, err
@@ -194,6 +195,16 @@ func (p *Client) Prepare(
 	// Tools that cannot be deferred go in full; a deferred tool left
 	// means the request offers OpenAI's hosted tool search.
 	r = p.client.FitDeferLoading(r)
+	// Deferred tools with a namespace go inside it, with names and
+	// descriptions settled here; the snapshot names merged namespaces.
+	// Only OpenAI gets namespaces until a live call passes on another
+	// provider that shares this adapter (Meta): there they go flat.
+	var merged []string
+	if wire.origin.Provider == "openai" {
+		r.Tools, merged = toolsearch.Namespaces(r.Tools)
+	} else {
+		r.Tools = withoutNamespaces(r.Tools)
+	}
 	var searchTool string
 	if slices.ContainsFunc(r.Tools, deferred) {
 		searchTool = toolSearchTool
@@ -304,6 +315,8 @@ func (p *Client) Prepare(
 		}
 	}
 	var defs []any
+	// namespaceAt is the index in defs of each namespace sent.
+	namespaceAt := map[string]int{}
 	for _, d := range r.Tools {
 		if d.Kind == tool.KindProviderTool {
 			config, includes, err := wire.providerTool(d)
@@ -333,6 +346,26 @@ func (p *Client) Prepare(
 			// The model sees the name and description; the parameters
 			// load when its tool search finds the tool.
 			def["defer_loading"] = true
+		}
+		if ns := d.Namespace; ns.Name != "" {
+			// A namespace shows the model only its name and description
+			// until tool search loads functions from it. A loaded tool
+			// sent in full stays inside it with the flag cleared.
+			i, ok := namespaceAt[ns.Name]
+			if !ok {
+				i = len(defs)
+				namespaceAt[ns.Name] = i
+				defs = append(defs, map[string]any{
+					"type":        "namespace",
+					"name":        ns.Name,
+					"description": ns.Description,
+					"tools":       []any{},
+				})
+			}
+			group := defs[i].(map[string]any)
+			group["tools"] = append(group["tools"].([]any), def)
+			wire.namespaces[d.Name] = ns.Name
+			continue
 		}
 		defs = append(defs, def)
 	}
@@ -379,7 +412,13 @@ func (p *Client) Prepare(
 		}
 	}
 	body["input"] = input
-	return p.client.Prepare(requested, r, body, adjustments, changes)
+	req, err := p.client.Prepare(requested, r, body, adjustments, changes)
+	if err != nil || len(merged) == 0 {
+		return req, err
+	}
+	snapshot := req.Snapshot()
+	snapshot.MergedNamespaces = merged
+	return llm.NewRequest(snapshot)
 }
 
 // maxCacheKey is the longest prompt_cache_key OpenAI accepts.
@@ -643,6 +682,27 @@ type codec struct {
 	// which decide the meter a web search bills. Empty means unknown; decoding
 	// then reads the response's echo of its tools.
 	providerToolTypes []string
+	// namespaces maps each tool sent inside a namespace to that
+	// namespace, so a function_call item built for it names it.
+	namespaces map[string]string
+}
+
+// functionCall builds the function_call item for c. A call Dashi builds
+// (no replay data, as after handoff) to a tool sent inside a namespace
+// names the namespace, as the model's own call did: without it the model
+// does not recognise its earlier call and repeats it. A replayed call
+// keeps its own namespace.
+func (wire codec) functionCall(c llm.Content) map[string]any {
+	item := map[string]any{
+		"type":      "function_call",
+		"call_id":   c.ToolCall.ID,
+		"name":      c.ToolCall.Name,
+		"arguments": string(c.ToolCall.Args),
+	}
+	if ns := wire.namespaces[c.ToolCall.Name]; ns != "" && c.Replay == nil {
+		item["namespace"] = ns
+	}
+	return item
 }
 
 // providerToolTypes returns the provider types of the provider tools in
@@ -788,12 +848,7 @@ func (wire codec) encode(
 		return providerhttp.Overlay(
 			wire.origin,
 			c.Replay,
-			map[string]any{
-				"type":      "function_call",
-				"call_id":   c.ToolCall.ID,
-				"name":      c.ToolCall.Name,
-				"arguments": string(c.ToolCall.Args),
-			},
+			wire.functionCall(c),
 		)
 	case llm.ContentToolResult:
 		blocks := make([]any, 0, len(c.ToolResult.Output.Content))

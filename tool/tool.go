@@ -80,6 +80,27 @@ type Definition struct {
 	// search tool runs everywhere else. A deferred tool stays callable before
 	// it is loaded. See DeferLoading for a whole toolset.
 	DeferLoading bool `json:"defer_loading,omitempty"`
+
+	// Namespace groups this tool with others under one name and
+	// description; the tool's name does not change, and providers without
+	// namespaces ignore it. It has an effect only while the tool is
+	// deferred: OpenAI Responses then shows the model the namespace's name
+	// and description instead of each tool's. The MCP toolset sets it to
+	// the server; WithNamespace sets it for a whole toolset.
+	Namespace Namespace `json:"namespace,omitzero"`
+}
+
+// Namespace is a named, described group of deferred tools. Tool names do
+// not change, and providers without namespaces ignore it. Tools with one
+// Name form one namespace: the first nonempty Description wins. An empty
+// Description becomes an automatic description that lists each tool's
+// name and short description.
+type Namespace struct {
+	// Name identifies the group to the model, like a tool name.
+	Name string `json:"name"`
+
+	// Description tells the model what the group's tools do.
+	Description string `json:"description,omitempty"`
 }
 
 // ProviderToolSpec binds a server-executed tool to one provider and API. Options
@@ -125,6 +146,9 @@ func (s ProviderToolSpec) Clone() ProviderToolSpec {
 func (d Definition) Validate() error {
 	if d.Name == "" {
 		return errors.New("tool: name is required")
+	}
+	if d.Namespace.Name == "" && d.Namespace.Description != "" {
+		return fmt.Errorf("tool: %q: namespace description requires a namespace name", d.Name)
 	}
 	if d.Kind != "" &&
 		d.Kind != KindLocal &&
@@ -573,11 +597,44 @@ func (j joined) Tools(ctx context.Context) ([]Tool, error) {
 // DeferLoading returns a Toolset that resolves set on each call and returns
 // its tools with Definition.DeferLoading set, so tools that set adds later,
 // such as after an MCP refresh, are deferred too. A nil set gives no tools.
+// Without WithNamespace, each tool keeps its Definition.Namespace.
 //
 //	runner.Tools = tool.Join(tool.List{lookup}, tool.DeferLoading(crmTools))
-func DeferLoading(set Toolset) Toolset { return deferred{set} }
+func DeferLoading(set Toolset, opts ...DeferLoadingOption) Toolset {
+	d := deferred{set: set}
+	for _, o := range opts {
+		if o.namespace != nil {
+			d.namespace = o.namespace
+		}
+	}
+	return d
+}
 
-type deferred struct{ set Toolset }
+// DeferLoadingOption configures DeferLoading. Its zero value changes
+// nothing.
+type DeferLoadingOption struct {
+	namespace *Namespace
+}
+
+// WithNamespace puts every tool of the set in the namespace name, described
+// by description, replacing any namespace the tools had, such as an MCP
+// server's. Tool names do not change, and providers without namespaces
+// ignore it. An empty name removes the namespace, so the tools are
+// deferred one by one. An empty description becomes an automatic one that
+// lists the tools.
+//
+//	tool.DeferLoading(billing, tool.WithNamespace("billing", "Invoices, payments, and refunds."))
+func WithNamespace(name, description string) DeferLoadingOption {
+	if name == "" {
+		description = ""
+	}
+	return DeferLoadingOption{namespace: &Namespace{Name: name, Description: description}}
+}
+
+type deferred struct {
+	set       Toolset
+	namespace *Namespace
+}
 
 func (d deferred) Tools(ctx context.Context) ([]Tool, error) {
 	if d.set == nil {
@@ -591,6 +648,9 @@ func (d deferred) Tools(ctx context.Context) ([]Tool, error) {
 	for i, t := range tools {
 		t.Definition = t.Definition.Clone()
 		t.Definition.DeferLoading = true
+		if d.namespace != nil {
+			t.Definition.Namespace = *d.namespace
+		}
 		out[i] = t
 	}
 	return out, nil

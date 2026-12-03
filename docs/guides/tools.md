@@ -117,10 +117,45 @@ Dashi adds `{"type":"tool_search"}`; the search runs on OpenAI's side. Its
 `tool_search_call` and `tool_search_output` items show as provider tool
 activity, and the output's `LoadedTools` load the tools. Replay follows the
 same keep-or-drop rule. OpenAI defers only a function's parameters: the
-model still sees each deferred tool's name and description. Short tools
-therefore save almost nothing, and tools with large schemas save the most
-(see `docs/dev/live-tests.md`). Provider tools, including `NewMCPTool`, go
-in full with a warning; namespaces are not built.
+model still sees each deferred tool's name and description. Short flat
+tools therefore save almost nothing; namespaces (below) hide descriptions
+too. Provider tools, including `NewMCPTool`, go in full with a warning.
+
+### Namespaces
+
+A namespace is a named, described group of deferred tools. On OpenAI
+Responses the model sees only the group's name and description until it
+loads tools from it. In one live run, 30 short tools cost 977 input tokens
+in full, 1,250 flat deferred, and 444 in three namespaces
+(`docs/dev/live-tests.md`). Other providers ignore namespaces: Anthropic
+already hides deferred tools, and Dashi search lists one line per tool.
+
+```go
+tools := tool.Join(
+    tool.DeferLoading(crm),                                 // flat
+    tool.DeferLoading(billing, tool.WithNamespace(
+        "billing", "Invoices, payments, and refunds.")),    // one namespace
+    tool.DeferLoading(mcpTools),                            // one per server
+)
+```
+
+A namespace never changes a tool's name, and calls bind by name. Each MCP
+server's tools form a namespace named after the configured server
+([MCP](mcp.md#many-servers)); other tools join one only through
+`tool.WithNamespace` or `Definition.Namespace`. `WithNamespace` replaces
+any namespace, and an empty name removes it. A name may use letters,
+digits, `_`, and `-`, up to 64 characters; Dashi replaces any other
+character with `_` and cuts longer names. Tools that share a name form
+one namespace; if their descriptions differ, the first wins and an OpenAI
+call records a `namespace_merged` warning. An empty description becomes an
+automatic one: `name: short description` for each tool, joined by `; `,
+cut at 500 characters with `and N more.` Only deferred tools are grouped,
+and a call whose tool choice is not `auto` sends none. A namespace named
+like a tool gets `_tools` appended.
+
+Keep each namespace under 10 tools, as OpenAI advises: a search without a
+query loads the whole namespace (live: all 40 tools of a 40-tool server).
+Split a large MCP server as [MCP](mcp.md#many-servers) shows.
 
 `dashi_search_tools` (`dashi.SearchToolsTool`) lists every deferred
 tool, loaded or not, in toolset order. It takes `query` or `names`. A query ranks deferred
@@ -157,7 +192,8 @@ keeps the set. A chat display skips messages whose content has Kind
   support is unknown, such as one on a custom Messages endpoint, gets every
   tool in full; add `ModelInfo` evidence to defer there.
 - The cost estimate before a call leaves out the schemas of deferred tools
-  that are not loaded. Loaded definitions count as input tokens.
+  that are not loaded, and their descriptions too when they are in a
+  namespace. Loaded definitions count as input tokens.
 
 A load appends the tool after `dashi_search_tools`, whose description
 does not change, so the tool list up to that point stays the same. The

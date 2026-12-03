@@ -1,6 +1,7 @@
 package providercontent
 
 import (
+	"encoding/json"
 	"slices"
 
 	"github.com/deepnoodle-ai/dashi/content"
@@ -66,6 +67,9 @@ type toolSearchPair struct {
 	use, result providerToolPosition
 	name        string
 	loaded      []string
+	// namespaces maps each tool the search loaded to the namespace it
+	// loaded in ("" outside any), when the result lists namespaces.
+	namespaces map[string]string
 }
 
 // toolSearchReplay applies the shared rule for replayed provider tool
@@ -76,7 +80,9 @@ type toolSearchPair struct {
 // call for a tool it was not given and a reference to a tool that is not
 // in the request. Each name in Input.OfferedLoadedTools that no kept pair
 // loaded is then sent in full, flag cleared, after the other tools in load
-// order, so the model keeps the tools it found. When that leaves no
+// order, so the model keeps the tools it found. A pair whose loaded tool is
+// in another namespace on this request (a renamed group) is dropped the
+// same way, so the tool is sent in full in its new namespace. When that leaves no
 // deferred tool, the adapter offers no search tool, so every pair drops.
 //
 // It returns the positions to drop, the request's tools, and, without the
@@ -98,7 +104,8 @@ func toolSearchReplay(
 		covered := map[string]bool{}
 		for _, pair := range pairs {
 			absent := missingTool(input, functions, pair.loaded)
-			if omit && (!offered || pair.name != searchTool || absent != "") {
+			if omit && (!offered || pair.name != searchTool || absent != "" ||
+				regrouped(input.Tools, pair.namespaces)) {
 				drop[pair.use], drop[pair.result] = true, true
 				continue
 			}
@@ -127,8 +134,9 @@ func toolSearchPairs(messages []llm.Message, origin content.Origin) []toolSearch
 			if r := c.ProviderToolResult; r != nil && r.Origin == origin &&
 				toolsearch.ResultType(r.Type) {
 				results[r.CallID] = toolSearchPair{
-					result: providerToolPosition{mi, ci},
-					loaded: r.LoadedTools,
+					result:     providerToolPosition{mi, ci},
+					loaded:     r.LoadedTools,
+					namespaces: loadedNamespaces(c.Replay),
 				}
 			}
 		}
@@ -216,4 +224,59 @@ func loadedInFull(tools []tool.Definition, loaded []string, covered map[string]b
 		return slices.Index(loaded, a.Name) - slices.Index(loaded, b.Name)
 	})
 	return append(out, later...)
+}
+
+// loadedNamespaces reads, from a replayed search result that lists the
+// tools it loaded (OpenAI Responses tool_search_output), the namespace
+// each function loaded in: a namespace entry's name, or "" for a function
+// outside any. It returns nil for other results.
+func loadedNamespaces(replay *llm.Opaque) map[string]string {
+	if replay == nil {
+		return nil
+	}
+	var v struct {
+		Tools []struct {
+			Type  string `json:"type"`
+			Name  string `json:"name"`
+			Tools []struct {
+				Name string `json:"name"`
+			} `json:"tools"`
+		} `json:"tools"`
+	}
+	if json.Unmarshal(replay.Raw, &v) != nil || len(v.Tools) == 0 {
+		return nil
+	}
+	out := map[string]string{}
+	for _, t := range v.Tools {
+		switch t.Type {
+		case "function", "custom":
+			out[t.Name] = ""
+		case "namespace":
+			for _, inner := range t.Tools {
+				out[inner.Name] = t.Name
+			}
+		}
+	}
+	return out
+}
+
+// regrouped reports whether a tool in namespaces, by the namespace it
+// loaded in, is in another namespace among tools. Only a deferred tool is
+// in a namespace on the wire. A tool tools does not offer is missingTool's
+// concern.
+func regrouped(tools []tool.Definition, namespaces map[string]string) bool {
+	for name, was := range namespaces {
+		i := slices.IndexFunc(tools, func(d tool.Definition) bool { return d.Name == name })
+		if i < 0 {
+			continue
+		}
+		now := ""
+		if tools[i].DeferLoading {
+			now = tools[i].Namespace.Name
+		}
+		if now != was {
+			return true
+		}
+	}
+	return false
 }

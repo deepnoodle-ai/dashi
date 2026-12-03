@@ -89,6 +89,44 @@ sees short descriptions and loads full definitions through tool search (see
 runner := dashi.Runner{Client: client, Tools: tool.DeferLoading(mcpTools)}
 ```
 
+Each server's tools form one namespace, named after the configured server
+(sanitized like tool names). On OpenAI Responses the model then sees only
+the server's name and description until it loads tools from it; other
+providers ignore namespaces ([namespaces](tools.md#namespaces)). The
+description is the server's `serverInfo.description`, else the first
+sentence of its `instructions`, else an automatic list of the tools' short
+descriptions.
+
+A search without a query loads a whole namespace, so keep each under about
+10 tools. To split a large server, filter it into parts and give a part
+its own namespace with `tool.WithNamespace`, which replaces the server's:
+
+```go
+// part keeps the tools of set whose names keep accepts.
+type part struct {
+    set  tool.Toolset
+    keep func(name string) bool
+}
+
+func (p part) Tools(ctx context.Context) ([]tool.Tool, error) {
+    tools, err := p.set.Tools(ctx)
+    var out []tool.Tool
+    for _, t := range tools {
+        if p.keep(t.Definition.Name) {
+            out = append(out, t)
+        }
+    }
+    return out, err
+}
+
+issues := func(name string) bool { return strings.Contains(name, "issue") }
+runner.Tools = tool.Join(
+    tool.DeferLoading(part{mcpTools, issues},
+        tool.WithNamespace("github_issues", "Find, open, and close GitHub issues.")),
+    tool.DeferLoading(part{mcpTools, func(name string) bool { return !issues(name) }}),
+)
+```
+
 Anthropic's server-side connector defers the same way: set `DeferLoading`
 on the tool from `messages.NewMCPTool`, or wrap it in `tool.DeferLoading`,
 and Dashi sends `default_config.defer_loading`.

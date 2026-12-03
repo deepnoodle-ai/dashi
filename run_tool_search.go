@@ -136,6 +136,8 @@ func (r *runtime) applyToolSearch(input *llm.Input, defs []tool.Definition, load
 		return plan
 	}
 	if plan.mode == ToolSearchModeProvider {
+		// The adapter settles namespace names and descriptions, since only
+		// it knows whether its destination sends namespaces.
 		input.Tools = defs
 		input.OfferedLoadedTools = nil
 		for _, name := range loaded {
@@ -200,6 +202,16 @@ func loadIndex(loaded []string, name string) int {
 		return i
 	}
 	return len(loaded)
+}
+
+func namespaceMerged(names []string) Warning {
+	return Warning{
+		Code: WarningNamespaceMerged,
+		Message: fmt.Sprintf(
+			"tools with one namespace name had different descriptions, so the first was used: %s",
+			strings.Join(names, ", "),
+		),
+	}
 }
 
 func deferLoadingIgnored(names []string) Warning {

@@ -132,7 +132,7 @@ func validateStepPayload(step Step) error {
 		switch warning.Code {
 		case WarningHistoryMismatch:
 			valid = step.Kind == StepTurnContinued
-		case WarningBudgetClamp, WarningDeferLoadingIgnored, WarningDeferredToolsDropped:
+		case WarningBudgetClamp, WarningDeferLoadingIgnored, WarningDeferredToolsDropped, WarningNamespaceMerged:
 			valid = step.Kind == StepModelCallStarted
 		case WarningActiveCompactionUnavailable, WarningActiveCompactionBlocked, WarningActiveCompactionMediaEstimateUnavailable, WarningHookFailed, WarningHooksChanged, WarningMessagesDropped,
 			WarningSteering, WarningInbox, WarningToolChoiceCleared, WarningHideIgnored,

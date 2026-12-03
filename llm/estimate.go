@@ -51,7 +51,7 @@ func EstimatedInputTokens(request Request) int {
 	tokens := snapshot.EstimatedInputTokens
 	if tokens <= 0 {
 		tokens = estimatedTokens(
-			max(len(request.body)-deferredSchemaBytes(snapshot.Input), 0),
+			max(len(request.body)-deferredToolBytes(snapshot.Input), 0),
 			snapshot.Input.Messages,
 		)
 	}
@@ -61,15 +61,21 @@ func EstimatedInputTokens(request Request) int {
 	return tokens
 }
 
-// deferredSchemaBytes is the schema size of the tools in input that the
-// provider bills only by name and description: deferred tools the model
-// has not loaded. Their schemas are in the wire body but not in the
-// model's input until the model loads them.
-func deferredSchemaBytes(input Input) int {
+// deferredToolBytes is the size of the parts of tools in input that the
+// provider does not bill until the model loads them: the schemas of
+// deferred tools the model has not loaded, and their descriptions too when
+// they are in a namespace. These parts are in the wire body but not in the
+// model's input. A namespace's own description is in the body once and
+// counts as sent.
+func deferredToolBytes(input Input) int {
 	n := 0
 	for _, d := range input.Tools {
-		if d.DeferLoading && !slices.Contains(input.OfferedLoadedTools, d.Name) {
-			n = addTokens(n, len(d.Schema))
+		if !d.DeferLoading || slices.Contains(input.OfferedLoadedTools, d.Name) {
+			continue
+		}
+		n = addTokens(n, len(d.Schema))
+		if d.Namespace.Name != "" {
+			n = addTokens(n, len(d.Description))
 		}
 	}
 	return n

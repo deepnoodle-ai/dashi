@@ -380,7 +380,46 @@ full:
 | Large (twelve described parameters) | 9,723 | 1,325 | 8,398 |
 
 Flat deferral saves nothing for short tools: OpenAI still shows each name
-and description and holds back only the parameters. Issue #419
-(namespaces, which hide descriptions too) stays open and is planned as
-the next part of the track. The recorded
+and description and holds back only the parameters. Namespaces hide
+descriptions too (next section). The recorded
 response is `providers/openai/responses/testdata/tool-search.json`.
+
+## OpenAI tool namespaces
+
+`providers/live_tool_search_namespace_test.go` runs
+`TestLiveOpenAINamespaces` on `gpt-6-luna` and `claude-haiku-5-5`:
+
+```sh
+DASHI_LIVE_TEST=1 go test -tags live ./providers -run TestLiveOpenAINamespaces -v
+```
+
+On 2026-12-02 it passed in ten calls. Turn: two namespaces (`weather`
+described, `orders` with an automatic description); the model searched
+`weather`, the output loaded `get_weather` and `get_forecast`, it called
+`get_weather` with `namespace: "weather"`, and the second call read 4,208
+cached tokens (input 3). A call with tool choice `any` after it sent no
+namespace and no search, dropped the search pair, and got a tool call (no
+400). Handoff: Haiku searched, loaded four tools, and called
+`refund_order`; the next Turn on OpenAI sent the loaded tools in full
+inside their namespaces, the `function_call` Dashi built for
+`refund_order` named `namespace: "orders"`, and the model answered (no
+400). Tokens, the discovery probe's 30 short tools (three groups of ten),
+prepared by Dashi:
+
+| Request | Input tokens |
+|---|---|
+| In full | 977 |
+| Flat deferred | 1,250 |
+| Three namespaces | 444 |
+
+Names: the raw API rejects `billing tools` and `my.server` (400). With
+the cleaning rule, a Runner turn on 2026-12-02 named namespaces
+`Billing tools` and `crm.v2`; Dashi sent `Billing_tools` and `crm_v2`, and
+both calls returned 200 (the model loaded and called `get_invoice`).
+
+Discovery probes (raw API, summarized in `docs/prds/tool-search.md`) also found:
+automatic descriptions led the model to the right tool on two unclearly
+named servers, and a search without a query loaded all 40 tools of a
+40-tool namespace. The fixture
+`providers/openai/responses/testdata/tool-search-namespace.json` is a raw
+probe response from that run.

@@ -64,6 +64,13 @@ type RequestSnapshot struct {
 	// does not warn by itself.
 	DeferLoadingIgnoredTools []string `json:"defer_loading_ignored_tools,omitempty"`
 
+	// MergedNamespaces names the namespaces the request sent with the
+	// first of two different nonempty descriptions given for one name
+	// (tool.Definition.Namespace). Only a destination that sends
+	// namespaces fills it. Agent turns turn it into a warning; this field
+	// does not warn by itself.
+	MergedNamespaces []string `json:"merged_namespaces,omitempty"`
+
 	// EstimatedInputTokens is an optional input token estimate from the
 	// preparer, such as a provider's token count. Zero means
 	// EstimatedInputTokens computes one; a negative value is invalid.
