@@ -51,7 +51,9 @@ agent := dashi.Agent{
   conversation keeps the cheaper 5-minute writes. OpenAI Responses sends one
   retention for the longer of the two; other routes omit it with a warning.
   For one long chat that pauses, `TTL: time.Hour` keeps the history too and
-  can cost less overall.
+  can cost less overall. The stable part is shared only when its bytes are
+  the same: put per-user or per-day text in reminders or messages, not in
+  `Instructions` (see below).
 - `Key` groups calls that share a prefix, such as one conversation's. OpenAI
   Responses receives it as `prompt_cache_key`, as given, so OpenAI's per-key
   accounting shows your label; a key over 64 characters is sent as a hash.
@@ -70,8 +72,8 @@ Claude bills 5-minute writes at 1.25x input and 1-hour writes at 2x.
 `CacheCreationInputTokens`, and `Pricing.Estimate` prices it at the sheet's
 `CacheWrite1h` rate. A turn with `MaxCost` and a one-hour lifetime reserves
 each call at that rate (with only `StableTTL` at one hour, only the estimated
-tokens of the tools and system prompt); a price sheet without it cannot bound the call, so the
-turn stops `limited` as it does for an unpriced model.
+tokens of the tools and system prompt); a price sheet without it cannot bound
+the call, so the turn stops `limited` as it does for an unpriced model.
 
 ## Keeping the prefix stable
 

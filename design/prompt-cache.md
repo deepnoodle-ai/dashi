@@ -73,7 +73,7 @@ requested; the
 recorded agent keeps no key. That flag is on for
 OpenAI Responses before GPT-5.6, where the key improves routing. On 5.6 a
 key may isolate caches, so a key per session would make each session pay
-1.25x to write the shared tools-and-system prefix; the flag stays off there
+1.25x to write the shared stable part; the flag stays off there
 until the live key check (Rollout) shows two keys sharing a prefix.
 
 ## Lifetimes

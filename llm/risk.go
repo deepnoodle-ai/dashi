@@ -122,8 +122,9 @@ type risk struct {
 	maxOutput  int
 	inputRate  money.Amount
 	outputRate money.Amount
-	// stableInput is the part of input priced at stableRate, the one-hour
-	// write rate, when only the stable part may be written for an hour.
+	// stableInput is the part of input priced at stableRate, the higher of
+	// inputRate and the one-hour write rate, when only the stable part may
+	// be written for an hour.
 	stableInput int
 	stableRate  money.Amount
 }
