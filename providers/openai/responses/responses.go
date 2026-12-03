@@ -228,8 +228,9 @@ func (p *Client) Prepare(
 	}
 	// Deferred tools with a namespace go inside it, with names and
 	// descriptions settled here; the snapshot names merged namespaces.
-	// Only OpenAI gets namespaces until a live call passes on another
-	// provider that shares this adapter (Meta): there they go flat.
+	// Only OpenAI gets namespaces. Meta accepts them live but names a
+	// namespaced call "ns.tool" with no namespace field, which decoding
+	// and handoff replay do not map yet, so Meta's go flat.
 	var merged []string
 	if wire.origin.Provider == "openai" {
 		r.Tools, merged = toolsearch.Namespaces(r.Tools)

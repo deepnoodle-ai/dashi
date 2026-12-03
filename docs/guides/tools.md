@@ -167,7 +167,10 @@ a `defer_loading_ignored` warning (no catalog Muse model accepts `none`; this
 applies to models you describe yourself). Meta's JSON-schema limit needs no
 rule: agent turns get structured output through `dashi_submit_output`, and the
 Meta client refuses `llm.Input.OutputSchema`. xAI limits its tool search to
-alpha users (a 403 for others), so Grok runs Dashi's search.
+alpha users (a 403 for others), so Grok runs Dashi's search. Meta gets
+deferred tools flat, without namespaces: it accepts them but names a
+namespaced call `weather.get_weather` instead of OpenAI's separate
+`namespace` field, which Dashi does not map yet.
 
 `dashi_search_tools` (`dashi.SearchToolsTool`) lists every deferred
 tool, loaded or not, in toolset order. It takes `query` or `names`. A query ranks deferred

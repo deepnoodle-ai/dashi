@@ -454,6 +454,15 @@ each answered with a call to `get_rate`, no 400, the same as without the
 pair. Dashi therefore keeps the pair on that path; under `ProviderToolOmit`
 it drops the pair as it does elsewhere. Four small paid calls.
 
+Namespaces: one raw call on 2026-12-02 sent `muse-ember-1.0` four deferred
+tools in two namespaces (`weather`, `orders`) plus `tool_search`. Meta
+returned 200; the model searched `paths: ["weather"]`, the output loaded only
+`get_weather` and `get_forecast`, and it called the tool as
+`name: "weather.get_weather"` with no `namespace` field. OpenAI returns
+`name: "get_weather"` with `namespace: "weather"`, which is what Dashi
+decodes and builds on handoff. Meta stays flat until Dashi maps Meta's
+dotted names both ways and a live handoff passes.
+
 xAI documents `tool_search` and `defer_loading` in its API reference only,
 with no model list. A raw call on `grok-4.3` returned 403: "The
 tool_search tool and defer_loading are only available for alpha users".
