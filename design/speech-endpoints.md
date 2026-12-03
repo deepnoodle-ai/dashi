@@ -79,9 +79,11 @@ Rules:
 - **Scope and binding.** `Summary().Origin.Scope` is
   `sha256(json([BaseURL, TranscriptionsPath, Identity]))`. With the public
   endpoint it stays the hash of the endpoint and key. With `Endpoint` set,
-  Send accepts a prepared request only when the request's scope equals the
-  client's scope; any other request is refused with `ErrorInvalidRequest`
-  before `Token` is called. So two orgs on one BaseURL never share a scope,
+  the scope check replaces today's `r.client != c` pointer check in
+  `SendTranscription`. Send accepts a prepared request from any `Client`
+  with the same scope, such as one rebuilt from the same config. It refuses
+  any other request with `ErrorInvalidRequest` before `Token` is called.
+  Without `Endpoint`, the pointer check stays as it is. So two orgs on one BaseURL never share a scope,
   and `sameFileScope` never accepts one org's file reference for another.
 - **Models.** With `Endpoint` set, `ModelInfo` answers only from `Models`,
   never from the built-in public-endpoint evidence. `PrepareTranscription`
@@ -119,8 +121,9 @@ Rules:
    (test with `t.Setenv`).
 4. Two clients with the same BaseURL and different `Identity` have
    different `Origin.Scope`. A request prepared by one is refused by the
-   other with no HTTP call. A request prepared under one token sends under
-   a rotated one on a client with the same `Identity`.
+   other with no HTTP call. A request prepared by one `Client` sends from a
+   second `Client` built from the same config, whose `Token` returns a
+   rotated token, and the server sees the rotated token.
 5. A `Token` error, and a `Token` that returns `""`, make no HTTP call and
    return `ErrorAuthentication` with `RemoteOutcomeUnknown` false. A 401
    body with `code` surfaces `Status` 401 and the code.
