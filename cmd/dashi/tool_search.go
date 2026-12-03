@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/deepnoodle-ai/dashi"
 	"github.com/deepnoodle-ai/dashi/tool"
@@ -68,22 +70,34 @@ func (s toolSearchSetting) defers(mcpTools int, providerSearch bool) bool {
 	return providerSearch && mcpTools >= toolSearchAutoMinimum
 }
 
+// nextModelSearch is the next turn's model and whether it runs its own tool
+// search. Err says why that could not be checked, such as a destination
+// whose client cannot be built without its credential.
+type nextModelSearch struct {
+	Model    string
+	Provider bool
+	Err      error
+}
+
 // summary is the /mcp line about tool search for mcpTools MCP tools and
 // the next turn's model, such as "Tool search: on (auto, default). The
 // model sees the 30 MCP tools by name and loads each one when it needs it."
-func (s toolSearchSetting) summary(mcpTools int, model string, providerSearch bool) string {
+func (s toolSearchSetting) summary(mcpTools int, next nextModelSearch) string {
 	setting := s.mode() + ", " + workspace.PrintableText(s.source())
-	model = workspace.PrintableText(model)
+	model := workspace.PrintableText(next.Model)
 	switch {
-	case s.defers(mcpTools, providerSearch):
-		return fmt.Sprintf("Tool search: on (%s). The model sees the %d %s by name and loads each one when it needs it.",
-			setting, mcpTools, plural(mcpTools, "MCP tool"))
 	case s.mode() == toolSearchOff:
 		return fmt.Sprintf("Tool search: off (%s). Every MCP tool is sent in full.", setting)
 	case mcpTools == 0:
-		return fmt.Sprintf("Tool search: off (%s). There are no MCP tools.", setting)
+		return fmt.Sprintf("Tool search: no MCP tools (%s).", setting)
+	case s.defers(mcpTools, next.Provider):
+		return fmt.Sprintf("Tool search: on (%s). The model sees the %d %s by name and loads each one when it needs it.",
+			setting, mcpTools, plural(mcpTools, "MCP tool"))
 	case mcpTools < toolSearchAutoMinimum:
 		return fmt.Sprintf("Tool search: off (%s). It starts at %d MCP tools.", setting, toolSearchAutoMinimum)
+	case next.Err != nil:
+		return fmt.Sprintf("Tool search: off (%s). Could not check %s: %s.", setting, model,
+			strings.TrimSuffix(workspace.PrintableText(next.Err.Error()), "."))
 	}
 	return fmt.Sprintf("Tool search: off (%s). %s has no tool search of its own; set \"tool_search\": \"on\" to use Dashi's.",
 		setting, model)
@@ -153,19 +167,26 @@ func providerSearch(ctx context.Context) bool {
 // tool search, for /mcp. With configured destinations it asks a client for
 // the selected destination, as /settings does; the bound client may still
 // be the previous turn's.
-func (e *Engine) nextToolSearch() (string, bool) {
+func (e *Engine) nextToolSearch() nextModelSearch {
 	if p := e.cfg.Preferences; p != nil {
 		p.mu.RLock()
-		selection := p.launch.Selection
+		launch := p.launch
 		p.mu.RUnlock()
-		d := selection.Destination
+		next := nextModelSearch{Model: launch.Selection.Model}
+		if launch.SelectionError != "" {
+			next.Err = errors.New(launch.SelectionError)
+			return next
+		}
+		d := launch.Selection.Destination
 		hash, _ := d.hash()
 		client, err := p.routes.factory(d, p.routes.lookup, d.trustedBy(p.routes.user) || p.routes.granted(hash))
 		if err != nil {
-			return selection.Model, false
+			next.Err = err
+			return next
 		}
-		return selection.Model, dashi.ToolSearchModeFor(client, selection.Model) == dashi.ToolSearchModeProvider
+		next.Provider = dashi.ToolSearchModeFor(client, next.Model) == dashi.ToolSearchModeProvider
+		return next
 	}
 	model := e.Model()
-	return model, dashi.ToolSearchModeFor(e.cfg.Client, model) == dashi.ToolSearchModeProvider
+	return nextModelSearch{Model: model, Provider: dashi.ToolSearchModeFor(e.cfg.Client, model) == dashi.ToolSearchModeProvider}
 }

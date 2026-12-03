@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -118,22 +119,44 @@ func TestToolSearchDefers(t *testing.T) {
 }
 
 func TestToolSearchSummary(t *testing.T) {
+	provider, other := nextModelSearch{Model: "m", Provider: true}, nextModelSearch{Model: "m"}
 	cases := []struct {
-		setting  toolSearchSetting
-		tools    int
-		provider bool
-		want     string
+		setting toolSearchSetting
+		tools   int
+		next    nextModelSearch
+		want    string
 	}{
-		{toolSearchSetting{}, 30, true, "Tool search: on (auto, default). The model sees the 30 MCP tools by name and loads each one when it needs it."},
-		{toolSearchSetting{}, 4, true, "Tool search: off (auto, default). It starts at 10 MCP tools."},
-		{toolSearchSetting{}, 30, false, `Tool search: off (auto, default). m has no tool search of its own; set "tool_search": "on" to use Dashi's.`},
-		{toolSearchSetting{Mode: toolSearchOff, Source: "/w/.dashi/settings.json"}, 30, true, "Tool search: off (off, /w/.dashi/settings.json). Every MCP tool is sent in full."},
-		{toolSearchSetting{Mode: toolSearchOn}, 0, true, "Tool search: off (on, default). There are no MCP tools."},
+		{toolSearchSetting{}, 30, provider, "Tool search: on (auto, default). The model sees the 30 MCP tools by name and loads each one when it needs it."},
+		{toolSearchSetting{}, 4, provider, "Tool search: off (auto, default). It starts at 10 MCP tools."},
+		{toolSearchSetting{}, 30, other, `Tool search: off (auto, default). m has no tool search of its own; set "tool_search": "on" to use Dashi's.`},
+		{toolSearchSetting{}, 30, nextModelSearch{Model: "m", Err: errors.New("ANTHROPIC_API_KEY is not set.")}, "Tool search: off (auto, default). Could not check m: ANTHROPIC_API_KEY is not set."},
+		{toolSearchSetting{Mode: toolSearchOff, Source: "/w/.dashi/settings.json"}, 30, provider, "Tool search: off (off, /w/.dashi/settings.json). Every MCP tool is sent in full."},
+		{toolSearchSetting{Mode: toolSearchOn}, 0, provider, "Tool search: no MCP tools (on, default)."},
+		{toolSearchSetting{Mode: toolSearchOn}, 3, nextModelSearch{Model: "m", Err: errors.New("x")}, "Tool search: on (on, default). The model sees the 3 MCP tools by name and loads each one when it needs it."},
 	}
 	for _, c := range cases {
-		if got := c.setting.summary(c.tools, "m", c.provider); got != c.want {
+		if got := c.setting.summary(c.tools, c.next); got != c.want {
 			t.Errorf("got  %q\nwant %q", got, c.want)
 		}
+	}
+}
+
+// /mcp names the cause when the next destination's client cannot be
+// built, instead of blaming the model.
+func TestNextToolSearchReportsClientError(t *testing.T) {
+	routes := newRouteClients(map[string]configuredDestination{}, nil, func(string) (string, bool) { return "", false })
+	routes.factory = func(configuredDestination, func(string) (string, bool), bool) (llm.Client, error) {
+		return nil, errors.New("ANTHROPIC_API_KEY is not set")
+	}
+	eng := &Engine{cfg: EngineConfig{Preferences: &cliPreferences{routes: routes, launch: launchPreferences{
+		Selection: resolvedSelection{Model: "claude-x"},
+	}}}}
+	next := eng.nextToolSearch()
+	if next.Model != "claude-x" || next.Provider || next.Err == nil {
+		t.Fatalf("%+v", next)
+	}
+	if got := (toolSearchSetting{}).summary(12, next); got != "Tool search: off (auto, default). Could not check claude-x: ANTHROPIC_API_KEY is not set." {
+		t.Fatal(got)
 	}
 }
 
