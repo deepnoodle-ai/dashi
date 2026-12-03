@@ -53,8 +53,10 @@ type Client struct {
 	KeepHTML bool
 	// CanDefer reports whether this API can send a tool deferred for the
 	// provider's own tool search. Nil means it can defer none: every
-	// deferred tool goes in full and DeferLoadingIgnoredTools names it.
-	// It is set exactly when catalog.CanDeferTools(API) is true.
+	// deferred tool goes in full and DeferLoadingIgnoredTools names it,
+	// and ModelInfo reports tool search unsupported. Constructors set it
+	// only when catalog.CanDeferTools(API) is true and the destination
+	// documents tool search (not Vertex AI, for example).
 	CanDefer func(tool.Definition) bool
 	scope    string
 	models   map[string]llm.ModelInfo
@@ -158,7 +160,8 @@ func (c Client) ModelInfo(model string) (llm.ModelInfo, bool) {
 	} else {
 		info, ok = catalog.Lookup(c.API, c.Endpoint, model)
 	}
-	if !catalog.CanDeferTools(c.API) {
+	// A tool search claim holds only where this client can defer tools.
+	if !catalog.CanDeferTools(c.API) || c.CanDefer == nil {
 		if _, listed := info.Capabilities.Features[llm.FeatureToolSearch]; listed {
 			info.Capabilities.Features[llm.FeatureToolSearch] = llm.SupportUnsupported
 		}

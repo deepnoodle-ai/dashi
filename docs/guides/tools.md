@@ -82,7 +82,8 @@ sends the same request as before.
 | Anthropic Messages: Claude 4.5 and later on the public endpoint (the catalog marks `llm.FeatureToolSearch`) | `provider`: Anthropic's tool search |
 | OpenAI Responses: GPT-5.4 and later on the public endpoint, except `gpt-5.4-nano` and `gpt-5.5-pro` (the catalog marks `llm.FeatureToolSearch`) | `provider`: OpenAI's hosted tool search |
 | Meta Responses: Muse Wonder, Spark, and Ember on the public endpoint (the catalog marks `llm.FeatureToolSearch`) | `provider`: Meta's hosted tool search |
-| Every other destination: Chat Completions (also for those GPT models), Mistral, OpenRouter, DeepInfra, Ollama, Grok, Bedrock, Gemini | `dashi`: the `dashi_search_tools` tool |
+| Gemini Interactions (`gemini.NewInteractions`): Gemini 4 Carbon, Neon, Hydrogen, and Argon, Gemini 3.8 Flash, and 3.6 Flash on the Gemini API (the catalog marks `llm.FeatureToolSearch`; preview) | `provider`: Google's tool search |
+| Every other destination: Chat Completions (also for those GPT models), Mistral, OpenRouter, DeepInfra, Ollama, Grok, Bedrock, Gemini `generateContent` (`gemini.New`), Vertex Interactions | `dashi`: the `dashi_search_tools` tool |
 
 On Anthropic, deferred tools go with `defer_loading`, and Dashi adds the
 search tool. The variant is a client setting; the zero value is BM25
@@ -171,6 +172,20 @@ alpha users (a 403 for others), so Grok runs Dashi's search. Meta gets
 deferred tools flat, without namespaces: it accepts them but names a
 namespaced call `weather.get_weather` instead of OpenAI's separate
 `namespace` field, which Dashi does not map yet.
+
+On Gemini Interactions, deferred function tools go with `defer_loading`,
+and `short_description` when Dashi's short description is shorter than
+`Description`; Dashi adds `{"type":"tool_search"}`. The
+`tool_search_call` and `tool_search_result` steps show as provider tool
+activity and replay unchanged with their signatures, under the same
+keep-or-drop rule. Each search is an extra model call over the whole
+context, billed as input (`Usage.ToolUseInputTokens`, counted in
+`InputTokens`): in a live run, a search on a 2,000-token prompt added about
+4,100 input tokens, while 30 large tools cost 13,472 input tokens in full
+and 812 deferred (`docs/dev/live-tests.md`). Defer large tool sets, not a
+few small tools. Google documents tool search for the Gemini API only, so
+Vertex Interactions runs Dashi's search. Provider tools go in full with a
+warning, and namespaces are ignored.
 
 `dashi_search_tools` (`dashi.SearchToolsTool`) lists every deferred
 tool, loaded or not, in toolset order. It takes `query` or `names`. A query ranks deferred

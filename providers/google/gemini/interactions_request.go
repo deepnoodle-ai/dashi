@@ -226,7 +226,9 @@ func (wire interactionsCodec) toolChoice(
 }
 
 // encodeTools returns the tools array and whether it holds Google-run tools
-// and function tools.
+// and function tools. Deferred function tools carry defer_loading, and
+// Google's tool_search goes last; it is neither kind, so tool choice treats
+// a request with it like one without.
 func (wire interactionsCodec) encodeTools(
 	definitions []tool.Definition,
 ) ([]any, bool, bool, error) {
@@ -245,13 +247,20 @@ func (wire interactionsCodec) encodeTools(
 		if schema := bytes.TrimSpace(d.Schema); len(schema) == 0 || schema[0] != '{' {
 			return nil, false, false, wire.unsupported("tool %q requires an object schema", d.Name)
 		}
-		tools = append(tools, map[string]any{
+		function := map[string]any{
 			"type":        "function",
 			"name":        d.Name,
 			"description": d.Description,
 			"parameters":  json.RawMessage(d.Schema),
-		})
+		}
+		if d.DeferLoading {
+			deferredFunction(function, d)
+		}
+		tools = append(tools, function)
 		functions = true
+	}
+	if search := searchTool(definitions); search != nil {
+		tools = append(tools, search)
 	}
 	return tools, providerTools, functions, nil
 }

@@ -153,7 +153,9 @@ step sent back as Google returned it. Interactions has no temperature or
 reasoning token budget, so temperature is omitted and a budget becomes a
 thinking level, each recorded as an adjustment. Native `OutputSchema` is
 refused, as on generateContent. The default endpoint is the beta (`/v1beta`)
-route, which tool retrieval needs; set `Endpoint` for `/v1`.
+route, which Google's tool search needs
+([deferred tools](tools.md#deferred-tools-and-tool-search)); set `Endpoint`
+for `/v1`.
 
 On Vertex AI, set `Vertex: true` with `Project` (or `GOOGLE_CLOUD_PROJECT`).
 The client sends an Application Default Credentials token, as `gemini.New`

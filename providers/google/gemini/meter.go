@@ -185,9 +185,11 @@ func present(raw json.RawMessage) bool {
 //   - Each url_context_result entry is one MeterURLContext.
 //   - Each code_execution_call is one MeterCodeExecution.
 //   - A response with a file_search_call is one MeterFileSearch.
-//   - Any other server-run <name>_call, such as google_maps_call or
-//     tool_search_call, counts one llm.UnrecognizedMeter(type), so it shows
-//     as unpriced, not free, until it is priced.
+//   - A tool_search_call counts nothing: Google bills its prompt as input
+//     tokens (usage.total_tool_use_tokens).
+//   - Any other server-run <name>_call, such as google_maps_call, counts
+//     one llm.UnrecognizedMeter(type), so it shows as unpriced, not free,
+//     until it is priced.
 func stepMeters(raw json.RawMessage, counts map[string]int) {
 	var step struct {
 		Type      string `json:"type"`
@@ -221,6 +223,9 @@ func stepMeters(raw json.RawMessage, counts map[string]int) {
 	case "file_search_call":
 		counts[llm.MeterFileSearch] = 1
 	case "function_call":
+	case "tool_search_call":
+		// No separate charge: its prompt is total_tool_use_tokens, billed
+		// as input (https://ai.google.dev/gemini-api/docs/tool-retrieval#pricing).
 	default:
 		if strings.HasSuffix(step.Type, "_call") {
 			counts[llm.UnrecognizedMeter(step.Type)]++

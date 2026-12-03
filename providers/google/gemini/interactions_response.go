@@ -13,6 +13,7 @@ import (
 	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/internal/providercontent"
 	"github.com/deepnoodle-ai/dashi/internal/providerhttp"
+	"github.com/deepnoodle-ai/dashi/internal/toolsearch"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/tool"
 )
@@ -302,8 +303,8 @@ func (wire interactionsCodec) decodeStep(raw json.RawMessage, index int, partial
 	return opaque, nil
 }
 
-// decodeToolUse decodes any server-run tool call step: Google's own tools
-// and steps Dashi does not name yet, such as tool_search_call.
+// decodeToolUse decodes any server-run tool call step: Google's own tools,
+// tool_search_call (named tool_search), and steps Dashi does not name yet.
 func (wire interactionsCodec) decodeToolUse(raw json.RawMessage, replay *llm.Opaque) []llm.Content {
 	var step struct {
 		ID         string          `json:"id"`
@@ -336,7 +337,8 @@ func (wire interactionsCodec) decodeToolUse(raw json.RawMessage, replay *llm.Opa
 }
 
 // decodeToolResult decodes any server-run tool result step. Text in its
-// result becomes output blocks.
+// result becomes output blocks; a tool_search_result names the tools it
+// loaded.
 func (wire interactionsCodec) decodeToolResult(raw json.RawMessage, replay *llm.Opaque) []llm.Content {
 	var step struct {
 		CallID  string          `json:"call_id"`
@@ -353,6 +355,9 @@ func (wire interactionsCodec) decodeToolResult(raw json.RawMessage, replay *llm.
 		Origin:  wire.origin,
 		IsError: step.IsError,
 		Output:  toolResultText(step.Result),
+	}
+	if toolsearch.ResultType(replay.Type) {
+		result.LoadedTools = loadedTools(raw)
 	}
 	if result.Validate() != nil {
 		return opaque

@@ -9,11 +9,13 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/deepnoodle-ai/dashi/internal/providercontent"
 	"github.com/deepnoodle-ai/dashi/internal/providerhttp"
 	"github.com/deepnoodle-ai/dashi/llm"
+	"github.com/deepnoodle-ai/dashi/tool"
 )
 
 // InteractionsConfig describes one Gemini API or Vertex AI destination for
@@ -173,6 +175,12 @@ func NewInteractions(config InteractionsConfig) (*InteractionsClient, error) {
 		public,
 		"GEMINI_API_KEY or GOOGLE_API_KEY",
 	)
+	// Google documents its tool search for the Gemini API only. Without
+	// CanDefer, Vertex sends every tool in full and ModelInfo reports no
+	// tool search, for catalog and configured models alike.
+	if !config.Vertex {
+		client.CanDefer = canDeferInteractions
+	}
 	p := &InteractionsClient{client: client, location: location}
 	if config.Vertex && config.Client == nil {
 		p.auth = newVertexAuth()
@@ -244,7 +252,9 @@ func (*InteractionsClient) API() string {
 
 // ModelInfo returns an independent snapshot; false means the model is
 // unknown. Configured knowledge wins; otherwise the catalog supplies
-// documented facts for the default endpoint.
+// documented facts for the default endpoint. On Vertex, tool search is
+// reported unsupported whatever the knowledge says, so the runner uses
+// Dashi's search there.
 func (p *InteractionsClient) ModelInfo(model string) (llm.ModelInfo, bool) {
 	return p.client.ModelInfo(model)
 }
@@ -276,7 +286,19 @@ func (p *InteractionsClient) Prepare(
 		return llm.Request{}, wire.unsupported("parallel tool setting; remove ParallelTools")
 	}
 	requested := input
-	input, changes, err := providercontent.Adapt(input, wire.origin)
+	// Function tools the model can load go deferred behind Google's
+	// tool_search; with none left deferred the request offers no search,
+	// and replayed searches drop under the shared rule.
+	input = p.client.FitDeferLoading(input)
+	var searchName string
+	if slices.ContainsFunc(input.Tools, func(d tool.Definition) bool { return d.DeferLoading }) {
+		searchName = toolSearchTool
+	}
+	input, changes, err := providercontent.Adapt(
+		input,
+		wire.origin,
+		providercontent.AdaptOptions{ToolSearchTool: searchName},
+	)
 	if err != nil {
 		return llm.Request{}, err
 	}
