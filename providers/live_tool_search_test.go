@@ -128,7 +128,7 @@ func TestLiveAnthropicToolSearch(t *testing.T) {
 		}
 		for _, c := range starts[0].Result.Message.Content {
 			if c.ProviderToolUse != nil {
-				t.Skip("the model searched first; the direct-call path was not exercised")
+				t.Fatal("the model searched first; the direct-call path was not exercised")
 			}
 		}
 		if !slices.Contains(starts[1].LoadedTools, "get_weather") {
