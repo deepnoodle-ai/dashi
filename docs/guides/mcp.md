@@ -142,9 +142,13 @@ server themselves: the provider connects and runs each call.
 deepwiki, err := gemini.NewMCPTool(gemini.MCPToolOptions{
     Name:         "deepwiki", // lowercase snake_case
     URL:          "https://mcp.deepwiki.com/mcp",
-    AllowedTools: []string{"ask_question"},
+    AllowedTools: []string{"ask_wiki_question"},
 })
 ```
+
+On Gemini, a deferred server's tools load under server-prefixed names,
+such as `deepwiki:ask_wiki_question`; a search for the bare name finds
+nothing.
 
 Use these when the server is public and needs no token. Use this package
 when the server is private, needs authentication, or runs locally, or when

@@ -6,6 +6,8 @@ import (
 	"cmp"
 	"context"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/deepnoodle-ai/dashi"
@@ -154,7 +156,9 @@ func TestLiveInteractionsMCPToolSearch(t *testing.T) {
 		}
 		return out
 	}
-	check := func(out dashi.RunResult) {
+	// check logs a Turn and returns how many provider searches loaded a
+	// deepwiki tool.
+	check := func(out dashi.RunResult) int {
 		t.Helper()
 		var searches, mcpCalls int
 		for _, s := range out.Turn.Steps {
@@ -174,7 +178,9 @@ func TestLiveInteractionsMCPToolSearch(t *testing.T) {
 						raw = string(c.Replay.Raw)
 					}
 					t.Logf("result: type=%s loaded=%v error=%t raw=%.600s", r.Type, r.LoadedTools, r.IsError, raw)
-					if len(r.LoadedTools) > 0 {
+					if slices.ContainsFunc(r.LoadedTools, func(name string) bool {
+						return strings.HasPrefix(name, "deepwiki:")
+					}) {
 						searches++
 					}
 				}
@@ -189,9 +195,13 @@ func TestLiveInteractionsMCPToolSearch(t *testing.T) {
 		if mcpCalls == 0 || answer == "" {
 			t.Fatalf("searches=%d mcp calls=%d answer=%q", searches, mcpCalls, answer)
 		}
+		return searches
 	}
 	first := run(nil, "Search your tools for one that answers questions about GitHub repositories, then use it: in one sentence, what is golang/go?")
-	check(first)
+	// A server sent in full by mistake would be called without a search.
+	if check(first) == 0 {
+		t.Fatal("first Turn: no provider search loaded a deepwiki tool")
+	}
 	if s := modelStarts(first.Turn); s[0].ToolSearch != dashi.ToolSearchModeProvider {
 		t.Fatalf("first call mode %q", s[0].ToolSearch)
 	}

@@ -106,8 +106,9 @@ dropped with an `omit_provider_tool_activity` change, and its loaded tools
 go in full. Agent turns always drop; a direct `llm` caller needs
 `ProviderToolOmit`, or Prepare fails on a search that loaded a tool the
 request does not offer. Beside a deferred MCP connector (Anthropic's or
-Gemini's), a loaded tool the call does not list is taken as the connector's, unless the history shows
-it is a function tool (a loaded-tools message or a tool call names it).
+Gemini's), a loaded tool the call does not list is taken as the
+connector's, unless the history shows it is a function tool (a
+loaded-tools message or a tool call names it).
 So a direct caller with a deferred connector that removes a loaded
 function tool must add `llm.LoadedToolsMessage` naming its loaded function
 tools; Prepare then fails, or the search drops with `ProviderToolOmit`.

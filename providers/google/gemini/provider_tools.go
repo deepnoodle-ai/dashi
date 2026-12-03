@@ -94,9 +94,11 @@ type MCPToolOptions struct {
 
 // NewMCPTool lets the model call the tools of a remote MCP server; Google
 // connects to the server and runs each call. It works only on
-// NewInteractions on the Gemini API, sends no authentication, and is never
-// deferred behind tool search: a deferred copy goes in full with a warning.
-// No Dashi hook sees the calls before Google runs them: list only
+// NewInteractions on the Gemini API and sends no authentication. With
+// tool.Definition.DeferLoading set, the server's tools wait behind
+// Google's tool search until the model loads them; where tool search is
+// unavailable (Vertex AI, or a model without it) the server goes in full
+// with a warning. No Dashi hook sees the calls before Google runs them: list only
 // read-only tools in AllowedTools, or use Dashi's mcp package to approve
 // each call.
 func NewMCPTool(options MCPToolOptions) (tool.Tool, error) {
