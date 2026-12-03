@@ -146,8 +146,8 @@ server's tools form a namespace named after the configured server
 any namespace, and an empty name removes it. A name may use letters,
 digits, `_`, and `-`, up to 64 characters; Dashi replaces any other
 character with `_` and cuts longer names. Tools that share a name form
-one namespace; if their descriptions differ, the first wins and the call
-records a `namespace_merged` warning. An empty description becomes an
+one namespace; if their descriptions differ, the first wins and an OpenAI
+call records a `namespace_merged` warning. An empty description becomes an
 automatic one: `name: short description` for each tool, joined by `; `,
 cut at 500 characters with `and N more.` Only deferred tools are grouped,
 and a call whose tool choice is not `auto` sends none. A namespace named

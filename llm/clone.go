@@ -93,6 +93,7 @@ func (s RequestSnapshot) clone() RequestSnapshot {
 	}
 	s.Unverified = slices.Clone(s.Unverified)
 	s.DeferLoadingIgnoredTools = slices.Clone(s.DeferLoadingIgnoredTools)
+	s.MergedNamespaces = slices.Clone(s.MergedNamespaces)
 	return s
 }
 

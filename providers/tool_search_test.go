@@ -324,8 +324,14 @@ func TestDeferLoadingIgnoredForDirectCallers(t *testing.T) {
 // openAISearchClient is a Responses client at endpoint whose model
 // "fixture" has OpenAI's tool search.
 func openAISearchClient(t *testing.T, endpoint string) *responses.Client {
+	return responsesSearchClient(t, "openai", endpoint)
+}
+
+// responsesSearchClient is a Responses client for provider whose model
+// "fixture" supports provider tool search.
+func responsesSearchClient(t *testing.T, provider, endpoint string) *responses.Client {
 	return newResponses(t, responses.Config{
-		Provider: "openai", APIKey: "test", Endpoint: endpoint,
+		Provider: provider, APIKey: "test", Endpoint: endpoint,
 		Models: map[string]llm.ModelInfo{"fixture": {
 			Capabilities: llm.Capabilities{Features: map[llm.Feature]llm.Support{
 				llm.FeatureText: llm.SupportSupported, llm.FeatureTools: llm.SupportSupported,

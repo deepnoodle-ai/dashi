@@ -195,12 +195,13 @@ func (p *Client) Prepare(
 	// Tools that cannot be deferred go in full; a deferred tool left
 	// means the request offers OpenAI's hosted tool search.
 	r = p.client.FitDeferLoading(r)
-	// Deferred tools with a namespace go inside it; the runner has already
-	// settled names and descriptions, which a direct caller gets here.
+	// Deferred tools with a namespace go inside it, with names and
+	// descriptions settled here; the snapshot names merged namespaces.
 	// Only OpenAI gets namespaces until a live call passes on another
 	// provider that shares this adapter (Meta): there they go flat.
+	var merged []string
 	if wire.origin.Provider == "openai" {
-		r.Tools, _ = toolsearch.Namespaces(r.Tools)
+		r.Tools, merged = toolsearch.Namespaces(r.Tools)
 	} else {
 		r.Tools = withoutNamespaces(r.Tools)
 	}
@@ -411,7 +412,13 @@ func (p *Client) Prepare(
 		}
 	}
 	body["input"] = input
-	return p.client.Prepare(requested, r, body, adjustments, changes)
+	req, err := p.client.Prepare(requested, r, body, adjustments, changes)
+	if err != nil || len(merged) == 0 {
+		return req, err
+	}
+	snapshot := req.Snapshot()
+	snapshot.MergedNamespaces = merged
+	return llm.NewRequest(snapshot)
 }
 
 // maxCacheKey is the longest prompt_cache_key OpenAI accepts.

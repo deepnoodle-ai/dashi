@@ -41,10 +41,10 @@ func namespaceTools(t *testing.T) tool.Toolset {
 	)
 }
 
-// In provider mode the wire copies carry each namespace's final name and
-// description; the fact keeps the toolset's definitions; two descriptions
-// for one name give one namespace_merged warning per call.
-func TestProviderModeSettlesNamespaces(t *testing.T) {
+// In provider mode the root passes namespaces to the adapter as the
+// toolset gave them; the adapter settles them and reports merged ones, so
+// a client that reports none gives no namespace_merged warning.
+func TestProviderModeLeavesNamespacesToAdapter(t *testing.T) {
 	client := searchClient{dashitest.NewClient(
 		dashitest.CallTool("c1", "refund", `{"id":"A1"}`),
 		dashitest.Reply("done"),
@@ -53,42 +53,28 @@ func TestProviderModeSettlesNamespaces(t *testing.T) {
 	if out.Stop.Kind != dashi.StopCompleted {
 		t.Fatalf("stop %+v", out.Stop)
 	}
-	in := client.Inputs()[0]
 	got := map[string]tool.Namespace{}
-	for _, d := range in.Tools {
+	for _, d := range client.Inputs()[0].Tools {
 		got[d.Name] = d.Namespace
 	}
 	want := map[string]tool.Namespace{
-		"lookup":      {},
+		"lookup":      {Name: "crm", Description: "Accounts."},
 		"refund":      {Name: "crm", Description: "Customer records."},
-		"get_order":   {Name: "crm", Description: "Customer records."},
-		"get_weather": {Name: "weather", Description: "get_weather: Current weather for a city; get_rain: Chance of rain."},
-		"get_rain":    {Name: "weather", Description: "get_weather: Current weather for a city; get_rain: Chance of rain."},
+		"get_order":   {Name: "crm", Description: "Orders and refunds."},
+		"get_weather": {Name: "weather"},
+		"get_rain":    {Name: "weather"},
 	}
 	for name, ns := range want {
 		if got[name] != ns {
-			t.Errorf("%s: wire namespace %+v, want %+v", name, got[name], ns)
+			t.Errorf("%s: input namespace %+v, want %+v", name, got[name], ns)
 		}
 	}
-	start := modelStarts(out.Turn)[0]
-	for _, d := range start.Tools {
-		if d.Name == "get_order" && d.Namespace.Description != "Orders and refunds." {
-			t.Fatalf("fact namespace %+v", d.Namespace)
-		}
-	}
-	var merged int
 	for _, s := range out.Turn.Steps {
 		for _, w := range s.Warnings {
 			if w.Code == dashi.WarningNamespaceMerged {
-				merged++
-				if s.Kind != dashi.StepModelCallStarted || !strings.HasSuffix(w.Message, ": crm") {
-					t.Fatalf("warning on %s: %q", s.Kind, w.Message)
-				}
+				t.Fatalf("warning on %s: %q", s.Kind, w.Message)
 			}
 		}
-	}
-	if merged != 2 {
-		t.Fatalf("%d namespace_merged warnings, want one per call", merged)
 	}
 	if _, err := out.Turn.View(); err != nil {
 		t.Fatalf("replay: %v", err)

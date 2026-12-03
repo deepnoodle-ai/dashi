@@ -271,6 +271,9 @@ func (r *runtime) modelPurpose(s *replayState, purpose ModelPurpose, plan *Conte
 	if names := snapshot.DeferLoadingIgnoredTools; len(names) > 0 {
 		budgetWarnings = append(budgetWarnings, deferLoadingIgnored(names))
 	}
+	if names := snapshot.MergedNamespaces; len(names) > 0 {
+		budgetWarnings = append(budgetWarnings, namespaceMerged(names))
+	}
 	if r.activeMediaEstimateUnavailable(s, snapshot.Input) {
 		// Content preparation and provider acceptance govern this candidate.
 		// The budget check before sending still uses the unchanged,

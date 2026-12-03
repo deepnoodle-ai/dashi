@@ -203,3 +203,54 @@ func TestAnthropicIgnoresNamespaces(t *testing.T) {
 		t.Fatalf("flat %s\ngrouped %s", flat, grouped)
 	}
 }
+
+// One namespace name with two descriptions gives a namespace_merged
+// warning only on OpenAI, the one destination that sends namespaces; Meta
+// sends them flat and Anthropic ignores them.
+func TestNamespaceMergedOnlyWhereSent(t *testing.T) {
+	server := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "messages") {
+			io.WriteString(w, messagesOK)
+		} else {
+			io.WriteString(w, responsesOK)
+		}
+	})
+	var ran []string
+	tools := tool.Join(
+		namespacedTools(t, &ran),
+		tool.DeferLoading(tool.List{tool.MustFunc("get_rain", "Chance of rain.",
+			func(context.Context, tool.Call, struct{}) (tool.Outcome, error) { return tool.Succeeded("ok"), nil },
+		)}, tool.WithNamespace("weather", "Rain alerts.")),
+	)
+	for _, tt := range []struct {
+		name   string
+		client llm.Client
+		want   int
+	}{
+		{"openai", openAISearchClient(t, server.URL+"/v1/responses"), 1},
+		{"meta", responsesSearchClient(t, "meta", server.URL+"/v1/responses"), 0},
+		{"anthropic", anthropicSearchClient(t, server.URL+"/v1/messages"), 0},
+	} {
+		out, err := (&dashi.Runner{Client: tt.client, Tools: tools}).Run(t.Context(), dashi.Turn{}, dashi.Start{
+			Agent: dashi.Agent{Model: "fixture"},
+			Input: []llm.Message{llm.UserMessage(llm.Text("hi"))},
+		})
+		if err != nil || out.Stop.Kind != dashi.StopCompleted {
+			t.Fatalf("%s: stop=%+v err=%v", tt.name, out.Stop, err)
+		}
+		var got int
+		for _, s := range out.Turn.Steps {
+			for _, w := range s.Warnings {
+				if w.Code == dashi.WarningNamespaceMerged {
+					got++
+					if s.Kind != dashi.StepModelCallStarted || !strings.HasSuffix(w.Message, ": weather") {
+						t.Fatalf("%s: warning on %s: %q", tt.name, s.Kind, w.Message)
+					}
+				}
+			}
+		}
+		if got != tt.want {
+			t.Fatalf("%s: %d namespace_merged warnings, want %d", tt.name, got, tt.want)
+		}
+	}
+}
