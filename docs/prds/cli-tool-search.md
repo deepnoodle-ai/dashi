@@ -1,7 +1,7 @@
 # Use many MCP tools in the terminal without a large prompt
 
 Status: Approved\
-Issue: #418  PRD PR: in the implementation PR  Updated: 2026-12-03\
+Issue: #418  PRD PR: #447 (with the implementation)  Implementation PR: #447  Updated: 2026-12-03\
 Library PRD: [`tool-search.md`](tool-search.md)
 
 ## Problem
