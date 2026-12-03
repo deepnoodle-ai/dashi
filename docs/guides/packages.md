@@ -102,8 +102,9 @@ custom endpoint elsewhere needs a `Client`. Audio is on by default; `media.Video
 video. The `veo-3.1-fast-generate-001` model info allows 4k, but Google's
 model page omits it and nobody has tested it.
 
-`speech` still defines values and capabilities; speech stream transports await
-adapter qualification.
+`speech` defines values and capabilities, batch recognition and synthesis, and
+streaming recognition (`speech.Listener`). OpenAI implements all three; see
+[batch speech](batch-speech.md) and [streaming speech](streaming-speech.md).
 
 See [media implementation](../../design/media-provider-implementation.md) for
 supported routes and current limits.

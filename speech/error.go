@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// ErrorCategory identifies which part of a batch speech call failed.
+// ErrorCategory identifies which part of a speech call or session failed.
 type ErrorCategory string
 
 const (

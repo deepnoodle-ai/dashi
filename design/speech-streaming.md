@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft, 2026-12-03 |
+| Status | Implemented, 2026-12-03 |
 | Roadmap | [Item 8, speech transport](remaining-work.md): "streaming" |
 | Consumers | Mobius Developer dictation, own-key route (`mobius-developer` `docs/design/dictation.md`); Mobius Cloud dictation relay (`mobius-cloud` `docs/design/desktop-dictation.md`) |
 
@@ -157,6 +157,11 @@ session:
   answers `input_audio_buffer_commit_empty`, the adapter ignores that one
   error after `Finish`. It then waits for every committed utterance to be
   final, with a 15 s cap (`ErrorProvider` past it).
+  After the commit it sends `input_audio_buffer.clear`. OpenAI handles client
+  messages in order, so `input_audio_buffer.cleared` arrives after every
+  `committed` event the audio and the commit cause, and tells the adapter it
+  has seen the last utterance. The buffer is empty by then, so the clear
+  discards nothing.
 - **Wire shape.** OpenAI has changed the session message shapes before.
   The adapter lands with fixtures written from OpenAI's documented event
   shapes, so the live probe does not gate the merge. The opt-in live probe

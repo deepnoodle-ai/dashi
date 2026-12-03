@@ -2,8 +2,8 @@
 
 The `speech` package describes recognition and synthesis. The first batch
 transport is `providers/openai/speech` at OpenAI's public API endpoint. It
-supports one exact model for each operation; other providers and streaming
-speech need their own adapters. A runnable example is in
+supports one exact model for each operation; other providers need their own
+adapters. For live audio, see [streaming speech](streaming-speech.md). A runnable example is in
 `examples/batch_speech`; running it makes two billable calls.
 
 ```go

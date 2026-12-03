@@ -11,6 +11,10 @@ Task-oriented guides for building with Dashi. To build an agent, start with
   busy turns, and carrying the agent forward.
 - [Packages](packages.md): the foundation packages, dependency direction, and
   media and speech client status.
+- [Batch speech](batch-speech.md): transcribing a recording and synthesizing
+  speech with OpenAI.
+- [Streaming speech](streaming-speech.md): live transcription from audio
+  frames with `speech.Listener`.
 - [Model calls](model-calls.md): preparing, sending, and streaming one model
   call, with validation, replay, tools, and cost.
 - [Prompt caching](prompt-caching.md): caching by default, cache lifetimes and
