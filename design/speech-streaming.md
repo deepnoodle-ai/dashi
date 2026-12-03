@@ -79,10 +79,16 @@ Rules every `Listener` keeps:
   segment, delivers every outstanding final, sends one `usage` event, then
   `done`. After `done`, `Receive` returns `io.EOF`. A consumer that needs
   the whole text joins the finals.
-- **Bounded sending.** `Send` takes one frame in `Format`, at most
-  `MaxListenFrameBytes` (64 KiB). It queues at most 1 s of audio and blocks
-  while the queue is full, until `ctx` ends. `Send` and `Receive` may run on
-  different goroutines. `Send` is not called concurrently with itself.
+- **Bounded sending.** `Send` takes one frame in `Format`: 1 to
+  `MaxListenFrameBytes` (64 KiB) bytes, a whole number of samples (an even
+  length for PCM16 mono). `Send` refuses any other frame with
+  `ErrorInvalidRequest` before it queues anything, and the session goes on.
+  `Send` blocks only while the queue already holds 1 s of audio or more,
+  until there is room or `ctx` ends. A frame that takes the queue past 1 s
+  is accepted, so a 64 KiB frame (about 1.4 s at 24 kHz) never blocks
+  forever. The queue holds at most 1 s plus one frame. `Send` and `Receive`
+  may run on different goroutines. `Send` is not called concurrently with
+  itself.
 - **Errors.** Failures are `*speech.Error` with the existing categories.
   Validation fails before dialing (`ErrorInvalidRequest`,
   `ErrorUnsupported`). A failed connect, a dropped socket or a provider
@@ -172,6 +178,10 @@ session:
 5. A dropped connection makes `Receive` return `ErrorTransport`, and the
    next `Send` returns the same error. `Close` twice is fine.
 6. `Send` blocks once 1 s of audio is queued and returns when `ctx` ends.
+   A 50,000-byte frame sent into an empty queue is accepted at once. An
+   odd-length frame, an empty frame and a frame over 64 KiB return
+   `ErrorInvalidRequest`, nothing reaches the fake connection, and the next
+   valid frame is sent.
 7. `usage.AudioSeconds` equals the bytes sent divided by 48,000 (24 kHz
    PCM16 mono).
 8. An opt-in live probe streams a 3-second WAV to both models and records
