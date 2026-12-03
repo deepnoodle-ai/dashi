@@ -1,7 +1,7 @@
 # Offer many tools without sending every definition on every call
 
 Status: Draft\
-PRD PR: #423  Implementation PR: #427 (part 1)  Updated: 2026-12-02\
+PRD PR: #423  Implementation PR: #427 (part 1)  Namespaces: #419  Updated: 2026-12-02\
 Spec: [`docs/design/tool-search.md`](../design/tool-search.md)
 
 ## Problem
@@ -12,14 +12,15 @@ fills the context window, and worsens tool choice. The workarounds
 (`Hide`, a custom `tool.Toolset`) reset the prompt cache. Five providers
 offer their own tool search, each with its own wire format.
 
-Provider search is free; loaded
-definitions bill as input after the cached prefix, so the cache
-survives. Dashi decodes Anthropic's search result as unknown content,
-which blocks handoff. Pydantic AI has the model we want: one flag,
-provider search where it exists, a local search tool elsewhere. Other
-libraries' issues show what to avoid: loaded tools lost after compaction
-or resume, bad search blocks failing later requests, edited replays,
-re-sorted tools, and calls to unloaded tools ending the run.
+Provider search is free; loaded definitions bill as input after the
+cached prefix, so the cache survives. Pydantic AI has the model we want:
+one flag, provider search where it exists, a local search tool
+elsewhere. Other libraries' issues show what to avoid: loaded tools lost
+after compaction or resume, bad search blocks failing later requests,
+edited replays, re-sorted tools, and calls to unloaded tools ending the
+run. On OpenAI a deferred function still shows its name and description:
+in one live run, 30 short tools cost 1,050 input tokens in full, 1,245
+deferred, and 439 in three namespaces.
 
 **Users.** Primary: a Go developer with many tools, who needs the model
 accurate and the prompt small and cacheable on any provider. Secondary: a
@@ -35,6 +36,12 @@ host that stores, replays, and bills turns.
   needs, run by the provider where it can and by Dashi elsewhere.
 - **Loaded tool:** a deferred tool whose full definition the model has
   received; it stays loaded for the rest of the conversation.
+- **Namespace** (OpenAI's term): a named, described group of deferred
+  tools. Where the provider supports namespaces, the model sees only the
+  group's name and description until it loads tools from it. An MCP
+  server's tools form one, named after the configured server; other
+  tools join one only through `tool.WithNamespace`, which also replaces
+  a server's. Tools given one namespace name form one namespace.
 
 ## Per-provider behavior
 
@@ -54,11 +61,13 @@ runner := dashi.Runner{
 	Client: client,
 	Tools: tool.Join(
 		tool.List{lookupAccount, sendEmail}, // not deferred
-		tool.DeferLoading(crm),               // short descriptions only
-		tool.DeferLoading(mcpTools),          // every MCP tool
+		tool.DeferLoading(crm),               // flat: no namespace
+		tool.DeferLoading(billing, tool.WithNamespace(
+			"billing", "Invoices, payments, and refunds.")),
+		tool.DeferLoading(mcpTools),          // one namespace per server
 	),
 }
-// One tool: weather.Definition.DeferLoading = true
+// One tool: weather.Definition.DeferLoading = true (no namespace)
 // Optional Anthropic tuning; the zero value is BM25.
 client, _ := messages.New(messages.Config{
 	ToolSearchVariant: messages.ToolSearchVariantRegex,
@@ -66,7 +75,13 @@ client, _ := messages.New(messages.Config{
 ```
 
 No other setting exists. A call with at least one deferred tool offers
-tool search; a call without one sends the same bytes as today.
+tool search; a call without one sends the same bytes as today. A set
+without `WithNamespace` stays flat. An MCP server's namespace is its
+configured name, described by the server's description or instructions.
+An empty description becomes an **automatic description**: `name: short
+description` for each tool, joined by `; ` and cut at 500 characters
+with `and N more.` To split a large server, pass part of its tools
+through `tool.DeferLoading(part, tool.WithNamespace(...))`.
 
 ## Use cases
 
@@ -123,6 +138,23 @@ tool search; a call without one sends the same bytes as today.
 - [ ] The history replays to the same provider without a 400, every
       provider search block sent back unchanged.
 
+### UC-6: Grouped deferred tools on OpenAI
+
+- [ ] 30 short tools in three `WithNamespace` groups send three
+      namespaces; `live-tests.md` logs one run of them in full, flat
+      deferred, and grouped (probe: 1,050, 1,245, 439 input tokens).
+- [ ] The model loads `crm_refund` and calls it with `namespace: "crm"`;
+      Dashi binds it by name; `LoadedTools` is `["crm_refund"]`.
+- [ ] From the automatic description of an unclearly named server, the
+      model picks the right tool ("money back": `issue_refund`).
+- [ ] Four deferred MCP servers send four namespaces; a `WithNamespace`
+      part of one is its own; a 40-tool server's loads are logged.
+- [ ] One name with two descriptions: one namespace and a
+      `namespace_merged` warning.
+- [ ] Anthropic to OpenAI and back: no 400; each call item Dashi builds
+      for a namespaced tool names its namespace.
+- [ ] Anthropic requests and `dashi_search_tools` are unchanged.
+
 ## Requirements
 
 - R-1: The loaded set is recorded, never derived from provider blocks.
@@ -146,6 +178,9 @@ tool search; a call without one sends the same bytes as today.
   `defer_loading_ignored` warning.
 - R-6: The cost estimate before a call counts deferred tools at the size
   the provider bills them, not at full definition size.
+- R-7: Tool names stay unique in a call; a namespace never changes a
+  tool's identity. A namespace affects deferred tools only, on providers
+  that support it, and never fails a call (R-5 applies).
 
 ## Interactions
 
@@ -168,16 +203,17 @@ tool search; a call without one sends the same bytes as today.
 ## Scope
 
 Required: the core concept and records, Dashi search for every provider,
-Anthropic Messages, and OpenAI Responses. Grok, Meta (#421), and Gemini
+Anthropic Messages, OpenAI Responses, and namespaces (#419). Grok, Meta (#421), and Gemini
 Interactions (#422) provider search are later stacked parts; each may
 move out without blocking the track.
 
 Not in scope:
-- Follow-ups: CLI tool search (#418); OpenAI namespaces (#419); inline
-  `tool_reference` results for Dashi search on Messages-format
+- Follow-ups: CLI tool search (#418); inline `tool_reference` results for Dashi search on Messages-format
   destinations such as Ollama (#420).
 - Automatic deferral above a tool count; a custom search function;
-  OpenAI's client-run search; removing a tool from the loaded set.
+  OpenAI's client-run search; removing a tool from the loaded set;
+  splitting a large namespace automatically; namespace names made from
+  tool-name prefixes; namespaces in Dashi search.
 - OpenRouter's `deferred_tools` protocol, Anthropic on Bedrock and
   Vertex: Dashi has no such path today.
 
@@ -209,11 +245,33 @@ Not in scope:
   mode stable and stops a search call meeting `any`, which no provider
   documents with deferred tools. Cost: that call has no cache hit.
 
+- **Namespaces only for stable names** (#419): MCP servers by configured
+  name, other sets through `WithNamespace`. Rejected: tool-name
+  prefixes with an `other_tools` fallback, which change when a set gains
+  a tool and merge unrelated sets.
+- **An MCP server is one namespace** (as Codex does). Rejected: one per
+  `DeferLoading(mcpTools)`, which merges servers.
+- **Automatic descriptions list short descriptions:** live, the model
+  chose the right tool from them (731 tokens against 439 for explicit
+  descriptions). Rejected: tool names only.
+- **One name, one namespace:** sets may share one on purpose; with
+  different descriptions the first wins, with a `namespace_merged`
+  warning. Rejected: refusing at setup, which fails a working call (R-5).
+- **No automatic split:** a search without a query loaded all 40 tools
+  of a 40-tool namespace (next call 1,702 input tokens; 1,225 for the 40
+  in full), and loads last. Docs advise under 10 tools, as OpenAI does,
+  and show the split. Rejected: chunks with unreadable names.
+- **Namespace on `tool.Definition`,** so records and replay carry it.
+  Rejected: a separate `llm.Input` list to keep in step.
+- **Dashi search is unchanged.** Rejected: one line per namespace, which
+  hides short descriptions on fallback providers.
+
 ## Success and risks
 
 Success: an agent with 100 or more deferred tools runs on Anthropic,
-OpenAI, and a Chat Completions provider with no provider-specific code,
-and input tokens per call drop by the size of the deferred schemas
-(measured on OpenAI). Risks: each Dashi search load resets the cache
-(accepted: loads are rare); Gemini Interactions is in preview, so shapes
-may change before its part.
+OpenAI, and a Chat Completions provider with no provider-specific code;
+input tokens per call drop by the deferred schemas, and on OpenAI by the
+descriptions too (measured). Risks: a search without a query loads a
+whole namespace (live: all 40 tools); each Dashi search load resets the
+cache (accepted: loads are rare); Gemini Interactions is in
+preview, so shapes may change before its part.
