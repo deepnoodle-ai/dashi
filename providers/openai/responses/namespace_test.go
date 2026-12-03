@@ -223,3 +223,24 @@ func TestBuiltCallNamesItsNamespace(t *testing.T) {
 		t.Fatalf("namespaces %q", got)
 	}
 }
+
+// Namespaces go only to OpenAI until a live namespace call passes on Meta,
+// which shares this adapter: a Meta request sends the same tools flat.
+func TestNamespacesOnlyForOpenAI(t *testing.T) {
+	client := providerSearchClient(t, "meta", llm.SupportSupported, llm.CapabilityAdjust)
+	req, _, _ := prepareSearch(t, client, llm.Input{Tools: namespaceTools()})
+	var body struct {
+		Tools []wireNamespace `json:"tools"`
+	}
+	if err := json.Unmarshal(req.Body(), &body); err != nil {
+		t.Fatal(err)
+	}
+	want := "shop_hours get_weather(deferred) get_forecast(deferred) get_uv_index(deferred) " +
+		"get_order(deferred) refund_order(deferred) tool_search"
+	if got := namespaceShape(body.Tools); got != want {
+		t.Fatalf("tools %s, want %s", got, want)
+	}
+	if strings.Contains(string(req.Body()), `"namespace"`) {
+		t.Fatalf("Meta body names a namespace: %s", req.Body())
+	}
+}

@@ -36,6 +36,13 @@ func searchTools(deferred ...string) []tool.Definition {
 // "fixture" has the given tool search support ("" leaves it unknown).
 func searchClient(t *testing.T, support llm.Support, policy llm.CapabilityPolicy) *Client {
 	t.Helper()
+	return providerSearchClient(t, "openai", support, policy)
+}
+
+// providerSearchClient is searchClient for another provider that shares
+// this adapter, such as "meta".
+func providerSearchClient(t *testing.T, provider string, support llm.Support, policy llm.CapabilityPolicy) *Client {
+	t.Helper()
 	const endpoint = "https://fixture.test/v1/responses"
 	features := map[llm.Feature]llm.Support{
 		llm.FeatureText: llm.SupportSupported, llm.FeatureTools: llm.SupportSupported,
@@ -46,7 +53,7 @@ func searchClient(t *testing.T, support llm.Support, policy llm.CapabilityPolicy
 		features[llm.FeatureToolSearch] = support
 	}
 	client, err := New(Config{
-		Provider: "openai", APIKey: "test", Endpoint: endpoint, CapabilityPolicy: policy,
+		Provider: provider, APIKey: "test", Endpoint: endpoint, CapabilityPolicy: policy,
 		Models: map[string]llm.ModelInfo{"fixture": {
 			Capabilities: llm.Capabilities{Features: features},
 			Evidence: llm.ModelEvidence{

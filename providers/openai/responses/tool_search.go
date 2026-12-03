@@ -131,3 +131,16 @@ func (wire codec) decodeToolSearchOutput(
 	}
 	return []llm.Content{{Kind: llm.ContentProviderToolResult, ProviderToolResult: &result, Replay: replay}}, nil
 }
+
+// withoutNamespaces returns defs with every namespace removed, copying
+// only when one is set.
+func withoutNamespaces(defs []tool.Definition) []tool.Definition {
+	if !slices.ContainsFunc(defs, func(d tool.Definition) bool { return d.Namespace != (tool.Namespace{}) }) {
+		return defs
+	}
+	defs = slices.Clone(defs)
+	for i := range defs {
+		defs[i].Namespace = tool.Namespace{}
+	}
+	return defs
+}

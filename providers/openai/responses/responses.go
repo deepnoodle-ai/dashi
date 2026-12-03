@@ -197,7 +197,13 @@ func (p *Client) Prepare(
 	r = p.client.FitDeferLoading(r)
 	// Deferred tools with a namespace go inside it; the runner has already
 	// settled names and descriptions, which a direct caller gets here.
-	r.Tools, _ = toolsearch.Namespaces(r.Tools)
+	// Only OpenAI gets namespaces until a live call passes on another
+	// provider that shares this adapter (Meta): there they go flat.
+	if wire.origin.Provider == "openai" {
+		r.Tools, _ = toolsearch.Namespaces(r.Tools)
+	} else {
+		r.Tools = withoutNamespaces(r.Tools)
+	}
 	var searchTool string
 	if slices.ContainsFunc(r.Tools, deferred) {
 		searchTool = toolSearchTool
