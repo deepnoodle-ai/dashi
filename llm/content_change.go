@@ -182,7 +182,7 @@ func validateContentChanges(p RequestSnapshot) error {
 			if p.Input.ContentPolicy.UnreplayableCitations != CitationOmit ||
 				!citationsUnreplayable(c, p.Origin) {
 				return errors.New(
-					"llm: citation omission requires explicit policy and handed-off cited text",
+					"llm: citation omission requires explicit policy and text with unreplayable citations",
 				)
 			}
 		case ContentChangeConvertRole:
@@ -400,10 +400,11 @@ func toolSearchActivity(messages []Message, c Content) bool {
 	return false
 }
 
-// citationsUnreplayable reports whether c is text that moves to origin with
-// citations that cannot go with it: the text has no replay data from origin,
-// and some citation lacks origin's provenance or its raw provider data.
-// providercontent.handedOffCitations applies the same rule.
+// citationsUnreplayable reports whether c is text whose citations cannot be
+// replayed to origin: the text has no replay data from origin, and some
+// citation has another origin or, even from origin, lacks its raw provider
+// data. providercontent.citationsUnreplayable is a copy of this rule;
+// TestCitationsUnreplayableCopiesAgree keeps the two in step.
 func citationsUnreplayable(c Content, origin content.Origin) bool {
 	if c.Block == nil || c.Block.Text == nil ||
 		(c.Replay != nil && c.Replay.Origin == origin) {

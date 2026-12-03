@@ -35,9 +35,10 @@ type CitationPolicy string
 const (
 	// CitationReject preserves the strict default.
 	CitationReject CitationPolicy = ""
-	// CitationOmit permits keeping the text of a handed-off block and
-	// dropping its citations, which belong to another provider, API, model,
-	// or scope.
+	// CitationOmit permits sending a text block without its citations when
+	// they cannot be replayed to the selected destination: a citation from
+	// another provider, API, model, or scope, or one from the destination
+	// that lacks its raw provider data. The text itself is kept.
 	CitationOmit CitationPolicy = "omit"
 )
 
@@ -52,8 +53,10 @@ type ContentPolicy struct {
 	// only when its private replay cannot reach the selected destination.
 	ForeignProviderToolActivity ProviderToolActivityPolicy `json:"foreign_provider_tool_activity,omitempty"`
 
-	// UnreplayableCitations permits dropping the citations of text that
-	// moves to another destination. The text itself is kept.
+	// UnreplayableCitations permits dropping the citations of text when they
+	// cannot be replayed to the selected destination, including citations
+	// from the destination that lack raw provider data. The text itself is
+	// kept.
 	UnreplayableCitations CitationPolicy `json:"unreplayable_citations,omitempty"`
 }
 

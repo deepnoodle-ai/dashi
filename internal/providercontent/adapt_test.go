@@ -2,6 +2,7 @@ package providercontent
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/deepnoodle-ai/dashi/content"
@@ -618,7 +619,7 @@ func withVersion(c llm.Content, version uint16) llm.Content {
 	return c
 }
 
-func TestAdaptOmitsHandedOffCitations(t *testing.T) {
+func TestAdaptOmitsUnreplayableCitations(t *testing.T) {
 	source := content.Origin{Provider: "google", API: interactionsAPI, Model: "gemini", Scope: "scope"}
 	target := content.Origin{Provider: "anthropic", API: "anthropic.messages", Model: "claude", Scope: "scope"}
 	raw := `{"type":"url_citation","url":"https://example.com","start_index":0,"end_index":5}`
@@ -654,7 +655,7 @@ func TestAdaptOmitsHandedOffCitations(t *testing.T) {
 		}
 		got := out.Messages[1].Content[0]
 		if got.Block.Text.Text != "cited answer" || len(got.Block.Text.Citations) != 0 || got.Replay != nil {
-			t.Fatalf("handed-off text = %+v", got)
+			t.Fatalf("text sent to the new destination = %+v", got)
 		}
 		actions := map[llm.ContentChangeAction]bool{}
 		for _, change := range changes {
@@ -672,8 +673,12 @@ func TestAdaptOmitsHandedOffCitations(t *testing.T) {
 	})
 
 	t.Run("strict default refuses", func(t *testing.T) {
-		if _, _, err := Adapt(input(llm.CitationReject, cited(source)), target); err == nil {
-			t.Fatal("cited handoff accepted without the policy")
+		_, _, err := Adapt(input(llm.CitationReject, cited(source)), target)
+		if err == nil {
+			t.Fatal("unreplayable citations accepted without the policy")
+		}
+		if !strings.Contains(err.Error(), "ContentPolicy.UnreplayableCitations to CitationOmit") {
+			t.Fatalf("refusal does not name the fix: %v", err)
 		}
 	})
 
@@ -711,4 +716,63 @@ func TestAdaptOmitsHandedOffCitations(t *testing.T) {
 			t.Fatal("foreign citation on same-destination replay accepted")
 		}
 	})
+}
+
+// TestCitationsUnreplayableCopiesAgree runs this package's rule and llm's
+// copy, which validates the recorded omit_citations change, over the same
+// cases. If they disagree, NewRequest refuses requests that Adapt prepared.
+func TestCitationsUnreplayableCopiesAgree(t *testing.T) {
+	dest := content.Origin{Provider: "anthropic", API: "anthropic.messages", Model: "claude", Scope: "scope"}
+	otherModel := dest
+	otherModel.Model = "claude-other"
+	other := content.Origin{Provider: "google", API: interactionsAPI, Model: "gemini", Scope: "scope"}
+	raw := json.RawMessage(`{"type":"url_citation"}`)
+	cite := func(o content.Origin, raw json.RawMessage) content.Citation {
+		return content.Citation{URL: "https://example.com", Origin: o, Raw: raw}
+	}
+	text := func(replay *content.Origin, citations ...content.Citation) llm.Content {
+		c := llm.Text("cited")
+		c.Block.Text.Citations = citations
+		if replay != nil {
+			c.Replay = &llm.Opaque{Version: 1, Origin: *replay, Unit: llm.OpaqueUnitMessagePart, Type: "text", Raw: json.RawMessage(`{}`)}
+		}
+		return c
+	}
+	for _, tc := range []struct {
+		name string
+		c    llm.Content
+		want bool
+	}{
+		{"uncited text", text(nil), false},
+		{"reasoning", llm.Content{Kind: llm.ContentReasoning, Reasoning: &llm.Reasoning{Text: "r"}}, false},
+		{"destination citation with raw", text(nil, cite(dest, raw)), false},
+		{"destination citation without raw", text(nil, cite(dest, nil)), true},
+		{"caller citation", text(nil, content.Citation{URL: "https://example.com"}), true},
+		{"other provider", text(nil, cite(other, raw)), true},
+		{"other model", text(nil, cite(otherModel, raw)), true},
+		{"one bad citation of two", text(nil, cite(dest, raw), cite(other, raw)), true},
+		{"other replay", text(&other, cite(other, raw)), true},
+		{"destination replay", text(&dest, cite(other, raw)), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := citationsUnreplayable(tc.c, dest); got != tc.want {
+				t.Fatalf("providercontent rule = %v, want %v", got, tc.want)
+			}
+			// llm's copy accepts a recorded omit_citations change exactly
+			// when it finds the citations unreplayable.
+			_, err := llm.NewRequest(llm.RequestSnapshot{
+				Origin: dest,
+				Input: llm.Input{
+					Model:         dest.Model,
+					ContentPolicy: llm.ContentPolicy{UnreplayableCitations: llm.CitationOmit},
+					Messages:      []llm.Message{llm.AssistantMessage(tc.c)},
+				},
+				Body:           []byte(`{}`),
+				ContentChanges: []llm.ContentChange{{Action: llm.ContentChangeOmitCitations, Reason: "test"}},
+			})
+			if (err == nil) != tc.want {
+				t.Fatalf("llm rule accepts change = %v (%v), want %v", err == nil, err, tc.want)
+			}
+		})
+	}
 }

@@ -364,8 +364,8 @@ func TestOneHourCacheBudgetUsesTheOneHourRate(t *testing.T) {
 // and provider tool work from the first model cannot be replayed to the
 // second, so the second call omits them and records each omission.
 func TestNextTurnSwitchesProviderAfterReasoningModel(t *testing.T) {
-	// The first conversation reasons, calls a local tool, and searches the
-	// web.
+	// The first conversation reasons, calls a local tool, searches the web,
+	// and answers with cited text.
 	openAI := &wire{replies: []string{
 		`{"id":"resp_1","object":"response","status":"completed","model":"gpt-5.5","output":[` +
 			`{"id":"rs_1","type":"reasoning","content":[],"encrypted_content":"gAAA","summary":[]},` +
@@ -374,7 +374,7 @@ func TestNextTurnSwitchesProviderAfterReasoningModel(t *testing.T) {
 		`{"id":"resp_2","object":"response","status":"completed","model":"gpt-5.5","output":[` +
 			`{"id":"rs_2","type":"reasoning","content":[],"encrypted_content":"gBBB","summary":[]},` +
 			`{"type":"web_search_call","id":"ws_1","status":"completed","action":{"type":"search","query":"desk"}},` +
-			`{"type":"message","id":"msg_1","status":"completed","role":"assistant","content":[{"type":"output_text","text":"A desk.","annotations":[]}]}` +
+			`{"type":"message","id":"msg_1","status":"completed","role":"assistant","content":[{"type":"output_text","text":"A desk.","annotations":[{"type":"url_citation","url":"https://example.com/desk","title":"Desks","start_index":0,"end_index":7}]}]}` +
 			`],"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}}`,
 	}}
 	first, err := responses.New(responses.Config{APIKey: "test", Client: &http.Client{Transport: openAI}})
@@ -438,9 +438,11 @@ func TestNextTurnSwitchesProviderAfterReasoningModel(t *testing.T) {
 		private  []string
 		omitted  map[llm.ContentChangeAction]int
 	}{
-		{"reasoning", reasoned, []string{"gAAA", "gBBB", "ws_1"}, map[llm.ContentChangeAction]int{
+		// The cited answer keeps its text and drops its citation.
+		{"reasoning", reasoned, []string{"gAAA", "gBBB", "ws_1", "example.com/desk"}, map[llm.ContentChangeAction]int{
 			llm.ContentChangeOmitReasoning:            2,
 			llm.ContentChangeOmitProviderToolActivity: 1,
+			llm.ContentChangeOmitCitations:            1,
 		}},
 		// The approval request, its response, and the approved call.
 		{"mcp approval", approvals, []string{"mcpr_1", "mcp_1", "mcp_approval"}, map[llm.ContentChangeAction]int{

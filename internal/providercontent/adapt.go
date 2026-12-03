@@ -148,12 +148,16 @@ func Adapt(
 					name,
 				))
 			}
-			if input.ContentPolicy.UnreplayableCitations == llm.CitationOmit &&
-				handedOffCitations(*c, origin) {
+			if citationsUnreplayable(*c, origin) {
+				if input.ContentPolicy.UnreplayableCitations != llm.CitationOmit {
+					return fail(
+						"text has citations that cannot be replayed to this destination; set ContentPolicy.UnreplayableCitations to CitationOmit to send the text without them",
+					)
+				}
 				c.Block.Text.Citations = nil
 				record(
 					llm.ContentChangeOmitCitations,
-					"citations belong to another destination; the text is kept",
+					"citations cannot be replayed to this destination; the text is kept",
 				)
 			}
 			if err := checkReferences(*c, origin); err != nil {
@@ -806,13 +810,14 @@ func portableCallID(id string) bool {
 	return true
 }
 
-// handedOffCitations reports whether c is text moving to origin with
-// citations that cannot go with it: the text has no replay data from origin,
-// and some citation lacks origin's provenance or its raw provider data.
-// Text whose replay data is from origin keeps its strict citation checks,
-// since that replay would carry the citations back. llm validates the
-// recorded change with the same rule.
-func handedOffCitations(c llm.Content, origin content.Origin) bool {
+// citationsUnreplayable reports whether c is text whose citations cannot be
+// replayed to origin: the text has no replay data from origin, and some
+// citation has another origin or, even from origin, lacks its raw provider
+// data. Text whose replay data is from origin keeps its strict citation
+// checks, since that replay would carry the citations back.
+// llm.citationsUnreplayable is a copy of this rule; TestCitationsUnreplayableCopiesAgree
+// keeps the two in step.
+func citationsUnreplayable(c llm.Content, origin content.Origin) bool {
 	if c.Block == nil || c.Block.Text == nil ||
 		(c.Replay != nil && c.Replay.Origin == origin) {
 		return false
