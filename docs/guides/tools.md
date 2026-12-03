@@ -79,8 +79,37 @@ sends the same request as before.
 
 | Destination | `ToolSearch` |
 |---|---|
-| Models whose catalog entry marks `llm.FeatureToolSearch` | `provider`: the provider's own tool search (Anthropic and OpenAI in later releases) |
-| Every other destination: Chat Completions, Mistral, OpenRouter, DeepInfra, Ollama, Grok, Meta, Bedrock, Gemini | `dashi`: the `dashi_search_tools` tool |
+| Anthropic Messages: Claude 4.5 and later on the public endpoint (the catalog marks `llm.FeatureToolSearch`) | `provider`: Anthropic's tool search |
+| Every other destination: OpenAI Responses (a later release), Chat Completions, Mistral, OpenRouter, DeepInfra, Ollama, Grok, Meta, Bedrock, Gemini | `dashi`: the `dashi_search_tools` tool |
+
+On Anthropic, deferred tools go with `defer_loading`, and Dashi adds the
+search tool. The variant is a client setting; the zero value is BM25
+(natural-language queries):
+
+```go
+client, _ := messages.New(messages.Config{
+    ToolSearchVariant: messages.ToolSearchVariantRegex,
+})
+```
+
+The search shows as provider tool activity, and its result's
+`LoadedTools` load the tools. Loaded definitions arrive inside the history,
+so the cached prompt survives a load. A replayed search is kept only when
+the call offers the search tool and every tool it loaded; otherwise it is
+dropped with an `omit_provider_tool_activity` change, and its loaded tools
+go in full. Agent turns always drop; a direct `llm` caller needs
+`ProviderToolOmit`, or Prepare fails on a search that loaded a tool the
+request does not offer. Beside a deferred MCP connector, a loaded tool the
+call does not list is taken as the connector's, unless the history shows
+it is a function tool (a loaded-tools message or a tool call names it).
+So a direct caller with a deferred connector that removes a loaded
+function tool must add `llm.LoadedToolsMessage` naming its loaded function
+tools; Prepare then fails, or the search drops with `ProviderToolOmit`.
+Known limit (#434): a function tool loaded and hidden in the same Turn,
+never called, beside a connector, is still taken as the connector's. A gateway without tool search lists
+`llm.FeatureToolSearch` in `messages.Config.Unsupported`. `messages.NewMCPTool` with `DeferLoading` defers the server's
+tools through the connector's `default_config`. Other provider tools go in
+full with a warning.
 
 `dashi_search_tools` (`dashi.SearchToolsTool`) lists every deferred
 tool, loaded or not, in toolset order. It takes `query` or `names`. A query ranks deferred
@@ -111,7 +140,11 @@ keeps the set. A chat display skips messages whose content has Kind
   tools that are not deferred, the loaded tools, and a named deferred tool,
   all in full, and drops the rest with a `deferred_tools_dropped` warning.
 - A tool that cannot be deferred, such as a provider tool when Dashi runs
-  the search, is sent in full with a `defer_loading_ignored` warning.
+  the search, is sent in full with a `defer_loading_ignored` warning. A
+  direct `llm` caller finds these names in
+  `RequestSnapshot.DeferLoadingIgnoredTools`. A model whose tool search
+  support is unknown, such as one on a custom Messages endpoint, gets every
+  tool in full; add `ModelInfo` evidence to defer there.
 - The cost estimate before a call leaves out the schemas of deferred tools
   that are not loaded. Loaded definitions count as input tokens.
 

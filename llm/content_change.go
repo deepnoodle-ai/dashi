@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/deepnoodle-ai/dashi/content"
+	"github.com/deepnoodle-ai/dashi/internal/toolsearch"
 )
 
 // ContentChangeAction describes a preparation transformation, independently of
@@ -161,10 +162,16 @@ func validateContentChanges(p RequestSnapshot) error {
 				c.Replay != nil &&
 				c.Replay.Origin != p.Origin &&
 				m.Role == RoleAssistant
+			// A provider tool search from this destination is dropped
+			// when the request cannot replay it (no search tool, or a
+			// tool it loaded is not offered).
+			ownSearch := m.Role == RoleAssistant &&
+				c.Replay != nil && c.Replay.Origin == p.Origin &&
+				toolSearchActivity(p.Input.Messages, c)
 			if p.Input.ContentPolicy.ForeignProviderToolActivity != ProviderToolOmit ||
-				(!foreignResponse && !foreignOutput) {
+				(!foreignResponse && !foreignOutput && !ownSearch) {
 				return errors.New(
-					"llm: provider tool omission requires explicit policy and foreign replay",
+					"llm: provider tool omission requires explicit policy and foreign replay or provider tool search",
 				)
 			}
 		case ContentChangeConvertRole:
@@ -355,4 +362,29 @@ func portableToolID(id string) bool {
 		}
 	}
 	return true
+}
+
+// toolSearchActivity reports whether c is a provider tool search call or
+// result: a result of a search type, or a call answered by one. Search is
+// recognized by block type, never by tool name.
+func toolSearchActivity(messages []Message, c Content) bool {
+	if r := c.ProviderToolResult; r != nil {
+		return toolsearch.ResultType(r.Type)
+	}
+	u := c.ProviderToolUse
+	if u == nil {
+		return false
+	}
+	if toolsearch.UseType(u.Type) {
+		return true
+	}
+	for _, m := range messages {
+		for _, part := range m.Content {
+			if r := part.ProviderToolResult; r != nil && r.CallID == u.ID &&
+				r.Origin == u.Origin && toolsearch.ResultType(r.Type) {
+				return true
+			}
+		}
+	}
+	return false
 }

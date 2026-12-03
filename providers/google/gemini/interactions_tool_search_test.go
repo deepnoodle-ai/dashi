@@ -2,6 +2,8 @@ package gemini_test
 
 import (
 	"context"
+	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -55,5 +57,29 @@ func TestInteractionsRunsDashiToolSearch(t *testing.T) {
 	}
 	if sent := string(request.Body()); strings.Contains(sent, "refund") || strings.Contains(sent, "loaded") || !strings.Contains(sent, "thanks") || strings.Contains(sent, `"content":[]`) {
 		t.Fatalf("loaded-tools message reached the request: %s", sent)
+	}
+}
+
+// The Interactions API has no tool search of its own: a direct caller's
+// deferred tool goes out in full, and the request names it.
+func TestInteractionsSendsDeferredToolsInFull(t *testing.T) {
+	_, client := newInteractionsServer(t, 200, "text.json")
+	request, err := client.Prepare(t.Context(), llm.Input{
+		Model:    "gemini-3.1-flash-lite",
+		Messages: []llm.Message{llm.UserMessage(llm.Text("hello"))},
+		Tools: []tool.Definition{{
+			Name:         "refund",
+			Description:  "Refund an order.",
+			Schema:       json.RawMessage(`{"type":"object"}`),
+			DeferLoading: true,
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(request.Body())
+	if got := request.Snapshot().DeferLoadingIgnoredTools; !slices.Equal(got, []string{"refund"}) ||
+		!strings.Contains(body, `"refund"`) || strings.Contains(body, "defer") {
+		t.Fatalf("ignored %v body %s", got, body)
 	}
 }

@@ -23,6 +23,12 @@ type AdaptOptions struct {
 	// ReplayPlainReasoning confirms that this destination can encode
 	// caller-authored reasoning without a private replay attachment.
 	ReplayPlainReasoning bool
+
+	// ToolSearchTool is the name of the provider's own tool search tool
+	// that this request offers, as the provider's search calls carry it;
+	// empty when the request offers none. It selects which replayed search
+	// pairs from this destination are kept (see toolSearchReplay).
+	ToolSearchTool string
 }
 
 // Adapt returns owned messages and decisions at original input positions.
@@ -47,7 +53,9 @@ func Adapt(
 	if input.ContentPolicy.ForeignProviderToolActivity == llm.ProviderToolOmit {
 		omittableProviderTool = completedForeignProviderTool(input, origin)
 	}
+	droppedSearch, tools, missingSearchTool := toolSearchReplay(input, origin, capability.ToolSearchTool)
 	out := input
+	out.Tools = tools
 	out.Messages = make([]llm.Message, 0, len(input.Messages))
 	var changes []llm.ContentChange
 	omittedReasoning := false
@@ -125,6 +133,20 @@ func Adapt(
 				)
 				omittedProviderTool = true
 				continue
+			}
+			if droppedSearch[providerToolPosition{mi, ci}] {
+				record(
+					llm.ContentChangeOmitProviderToolActivity,
+					"this request does not offer the provider tool search or a tool it loaded",
+				)
+				omittedProviderTool = true
+				continue
+			}
+			if name, ok := missingSearchTool[providerToolPosition{mi, ci}]; ok {
+				return fail(fmt.Sprintf(
+					"the history has a tool search that loaded %s, which this request does not offer; set ProviderToolOmit to drop the search",
+					name,
+				))
 			}
 			if err := checkReferences(*c, origin); err != nil {
 				return fail(err.Error())

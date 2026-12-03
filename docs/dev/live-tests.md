@@ -337,3 +337,20 @@ go test -tags live ./workspace -run Live -v
 ```
 
 On 2026-09-28 the test passed with `gpt-6-luna`: two approvals, about 8 seconds.
+
+## Anthropic tool search
+
+`providers/live_tool_search_test.go` runs agent turns on `claude-haiku-5-5`
+with one tool in full and six deferred. `DASHI_LIVE_RECORD=dir` saves each
+request and response body, for fixtures:
+
+```sh
+DASHI_LIVE_TEST=1 go test -tags live ./providers -run TestLiveAnthropicToolSearch -v
+```
+
+On 2026-12-02 it passed in five calls. BM25: the model searched, the result
+loaded five tools, it called `get_weather`, and the second call read 6,928
+cached tokens. A call with tool choice `any` and the search in history sent
+the loaded tools in full, dropped the search, and got a tool call (no 400).
+Regex: a pattern search loaded `get_rate`, which the model called. The
+recorded responses are `providers/anthropic/messages/testdata/tool-search-*.json`.

@@ -22,6 +22,9 @@ const (
 	ProviderToolReject ProviderToolActivityPolicy = ""
 	// ProviderToolOmit permits recorded omission of complete, paired foreign
 	// work: a use with its result, or an approval request with its response.
+	// It also permits dropping a provider tool search pair from the same
+	// destination when the request does not offer the search tool or a tool
+	// the search loaded, which the provider would reject.
 	ProviderToolOmit ProviderToolActivityPolicy = "omit"
 )
 

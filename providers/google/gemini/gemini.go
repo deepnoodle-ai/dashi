@@ -284,6 +284,9 @@ func (p *Client) Prepare(
 	}
 	wire := codec{origin: httpClient.Origin(input.Model)}
 	requested := input
+	// generateContent has no tool search of its own: deferred tools go
+	// in full and are reported in DeferLoadingIgnoredTools.
+	input = providercontent.FitDeferLoading(input, llm.SupportUnsupported, nil)
 	input, changes, err := providercontent.Adapt(input, wire.origin)
 	if err != nil {
 		return llm.Request{}, err
@@ -453,6 +456,10 @@ func (p *Client) Prepare(
 		ModelInfo:        evidence,
 		CapabilityPolicy: p.config.CapabilityPolicy,
 		Unverified:       unverified,
+		DeferLoadingIgnoredTools: providercontent.DeferLoadingIgnored(
+			requested,
+			input,
+		),
 	})
 }
 
