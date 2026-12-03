@@ -225,6 +225,22 @@ func TestMaxCostAtRiskUsesOneHourWriteRate(t *testing.T) {
 	if _, ok := WorstCaseCost(day, p); !ok {
 		t.Fatal("a 24h route needed a one-hour rate")
 	}
+
+	// A route that sends 12 hours bounds writes at the 12-hour rate; 30
+	// minutes on the same route needs no 12-hour rate.
+	twelve := cacheRiskRequest(t, time.Hour, Durations{30 * time.Minute, 12 * time.Hour})
+	if _, ok := WorstCaseCost(twelve, p); ok {
+		t.Fatal("12-hour writes were bounded without a 12-hour rate")
+	}
+	half := cacheRiskRequest(t, 30*time.Minute, Durations{30 * time.Minute, 12 * time.Hour})
+	if cost, ok := WorstCaseCost(half, p); !ok || cost.Input != perToken(half, "1.25") {
+		t.Fatalf("30m bound = %+v, %v", cost, ok)
+	}
+	rate12 := amt("2.5")
+	p.Base.CacheWrite12h = &rate12
+	if cost, ok := WorstCaseCost(twelve, p); !ok || cost.Input != perToken(twelve, "2.5") {
+		t.Fatalf("12h bound = %+v, %v", cost, ok)
+	}
 }
 
 func TestPromptCacheStableTTL(t *testing.T) {

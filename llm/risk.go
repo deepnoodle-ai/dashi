@@ -25,7 +25,10 @@ import (
 // A call that may write one-hour cache entries (see writesOneHour) includes
 // Rates.CacheWrite1h among the input rates; without that rate it has no
 // worst case. When only PromptCache.StableTTL asks for one hour, only the
-// estimated tokens of the tools and system prompt take that rate.
+// estimated tokens of the tools and system prompt take that rate. A route
+// that sends a 12-hour lifetime for either TTL, as OpenAI from GPT-5.6 does
+// for the whole request, prices all input at Rates.CacheWrite12h; without
+// that rate it has no worst case.
 //
 // The amount rounds up to the nano: Input and Output each round up, and
 // Total rounds up the exact sum of both products once, so Total never exceeds
@@ -68,7 +71,8 @@ func WorstCaseCost(request Request, pricing Pricing) (Cost, bool) {
 //   - it offers a provider tool, whose call count is unknown before
 //     dispatch;
 //   - its prompt cache lifetime is above five minutes and a rate set it may
-//     use lacks Rates.CacheWrite1h;
+//     use lacks Rates.CacheWrite1h, or Rates.CacheWrite12h where the route
+//     sends 12 hours;
 //   - the client uses CapabilityStrict and the model does not say it
 //     accepts an output limit, so preparation sends no default allowance.
 //
@@ -152,6 +156,9 @@ func riskBound(request Request, pricing Pricing) (risk, bool) {
 	// hour when StableTTL alone asks for it, so only its tokens take the
 	// one-hour rate.
 	stableOneHour := !oneHour && writesOneHour(request, cache.StableLifetime())
+	// OpenAI sends one lifetime per request, the longer of the two TTLs, so
+	// a 12-hour lifetime covers every write.
+	twelveHours := cacheLifetime(request, cache.StableLifetime()) == 12*time.Hour
 	inputRate := max(rates.Input, rates.CacheRead, rates.CacheWrite)
 	outputRate := rates.Output
 	var oneHourRate money.Amount
@@ -164,6 +171,12 @@ func riskBound(request Request, pricing Pricing) (risk, bool) {
 				return risk{}, false
 			}
 			oneHourRate = max(oneHourRate, *set.CacheWrite1h)
+		}
+		if twelveHours {
+			if set.CacheWrite12h == nil {
+				return risk{}, false
+			}
+			inputRate = max(inputRate, *set.CacheWrite12h)
 		}
 	}
 	bound := risk{
@@ -209,13 +222,19 @@ func (r risk) addInput(sum *exactSum) {
 // OpenAI's 24 hours or 30 minutes. With no lifetimes known it assumes one
 // hour, so a bound never falls below the charge.
 func writesOneHour(request Request, ttl time.Duration) bool {
-	snapshot := request.Snapshot()
 	if ttl <= 5*time.Minute {
 		return false
 	}
-	var offered []time.Duration
-	if info := snapshot.ModelInfo; info != nil {
-		offered = info.Capabilities.CacheTTLs
+	lifetime := cacheLifetime(request, ttl)
+	return lifetime == 0 || lifetime == time.Hour
+}
+
+// cacheLifetime returns the lifetime the route sends for ttl, or zero when
+// ttl is zero or the model's lifetimes are unknown.
+func cacheLifetime(request Request, ttl time.Duration) time.Duration {
+	info := request.Snapshot().ModelInfo
+	if ttl <= 0 || info == nil {
+		return 0
 	}
-	return len(offered) == 0 || CacheLifetime(ttl, offered) == time.Hour
+	return CacheLifetime(ttl, info.Capabilities.CacheTTLs)
 }

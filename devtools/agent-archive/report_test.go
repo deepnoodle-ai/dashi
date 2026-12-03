@@ -183,7 +183,7 @@ func TestReport(t *testing.T) {
 	// an unpriced model, and a call before the report's days.
 	cx := r.session(appCodex, "c1", "", home+"/.codex/worktrees/ab12/tool", "2026-10-03T12:00:00Z", "", -1)
 	r.session(appCodex, "c0", "", home+"/git/tool", "2026-01-01T12:00:00Z", "", -1)
-	r.usage(cx, 1, "gpt-5.6", tokenCounts{Input: 250_000}, "", "2026-10-03T12:00:00Z") // $1 to $1.25
+	r.usage(cx, 1, "gpt-5.6", tokenCounts{Input: 250_000}, "", "2026-10-03T12:00:00Z") // $1.25 to $1.5625
 	r.usage(cx, 2, "codex-auto-review", tokenCounts{Input: 7}, "", "2026-10-03T12:00:00Z")
 	r.usage(cx, 3, "gpt-5.6", tokenCounts{Input: 1_000_000}, "", "2026-07-01T12:00:00Z")
 
@@ -199,10 +199,10 @@ func TestReport(t *testing.T) {
 		// writes ($8, on the 5th); the fast call makes a lower bound.
 		"claude-opus-5-5                           $100.00+       $8.00  $108.00+\n",
 		"claude-opus-5-5 (not in session files)                  $16.00    $16.00\n",
-		"gpt-5.6                                      $1.25                 $1.25\n",
+		"gpt-5.6                                      $1.56                 $1.56\n",
 		"codex-auto-review                                ?                     ?\n",
-		"Total                                     $101.25+      $24.00  $125.25+\n",
-		"--json gives the low end ($119.00 in all)",
+		"Total                                     $101.56+      $24.00  $125.56+\n",
+		"--json gives the low end ($119.25 in all)",
 		"codex-auto-review  codex  not in catalog      1      7           0            0       0\n",
 		"Claude Code's own session totals against Dashi's: 1 agree, 1 lower, 1 higher, 1 not compared\n",
 	} {
@@ -234,7 +234,7 @@ func TestReport(t *testing.T) {
 		switch {
 		case j.Name == "gpt-5.6":
 			found++
-			if j.Low == nil || *j.Low != amt("1") || *j.High != amt("1.25") || j.Amount != amt("1.25") ||
+			if j.Low == nil || *j.Low != amt("1.25") || *j.High != amt("1.5625") || j.Amount != amt("1.5625") ||
 				j.PriceUpdatedAt == "" {
 				t.Errorf("gpt-5.6: %+v", j)
 			}
@@ -265,7 +265,7 @@ func TestReport(t *testing.T) {
 		"s1       claude_code  ~/git/app   2026-10-01  $58.00–$64.00    $60.00       $0.00",
 		"s4       claude_code  ~/git/app   2026-09-29        $20.00+    $20.00",
 		// The whole session, July's long-input call too, at the high end.
-		"c1       codex        ~/git/tool  2026-10-03        $11.25+",
+		"c1       codex        ~/git/tool  2026-10-03        $14.06+",
 	} {
 		if lines[2+i] != want {
 			t.Errorf("line %d: %q, want %q\n%s", 2+i, lines[2+i], want, out)

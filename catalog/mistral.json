@@ -346,62 +346,6 @@
       }
     },
     {
-      "model": "glm-5-2",
-      "apis": [
-        "openai.completions"
-      ],
-      "lifecycle": "deprecated",
-      "note": "Deprecated 2026-09-29; Mistral scheduled retirement for 2026-10-31, but the API still served it on 2026-11-12. The replacement is zai-glm-5-3, at the same price. Documented 2026-11-12: https://docs.mistral.ai/models/overview.",
-      "qualified_at": "2026-09-27",
-      "capabilities": {
-        "features": {
-          "text": "supported",
-          "max_tokens": "supported"
-        },
-        "max_output_tokens": 128000,
-        "context_window": 1048576
-      },
-      "pricing": {
-        "currency": "USD",
-        "updated_at": "2026-09-09",
-        "reference": "https://mistral.ai/pricing/api/",
-        "base": {
-          "input": "1.4",
-          "output": "4.4",
-          "cache_read": "0.14",
-          "cache_write": "1.4"
-        }
-      }
-    },
-    {
-      "model": "zai-glm-5-2",
-      "apis": [
-        "openai.completions"
-      ],
-      "lifecycle": "deprecated",
-      "note": "Alias of glm-5-2. Deprecated 2026-09-29; Mistral scheduled retirement for 2026-10-31, but the API still served it on 2026-11-12. The replacement is zai-glm-5-3, at the same price. Documented 2026-11-12: https://docs.mistral.ai/models/overview.",
-      "qualified_at": "2026-09-27",
-      "capabilities": {
-        "features": {
-          "text": "supported",
-          "max_tokens": "supported"
-        },
-        "max_output_tokens": 128000,
-        "context_window": 1048576
-      },
-      "pricing": {
-        "currency": "USD",
-        "updated_at": "2026-09-09",
-        "reference": "https://mistral.ai/pricing/api/",
-        "base": {
-          "input": "1.4",
-          "output": "4.4",
-          "cache_read": "0.14",
-          "cache_write": "1.4"
-        }
-      }
-    },
-    {
       "model": "deepseek-v4-1-flash-1017",
       "apis": [
         "openai.completions"

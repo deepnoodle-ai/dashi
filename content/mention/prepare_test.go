@@ -80,7 +80,7 @@ func TestExpandOutputPreparesForAnthropic(t *testing.T) {
 
 	req, err := client.Prepare(
 		t.Context(),
-		prepareInput(t, "claude-sonnet-4-5"),
+		prepareInput(t, "claude-sonnet-4-6"),
 	)
 
 	if err != nil {

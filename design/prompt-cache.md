@@ -105,8 +105,11 @@ other settings. Route tables:
   offer `[5m]`. The catalog copies that list, not a version rule. A TTL of
   5m sends nothing (keeping `24h` where the account has it); 1h sends
   `"24h"`.
-- **OpenAI Responses from GPT-5.6:** `[30m]`, the provider's only value. Dashi
-  sends no `prompt_cache_options`; a TTL up to 30m is met without a field.
+- **OpenAI Responses from GPT-5.6:** `[30m, 12h]` (12h added 2026-12-03). A
+  TTL up to 30m is met without a field; a longer one sends
+  `prompt_cache_options: {"ttl": "12h"}`. OpenAI bills 12-hour writes at 2.5x
+  input, reports them as `cache_write_tokens_details.ttl_12h_tokens`, and
+  Dashi prices them at `Rates.CacheWrite12h`.
 - **Gemini, Chat Completions, and other routes:** none; any nonzero TTL is
   omitted with a warning.
 
@@ -157,7 +160,8 @@ automatic point) rather than state `prompt_cache` support.
 A nonempty `Key` (the caller's, or the session's where allowed) becomes
 `prompt_cache_key` (the wire key) on every model. A lifetime becomes
 `prompt_cache_retention` only when the sure default may fall short, which in
-practice means `"24h"` on listed models before GPT-5.6. Both fields go to
+practice means `"24h"` on listed models before GPT-5.6, and
+`prompt_cache_options.ttl` `"12h"` from GPT-5.6. All go to
 OpenAI's endpoint, or to another Responses endpoint (such as xAI's) only when
 its ModelInfo states `prompt_cache` support; otherwise `Fit` treats the
 feature as unsupported, so a lifetime is omitted with a warning and the

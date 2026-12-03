@@ -267,7 +267,7 @@ func TestMaxTokensPlainContinueEndsWithReminder(t *testing.T) {
 		reasoning *llm.ReasoningSettings
 	}{
 		{model: "claude-opus-5-5"},
-		{model: "claude-sonnet-4-5", reasoning: &llm.ReasoningSettings{BudgetTokens: 2048}},
+		{model: "claude-sonnet-4-6", reasoning: &llm.ReasoningSettings{BudgetTokens: 2048}},
 	} {
 		input := in
 		input.Model = tc.model
@@ -318,7 +318,7 @@ func TestMaxTokensContinuedHistoryPrepares(t *testing.T) {
 		reasoning *llm.ReasoningSettings
 	}{
 		{name: "anthropic", client: anthropic, model: "claude-opus-5-5"},
-		{name: "anthropic", client: anthropic, model: "claude-sonnet-4-5", reasoning: &llm.ReasoningSettings{BudgetTokens: 2048}},
+		{name: "anthropic", client: anthropic, model: "claude-sonnet-4-6", reasoning: &llm.ReasoningSettings{BudgetTokens: 2048}},
 		{name: "chat", client: chat, model: "gpt-6-luna"},
 		{name: "responses", client: resp, model: "gpt-6-luna"},
 	} {

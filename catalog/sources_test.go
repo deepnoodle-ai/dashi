@@ -68,8 +68,6 @@ const (
 		"sonnet-5-5/migration-guide"
 	anthropicToolUse = "https://platform.claude.com/docs/en/agents-and-tools/" +
 		"tool-use/overview"
-	anthropicSonnet45 = "https://platform.claude.com/docs/en/models/" +
-		"sonnet-4-5/overview"
 	anthropicHaiku45 = "https://platform.claude.com/docs/en/models/" +
 		"haiku-4-5/overview"
 	anthropicPDF = "https://platform.claude.com/docs/en/build-with-claude/" +
@@ -112,8 +110,6 @@ var (
 		"claude-sonnet-4-6",
 		"claude-opus-4-5",
 		"claude-opus-4-5-20251101",
-		"claude-sonnet-4-5",
-		"claude-sonnet-4-5-20250929",
 		"claude-haiku-4-5",
 		"claude-haiku-4-5-20251001",
 	}
@@ -136,8 +132,6 @@ var (
 		"claude-sonnet-4-6",
 		"claude-opus-4-5",
 		"claude-opus-4-5-20251101",
-		"claude-sonnet-4-5",
-		"claude-sonnet-4-5-20250929",
 		"claude-haiku-4-5",
 		"claude-haiku-4-5-20251001",
 	}
@@ -287,16 +281,6 @@ var claimSources = []claimSource{
 		feature: llm.FeatureReasoningEffort,
 		support: llm.SupportSupported,
 		efforts: []string{"low", "medium", "high"},
-	},
-	{
-		// "Default effort: Not supported".
-		url: anthropicSonnet45,
-		models: []string{
-			"claude-sonnet-4-5",
-			"claude-sonnet-4-5-20250929",
-		},
-		feature: llm.FeatureReasoningEffort,
-		support: llm.SupportUnsupported,
 	},
 	{
 		url: anthropicHaiku45,
@@ -450,8 +434,6 @@ var claimSources = []claimSource{
 			"claude-sonnet-4-6",
 			"claude-opus-4-5",
 			"claude-opus-4-5-20251101",
-			"claude-sonnet-4-5",
-			"claude-sonnet-4-5-20250929",
 			"claude-haiku-4-5",
 			"claude-haiku-4-5-20251001",
 		},
@@ -878,8 +860,6 @@ var outputLimitSources = []outputLimitSource{
 		models: []string{
 			"claude-opus-4-5",
 			"claude-opus-4-5-20251101",
-			"claude-sonnet-4-5",
-			"claude-sonnet-4-5-20250929",
 			"claude-haiku-4-5",
 			"claude-haiku-4-5-20251001",
 		},
@@ -897,13 +877,7 @@ var outputLimitSources = []outputLimitSource{
 	},
 	{
 		// "Max output 128k"; the catalog reads k as 1,000, the lower of the
-		// two readings. glm-5-2 is the unprefixed alias of the page's ID.
-		url:    "https://docs.mistral.ai/models/zai-glm-5-2",
-		models: []string{"glm-5-2", "zai-glm-5-2"},
-		limit:  128_000,
-	},
-	{
-		// "Max output 128k", read as 128,000 as above.
+		// two readings.
 		url:    "https://docs.mistral.ai/models/zai-glm-5-3",
 		models: []string{"zai-glm-5-3"},
 		limit:  128_000,
@@ -1064,8 +1038,6 @@ var contextWindowSources = []contextWindowSource{
 	{
 		url: mistralModels,
 		models: []string{
-			"glm-5-2",
-			"zai-glm-5-2",
 			"zai-glm-5-3",
 			"zai-glm-5-3-flash",
 			"deepseek-v4-1-flash-1017",
@@ -1137,26 +1109,24 @@ var googleContextWindows = map[string]int{
 // anthropicContextWindows lists the "Context window" each Claude model page
 // states ("1M tokens", "200K tokens").
 var anthropicContextWindows = map[string]int{
-	"claude-fable-5-2":           1_000_000,
-	"claude-fable-5-1":           1_000_000,
-	"claude-mythos-5-1":          1_000_000,
-	"claude-fable-5":             1_000_000,
-	"claude-mythos-5":            1_000_000,
-	"claude-opus-5-5":            1_000_000,
-	"claude-opus-5":              1_000_000,
-	"claude-sonnet-5-5":          1_000_000,
-	"claude-sonnet-5":            1_000_000,
-	"claude-haiku-5-5":           1_000_000,
-	"claude-opus-4-8":            1_000_000,
-	"claude-opus-4-7":            1_000_000,
-	"claude-opus-4-6":            1_000_000,
-	"claude-sonnet-4-6":          1_000_000,
-	"claude-opus-4-5":            200_000,
-	"claude-opus-4-5-20251101":   200_000,
-	"claude-sonnet-4-5":          200_000,
-	"claude-sonnet-4-5-20250929": 200_000,
-	"claude-haiku-4-5":           200_000,
-	"claude-haiku-4-5-20251001":  200_000,
+	"claude-fable-5-2":          1_000_000,
+	"claude-fable-5-1":          1_000_000,
+	"claude-mythos-5-1":         1_000_000,
+	"claude-fable-5":            1_000_000,
+	"claude-mythos-5":           1_000_000,
+	"claude-opus-5-5":           1_000_000,
+	"claude-opus-5":             1_000_000,
+	"claude-sonnet-5-5":         1_000_000,
+	"claude-sonnet-5":           1_000_000,
+	"claude-haiku-5-5":          1_000_000,
+	"claude-opus-4-8":           1_000_000,
+	"claude-opus-4-7":           1_000_000,
+	"claude-opus-4-6":           1_000_000,
+	"claude-sonnet-4-6":         1_000_000,
+	"claude-opus-4-5":           200_000,
+	"claude-opus-4-5-20251101":  200_000,
+	"claude-haiku-4-5":          200_000,
+	"claude-haiku-4-5-20251001": 200_000,
 }
 
 // anthropicModelPage derives a Claude model's overview page from its ID,

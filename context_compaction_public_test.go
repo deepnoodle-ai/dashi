@@ -102,7 +102,7 @@ func TestActiveCompactionNativeSeparateProviderToolStatus(t *testing.T) {
 				output = fmt.Sprintf(`[{"type":"text","text":%q},{"type":"resource","uri":"https://example.test/evidence"}]`, activeDiagnostic+strings.Repeat(" diagnostic detail", 350))
 			}
 			transport := &wire{replies: []string{fmt.Sprintf(`{
-				"id":"msg_provider_tool","type":"message","role":"assistant","model":"claude-sonnet-4-5",
+				"id":"msg_provider_tool","type":"message","role":"assistant","model":"claude-sonnet-4-6",
 				"stop_reason":"tool_use","usage":{"input_tokens":100,"output_tokens":2},"content":[
 					{"type":"mcp_tool_use","id":"provider-tool-1","name":"check","server_name":"fixture","input":{}},
 					{"type":"mcp_tool_result","tool_use_id":"provider-tool-1","is_error":%t,"content":%s},
@@ -119,7 +119,7 @@ func TestActiveCompactionNativeSeparateProviderToolStatus(t *testing.T) {
 				return tool.Succeeded(strings.Repeat("workspace evidence ", 500)), nil
 			})
 			out, err := (dashi.Runner{Client: c, Tools: tool.List{read}}).Run(t.Context(), dashi.Turn{}, dashi.Start{
-				Agent: dashi.Agent{Model: "claude-sonnet-4-5", Settings: llm.Settings{MaxTokens: 256}, ActiveCompaction: &dashi.ActiveCompactionPolicy{Window: 16000, Fraction: .5, MaxTokens: 256}},
+				Agent: dashi.Agent{Model: "claude-sonnet-4-6", Settings: llm.Settings{MaxTokens: 256}, ActiveCompaction: &dashi.ActiveCompactionPolicy{Window: 16000, Fraction: .5, MaxTokens: 256}},
 				Input: []llm.Message{llm.UserMessage(llm.Text("Check the remote result and report its status."))},
 			})
 			if err != nil || out.Stop.Kind != dashi.StopCompleted || !c.summaryHadEvidence || out.Reply != "Checked provider tool result. "+tc.status {
@@ -512,7 +512,7 @@ func activeDocumentProviders(t *testing.T) []struct {
 	return []struct {
 		model  string
 		client llm.Client
-	}{{"claude-sonnet-4-5", a}, {"gpt-6-luna", o}}
+	}{{"claude-sonnet-4-6", a}, {"gpt-6-luna", o}}
 }
 
 func activeDocumentWarnings(t *testing.T, out dashi.RunResult, want int) {

@@ -28,10 +28,11 @@ var (
 		"gpt-5",
 		"gpt-4.1",
 	}
-	// openAIThirtyMinuteCache lists the models on OpenAI's caching from
-	// GPT-5.6: one 30-minute lifetime, writes at 1.25x, and a key that
-	// separates accounting.
-	openAIThirtyMinuteCache = []string{
+	// openAIGPT56Cache lists the models on OpenAI's caching from GPT-5.6:
+	// a 30-minute default lifetime with writes at 1.25x input, a 12-hour
+	// lifetime on the Responses API with writes at 2.5x (read 2026-12-03),
+	// and a key that separates accounting.
+	openAIGPT56Cache = []string{
 		"gpt-6.2-astra",
 		"gpt-6.2-sol",
 		"gpt-6-astra",
@@ -83,8 +84,8 @@ func TestPromptCacheLifetimesFollowTheSourceLists(t *testing.T) {
 			if provider == "openai" &&
 				slices.Contains(e.APIs, "openai.responses") {
 				switch {
-				case slices.Contains(openAIThirtyMinuteCache, e.Model):
-					ttls = []time.Duration{30 * minute}
+				case slices.Contains(openAIGPT56Cache, e.Model):
+					ttls = []time.Duration{30 * minute, 12 * time.Hour}
 				case slices.Contains(openAIExtendedRetention, e.Model):
 					ttls = []time.Duration{5 * minute, 24 * time.Hour}
 					keyDefault = true
@@ -105,6 +106,33 @@ func TestPromptCacheLifetimesFollowTheSourceLists(t *testing.T) {
 					ttls,
 					keyDefault,
 				)
+			}
+		}
+	}
+}
+
+// OpenAI bills 12-hour writes at 2.5x input, twice the 30-minute write rate,
+// in every tier. Only models that offer 12 hours carry the rate.
+func TestTwelveHourWriteRateIsTwiceTheDefaultWrite(t *testing.T) {
+	for _, provider := range Providers() {
+		for _, e := range Entries(provider) {
+			if e.Pricing == nil {
+				continue
+			}
+			offers := slices.Contains(e.Capabilities.CacheTTLs, 12*time.Hour)
+			sets := []llm.Rates{e.Pricing.Base}
+			for _, tier := range e.Pricing.Tiers {
+				sets = append(sets, tier.Rates)
+			}
+			for _, r := range sets {
+				switch {
+				case !offers && r.CacheWrite12h != nil:
+					t.Fatalf("%s %s prices 12h writes it cannot send", provider, e.Model)
+				case offers && (r.CacheWrite12h == nil ||
+					r.CacheWrite12h.Nanos() != 2*r.CacheWrite.Nanos()):
+					t.Fatalf("%s %s 12h rate %v, want twice %v",
+						provider, e.Model, r.CacheWrite12h, r.CacheWrite)
+				}
 			}
 		}
 	}

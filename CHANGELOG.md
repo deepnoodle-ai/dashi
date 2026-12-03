@@ -34,6 +34,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **CLI tool search:** opt in with `"tool_search": true` for all MCP servers or
   `"toolSearch"` on one server (it wins); off by default. Rows show each search.
   Adds `llm.ProviderToolResult.IsToolSearch`.
+- **OpenAI 12-hour prompt cache:** from GPT-5.6, a `PromptCache.TTL` above 30m
+  sends `prompt_cache_options.ttl` `"12h"`, priced at the new
+  `Rates.CacheWrite12h` (2.5x input) via `Usage.CacheCreation12hInputTokens`.
 
 ### Fixed
 
@@ -59,6 +62,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   as `NewInteractions` does, instead of failing when it is empty.
 - **Gemini Interactions URL context** no longer counts its call step as an
   unpriced meter, and a stream whose completed event has no status completes.
+- **`gpt-5.6-sol` prices** (and `gpt-5.6`, `gpt-daybreak-blue-latest`) match
+  OpenAI's: $5 input, $30 output, $0.50 cache read, $6.25 cache write per MTok.
+
+### Removed
+
+- **`claude-sonnet-4-5` and `glm-5-2` leave the catalog,** with their dated
+  and `zai-` IDs. Anthropic retired Sonnet 4.5 on 2026-11-30; Mistral, GLM 5.2
+  on 2026-10-31. Both APIs now return 404 for them.
 
 ## [0.25.0] - 2026-12-01
 
