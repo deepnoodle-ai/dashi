@@ -152,8 +152,8 @@ func (s *Session) EnqueueItem(
 // A turn that loaded deferred tools ends with a loaded-tools message
 // (llm.LoadedToolsMessage). It keeps the loaded set when a host saves
 // History and starts again from it. Adapters drop it, so it is never on
-// the wire. A chat
-// display skips messages whose content has Kind llm.ContentLoadedTools.
+// the wire. A chat display skips messages whose content has Kind
+// llm.ContentLoadedTools.
 func (s *Session) History(ctx context.Context) ([]llm.Message, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
