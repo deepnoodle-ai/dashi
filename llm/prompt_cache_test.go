@@ -226,3 +226,138 @@ func TestMaxCostAtRiskUsesOneHourWriteRate(t *testing.T) {
 		t.Fatal("a 24h route needed a one-hour rate")
 	}
 }
+
+func TestPromptCacheStableTTL(t *testing.T) {
+	s := Settings{PromptCache: PromptCache{StableTTL: time.Hour}}
+	raw, err := json.Marshal(s)
+	if err != nil || string(raw) != `{"prompt_cache":{"stable_ttl":"1h"}}` {
+		t.Fatalf("settings JSON = %s, %v", raw, err)
+	}
+	var back Settings
+	if err := json.Unmarshal(raw, &back); err != nil || back != s {
+		t.Fatalf("round trip = %+v, %v", back, err)
+	}
+	for _, tc := range []struct {
+		cache PromptCache
+		want  time.Duration
+	}{
+		{PromptCache{}, 0},
+		{PromptCache{TTL: 5 * time.Minute}, 5 * time.Minute},
+		{PromptCache{StableTTL: time.Hour}, time.Hour},
+		{PromptCache{TTL: time.Hour, StableTTL: 5 * time.Minute}, time.Hour},
+	} {
+		if got := tc.cache.StableLifetime(); got != tc.want {
+			t.Fatalf("%+v: StableLifetime = %v, want %v", tc.cache, got, tc.want)
+		}
+	}
+	in := Input{Model: "m"}
+	in.Settings.PromptCache = PromptCache{Disable: true, StableTTL: time.Hour}
+	if err := in.Validate(); err == nil || !strings.Contains(err.Error(), "disable and stable_ttl") {
+		t.Fatalf("disable with stable_ttl: %v", err)
+	}
+	in.Settings.PromptCache = PromptCache{StableTTL: -time.Second}
+	if in.Validate() == nil {
+		t.Fatal("negative stable_ttl accepted")
+	}
+}
+
+// StableTTL is fitted as its own setting, beside TTL.
+func TestFitPromptCacheStableTTL(t *testing.T) {
+	offered := Capabilities{CacheTTLs: Durations{5 * time.Minute, time.Hour}}
+	rejected := Capabilities{
+		Features: map[Feature]Support{FeaturePromptCache: SupportUnsupported},
+	}
+	for _, tc := range []struct {
+		name   string
+		caps   Capabilities
+		stable time.Duration
+		want   time.Duration
+		action AdjustmentAction
+	}{
+		{"met", offered, time.Hour, time.Hour, ""},
+		{"clamped", offered, 3 * time.Hour, time.Hour, AdjustmentClamp},
+		{"omitted", rejected, time.Hour, 0, AdjustmentOmit},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := Input{Model: "m"}
+			in.Settings.PromptCache = PromptCache{StableTTL: tc.stable}
+			fitted, adjustments, err := tc.caps.Fit(in, CapabilityAdjust, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := fitted.Settings.PromptCache; got.StableTTL != tc.want || got.TTL != 0 {
+				t.Fatalf("fitted = %+v", got)
+			}
+			var got []Adjustment
+			for _, a := range adjustments {
+				if a.Field == SettingPromptCacheStableTTL {
+					got = append(got, a)
+				}
+			}
+			if (len(got) == 1) != (tc.action != "") ||
+				(len(got) == 1 && got[0].Action != tc.action) {
+				t.Fatalf("adjustments = %+v", adjustments)
+			}
+			if err := validateAdjustments(in.Settings, fitted.Settings, adjustments); err != nil {
+				t.Fatal(err)
+			}
+			if tc.action != "" {
+				if _, _, err := tc.caps.Fit(in, CapabilityStrict, nil); err == nil {
+					t.Fatal("strict accepted a changed stable lifetime")
+				}
+			}
+		})
+	}
+}
+
+// With only StableTTL at one hour, only the tools and system prompt take the
+// one-hour write rate; the rest of the input keeps the highest other rate.
+func TestMaxCostAtRiskPricesOnlyTheStablePartAtOneHour(t *testing.T) {
+	p := pricedSheet()
+	rate := amt("2")
+	p.Base = Rates{
+		Input:        amt("1"),
+		Output:       amt("2"),
+		CacheRead:    amt("0.1"),
+		CacheWrite:   amt("1.25"),
+		CacheWrite1h: &rate,
+	}
+	system := strings.Repeat("stable instructions ", 400)
+	history := strings.Repeat("history ", 2000)
+	input := Input{
+		Model:    "fixture",
+		System:   system,
+		Messages: []Message{UserMessage(Text(history))},
+		Settings: Settings{MaxTokens: 100, PromptCache: PromptCache{StableTTL: time.Hour}},
+	}
+	request, err := NewRequest(RequestSnapshot{
+		Origin:           content.Origin{Provider: "test", API: "test.chat", Model: "fixture", Scope: "fixture"},
+		Input:            input,
+		Effective:        input.Settings,
+		Body:             []byte(`{"system":"` + system + `","messages":"` + history + `"}`),
+		CapabilityPolicy: CapabilityAdjust,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	total := EstimatedInputTokens(request)
+	stable := stableTokens(input)
+	if stable <= 0 || stable >= total {
+		t.Fatalf("stable = %d of %d tokens", stable, total)
+	}
+	cost, ok := WorstCaseCost(request, p)
+	if !ok {
+		t.Fatal("no bound")
+	}
+	var want exactSum
+	want.add(total-stable, amt("1.25"))
+	want.add(stable, rate)
+	if expected, _ := want.round(roundUp); cost.Input != expected {
+		t.Fatalf("input bound = %v, want %v", cost.Input, expected)
+	}
+	// Without the one-hour rate there is no bound, as for TTL.
+	p.Base.CacheWrite1h = nil
+	if _, ok := WorstCaseCost(request, p); ok {
+		t.Fatal("bounded one-hour writes without a one-hour rate")
+	}
+}

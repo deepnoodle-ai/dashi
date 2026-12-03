@@ -78,8 +78,8 @@ const (
 	FeatureStructuredOutput Feature = "structured_output"
 	// FeaturePromptCache describes support for requesting a prompt cache:
 	// cache points on Anthropic, a lifetime elsewhere. It is requested when
-	// Settings.PromptCache.TTL is set. APIs that cannot request a lifetime
-	// declare it unsupported, and Fit omits the TTL with a warning.
+	// Settings.PromptCache.TTL or StableTTL is set. APIs that cannot request
+	// a lifetime declare it unsupported, and Fit omits both with a warning.
 	FeaturePromptCache Feature = "prompt_cache"
 	// FeatureAssistantPrefill describes support for a history that ends with
 	// an assistant message for the model to continue, which Anthropic calls
@@ -342,7 +342,7 @@ func requestedFeatures(r Input) []Feature {
 	if r.Settings.Citations && hasDocument(r) {
 		add(FeatureCitations)
 	}
-	if r.Settings.PromptCache.TTL > 0 {
+	if r.Settings.PromptCache.TTL > 0 || r.Settings.PromptCache.StableTTL > 0 {
 		add(FeaturePromptCache)
 	}
 	if r.Settings.TaskBudget != nil {

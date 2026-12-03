@@ -391,3 +391,128 @@ func TestResponsesUnknownLifetimesOmitTheLifetime(t *testing.T) {
 		t.Fatal("strict reported an unsendable cache lifetime as met")
 	}
 }
+
+// stableInput is cacheInput with a StableTTL.
+func stableInput(model string, ttl, stable time.Duration) llm.Input {
+	in := cacheInput(model, ttl)
+	in.Settings.PromptCache.StableTTL = stable
+	return in
+}
+
+// StableTTL sets the fixed cache point on the tools and system prompt; TTL
+// keeps setting the automatic point, which comes after it.
+func TestAnthropicStableTTL(t *testing.T) {
+	p := newMessages(t, messages.Config{APIKey: "test"})
+	ephemeral := map[string]any{"type": "ephemeral"}
+	oneHour := map[string]any{"type": "ephemeral", "ttl": "1h"}
+	for _, tc := range []struct {
+		name         string
+		ttl, stable  time.Duration
+		fixed, tail  map[string]any
+		effectiveTTL time.Duration
+	}{
+		{"1h stable, default tail", 0, time.Hour, oneHour, ephemeral, 0},
+		{"1h stable, 5m tail", 5 * time.Minute, time.Hour, oneHour, ephemeral, 5 * time.Minute},
+		{"stable below ttl changes nothing", time.Hour, 5 * time.Minute, oneHour, oneHour, time.Hour},
+		{"2h stable clamps to 1h", 0, 2 * time.Hour, oneHour, ephemeral, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, err := p.Prepare(t.Context(), stableInput("claude-sonnet-5", tc.ttl, tc.stable))
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := cacheBody(t, r)
+			system := body["system"].([]any)[0].(map[string]any)
+			if !reflect.DeepEqual(system["cache_control"], tc.fixed) ||
+				!reflect.DeepEqual(body["cache_control"], tc.tail) {
+				t.Fatalf("cache points: system %v, top %v", system["cache_control"], body["cache_control"])
+			}
+			if got := r.Effective().PromptCache.TTL; got != tc.effectiveTTL {
+				t.Fatalf("effective ttl = %v, want %v", got, tc.effectiveTTL)
+			}
+			if _, ok := ttlAdjustment(r); ok {
+				t.Fatalf("a StableTTL request recorded a ttl default: %+v", r.Adjustments())
+			}
+		})
+	}
+
+	// Without system text the one-hour point goes on the last tool that is
+	// not deferred: here the tool search tool, which follows the deferred one.
+	in := stableInput("claude-sonnet-5", 0, time.Hour)
+	in.System = ""
+	in.Tools = append(in.Tools, tool.Definition{
+		Name: "later", Description: "Later.", Schema: json.RawMessage(`{"type":"object"}`), DeferLoading: true,
+	})
+	r, err := p.Prepare(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := cacheBody(t, r)
+	tools := body["tools"].([]any)
+	last := len(tools) - 1
+	if !reflect.DeepEqual(tools[last].(map[string]any)["cache_control"], oneHour) ||
+		!reflect.DeepEqual(body["cache_control"], ephemeral) {
+		t.Fatalf("tool-only cache points: %s", r.Body())
+	}
+	for i, def := range tools {
+		if i != last && def.(map[string]any)["cache_control"] != nil {
+			t.Fatalf("tool %d has a cache point: %s", i, r.Body())
+		}
+	}
+
+	// A StableTTL is an explicit request: a proxy without default caching
+	// still gets both points.
+	proxy := newMessages(t, messages.Config{
+		Provider: "proxy",
+		Endpoint: "https://proxy.example/v1/messages",
+		APIKey:   "test",
+	})
+	r, err = proxy.Prepare(t.Context(), stableInput("claude-sonnet-5", 0, time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := cacheBody(t, r); b["cache_control"] == nil ||
+		!strings.Contains(string(r.Body()), `"ttl":"1h"`) ||
+		!slices.Contains(r.Snapshot().Unverified, llm.FeaturePromptCache) {
+		t.Fatalf("explicit proxy stable cache: %s", r.Body())
+	}
+
+	// Strict refuses a clamp, and Disable with StableTTL is invalid.
+	strict := newMessages(t, messages.Config{APIKey: "test", CapabilityPolicy: llm.CapabilityStrict})
+	if _, err := strict.Prepare(t.Context(), stableInput("claude-sonnet-5", 0, 2*time.Hour)); err == nil {
+		t.Fatal("strict clamped a stable lifetime")
+	}
+	in = stableInput("claude-sonnet-5", 0, time.Hour)
+	in.Settings.PromptCache.Disable = true
+	if _, err := p.Prepare(t.Context(), in); err == nil {
+		t.Fatal("disable with stable_ttl was accepted")
+	}
+}
+
+// A route with one retention per request meets the longer lifetime; a route
+// with no lifetime control omits StableTTL with a warning.
+func TestStableTTLOnOtherRoutes(t *testing.T) {
+	p := newResponses(t, responses.Config{APIKey: "test"})
+	r, err := p.Prepare(t.Context(), stableInput("gpt-5.5", 0, time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cacheBody(t, r)["prompt_cache_retention"] != "24h" || len(r.Warnings()) != 0 {
+		t.Fatalf("responses: %s, %+v", r.Body(), r.Warnings())
+	}
+
+	c, err := completions.New(completions.Config{APIKey: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err = c.Prepare(t.Context(), stableInput("gpt-5.5", 0, time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	warnings := r.Warnings()
+	if len(warnings) != 1 || warnings[0].Field != llm.SettingPromptCacheStableTTL ||
+		warnings[0].Code != llm.WarningSettingOmitted ||
+		r.Effective().PromptCache.StableTTL != 0 {
+		t.Fatalf("completions: %+v", warnings)
+	}
+}

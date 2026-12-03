@@ -140,6 +140,13 @@ with the keys and models above; `OPENAI_KEY_CHECK_MODEL` (a GPT-5.6 or later
 model) adds the key check, and `DASHI_LIVE_CACHE_PAUSE=6m` measures a call
 after a pause. It has **not been run** as of 2026-09-29.
 
+`TestLivePromptCacheStableTTL` (`DASHI_LIVE_TEST=1`, `ANTHROPIC_API_KEY`)
+sends two calls to `claude-haiku-5-5` with a long system prompt under
+`StableTTL: time.Hour` and the default `TTL`. On 2026-12-03 it passed: the
+first call wrote 13,898 tokens, 13,224 of them for one hour (the system
+prompt) and 674 for five minutes (the messages); the second call, one turn
+longer, read 13,898 and wrote 14, none for one hour. Two small paid calls.
+
 ## Task budgets
 
 `TestLiveTaskBudget` in `./providers` sends one call to `claude-haiku-5-5`

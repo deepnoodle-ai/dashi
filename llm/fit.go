@@ -626,7 +626,7 @@ func unsupportedError(model string, f Feature) error {
 		fix = "use a reasoning effort, remove Reasoning, " +
 			"or use a model with reasoning budgets"
 	case FeaturePromptCache:
-		fix = "remove PromptCache.TTL; the provider's own caching still applies"
+		fix = "remove PromptCache.TTL and StableTTL; the provider's own caching still applies"
 	case FeatureTaskBudget:
 		fix = "remove TaskBudget or use a model with task budgets"
 	case FeatureAssistantPrefill:

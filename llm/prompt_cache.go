@@ -17,11 +17,21 @@ type PromptCache struct {
 	// Disable sends no cache request. A provider that caches on its own,
 	// such as OpenAI or Gemini, may still cache.
 	Disable bool
-	// TTL is the shortest lifetime wanted for unused entries. Zero uses the
-	// provider's default. Dashi sends the shortest lifetime the route offers
-	// that is at least TTL; above the longest it sends the longest, with a
-	// warning. JSON encodes it as a Go duration string such as "1h".
+	// TTL is the shortest lifetime wanted for unused entries: those at the
+	// changing end of the conversation, and the stable part when StableTTL
+	// is zero. Zero uses the provider's default. Dashi sends the shortest
+	// lifetime the route offers that is at least TTL; above the longest it
+	// sends the longest, with a warning. JSON encodes it as a Go duration
+	// string such as "1h".
 	TTL time.Duration
+	// StableTTL is the shortest lifetime wanted for the stable part of the
+	// request: the tools and system prompt, which stay the same between
+	// calls. Zero uses TTL, and a value at or below TTL changes nothing.
+	// Set it above TTL to keep the stable part through pauses without
+	// paying the longer lifetime's write price on the rest. A route with
+	// one lifetime per request uses the longer of the two. It is fitted
+	// like TTL.
+	StableTTL time.Duration
 	// Key groups calls that share a prefix, such as one session's, so the
 	// provider can route them to the same cache. It is a hint: Dashi sends
 	// it where the API has a key field (hashed if too long) and ignores it
@@ -29,22 +39,32 @@ type PromptCache struct {
 	Key string
 }
 
-type promptCacheJSON struct {
-	Disable bool   `json:"disable,omitempty"`
-	TTL     string `json:"ttl,omitempty"`
-	Key     string `json:"key,omitempty"`
+// StableLifetime returns the shortest lifetime wanted for the stable part:
+// the longer of StableTTL and TTL, or zero for the provider's default.
+func (c PromptCache) StableLifetime() time.Duration {
+	return max(c.TTL, c.StableTTL)
 }
 
-// MarshalJSON writes TTL as a duration string.
+type promptCacheJSON struct {
+	Disable   bool   `json:"disable,omitempty"`
+	TTL       string `json:"ttl,omitempty"`
+	StableTTL string `json:"stable_ttl,omitempty"`
+	Key       string `json:"key,omitempty"`
+}
+
+// MarshalJSON writes TTL and StableTTL as duration strings.
 func (c PromptCache) MarshalJSON() ([]byte, error) {
 	v := promptCacheJSON{Disable: c.Disable, Key: c.Key}
 	if c.TTL != 0 {
 		v.TTL = formatDuration(c.TTL)
 	}
+	if c.StableTTL != 0 {
+		v.StableTTL = formatDuration(c.StableTTL)
+	}
 	return json.Marshal(v)
 }
 
-// UnmarshalJSON reads TTL as a duration string.
+// UnmarshalJSON reads TTL and StableTTL as duration strings.
 func (c *PromptCache) UnmarshalJSON(data []byte) error {
 	var v promptCacheJSON
 	if err := json.Unmarshal(data, &v); err != nil {
@@ -58,6 +78,13 @@ func (c *PromptCache) UnmarshalJSON(data []byte) error {
 		}
 		out.TTL = ttl
 	}
+	if v.StableTTL != "" {
+		ttl, err := time.ParseDuration(v.StableTTL)
+		if err != nil {
+			return fmt.Errorf("llm: prompt_cache stable_ttl: %w", err)
+		}
+		out.StableTTL = ttl
+	}
 	*c = out
 	return nil
 }
@@ -66,9 +93,15 @@ func (c PromptCache) validate() error {
 	switch {
 	case c.TTL < 0:
 		return errors.New("llm: prompt_cache: ttl cannot be negative")
+	case c.StableTTL < 0:
+		return errors.New("llm: prompt_cache: stable_ttl cannot be negative")
 	case c.Disable && c.TTL != 0:
 		return errors.New(
 			"llm: prompt_cache: disable and ttl are both set; remove one",
+		)
+	case c.Disable && c.StableTTL != 0:
+		return errors.New(
+			"llm: prompt_cache: disable and stable_ttl are both set; remove one",
 		)
 	}
 	return nil
@@ -124,22 +157,34 @@ func CacheLifetime(ttl time.Duration, offered []time.Duration) time.Duration {
 
 // fitPromptCache omits a lifetime the destination rejects and clamps one
 // beyond the longest offered. A lifetime within the offered range is met as
-// asked: TTL is a minimum, so a longer lifetime satisfies it.
+// asked: TTL is a minimum, so a longer lifetime satisfies it. StableTTL is
+// fitted the same way, as its own setting.
 func (c Capabilities) fitPromptCache(f *fitter, s *PromptCache) error {
-	if s.TTL <= 0 || s.Disable {
+	if s.Disable {
 		return nil
 	}
-	requested := formatDuration(s.TTL)
+	if err := c.fitCacheTTL(f, SettingPromptCacheTTL, "ttl", &s.TTL); err != nil {
+		return err
+	}
+	return c.fitCacheTTL(f, SettingPromptCacheStableTTL, "stable_ttl", &s.StableTTL)
+}
+
+// fitCacheTTL fits one prompt cache lifetime, named name in messages.
+func (c Capabilities) fitCacheTTL(f *fitter, field Setting, name string, ttl *time.Duration) error {
+	if *ttl <= 0 {
+		return nil
+	}
+	requested := formatDuration(*ttl)
 	if c.Features[FeaturePromptCache] == SupportUnsupported {
 		err := f.omit(
-			SettingPromptCacheTTL,
+			field,
 			requested,
 			"a prompt cache lifetime cannot be requested here; "+
 				"the provider's own caching applies",
 			unsupportedError(f.model, FeaturePromptCache),
 		)
 		if err == nil {
-			s.TTL = 0
+			*ttl = 0
 		}
 		return err
 	}
@@ -147,28 +192,30 @@ func (c Capabilities) fitPromptCache(f *fitter, s *PromptCache) error {
 		return nil
 	}
 	longest := slices.Max(c.CacheTTLs)
-	if s.TTL <= longest {
+	if *ttl <= longest {
 		return nil
 	}
 	sent := formatDuration(longest)
 	err := f.clamp(
-		SettingPromptCacheTTL,
+		field,
 		requested,
 		sent,
 		fmt.Sprintf(
-			"prompt cache ttl %s exceeds the longest lifetime offered, %s; sent %s",
+			"prompt cache %s %s exceeds the longest lifetime offered, %s; sent %s",
+			name,
 			requested,
 			sent,
 			sent,
 		),
 		fmt.Errorf(
-			"llm: prompt cache ttl %s exceeds the longest lifetime offered, %s",
+			"llm: prompt cache %s %s exceeds the longest lifetime offered, %s",
+			name,
 			requested,
 			sent,
 		),
 	)
 	if err == nil {
-		s.TTL = longest
+		*ttl = longest
 	}
 	return err
 }

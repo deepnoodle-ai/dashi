@@ -26,6 +26,10 @@ type PromptCache struct {
     // provider's default. Dashi picks the shortest lifetime the route offers
     // that is at least TTL; see Lifetimes.
     TTL time.Duration `json:"ttl,omitempty"` // JSON: a Go duration string, "1h"
+    // StableTTL is the shortest lifetime wanted for the stable part (tools
+    // and system prompt). Zero uses TTL. StableLifetime() returns the
+    // longer of the two.
+    StableTTL time.Duration `json:"stable_ttl,omitempty"`
     // Key groups calls that share a prefix, such as one session's, so the
     // provider can route them to the same cache. It is a hint: Dashi sends it
     // where the API has a key field (hashed if too long) and ignores it
@@ -41,9 +45,11 @@ type Settings struct {
 
 Adjustments name the lifetime as `SettingPromptCacheTTL`
 (`"prompt_cache.ttl"`): the recorded settings treat each `prompt_cache` field
-as its own setting, so a lifetime can be omitted while a key stays.
-`Input.Validate` rejects a negative `TTL` and `Disable` with a nonzero `TTL`
-("prompt_cache: disable and ttl are both set; remove one"). `Disable` with a
+as its own setting, so a lifetime can be omitted while a key stays;
+`StableTTL` is `SettingPromptCacheStableTTL` (`"prompt_cache.stable_ttl"`),
+fitted the same way. `Input.Validate` rejects a negative `TTL` or
+`StableTTL`, and `Disable` with either ("prompt_cache: disable and ttl are
+both set; remove one"). `Disable` with a
 `Key` is valid: OpenAI still uses the key for accounting.
 
 **Wire key.** The key as given, so OpenAI's per-key accounting shows the
@@ -67,7 +73,7 @@ requested; the
 recorded agent keeps no key. That flag is on for
 OpenAI Responses before GPT-5.6, where the key improves routing. On 5.6 a
 key may isolate caches, so a key per session would make each session pay
-1.25x to write the shared tools-and-system prefix; the flag stays off there
+1.25x to write the shared stable part; the flag stays off there
 until the live key check (Rollout) shows two keys sharing a prefix.
 
 ## Lifetimes
@@ -106,8 +112,8 @@ other settings. Route tables:
 
 ## Anthropic Messages
 
-When caching is on (below), the codec adds two cache points, both
-`{"type":"ephemeral"}` with `"ttl":"1h"` when the effective lifetime is 1h:
+When caching is on (below), the codec adds two cache points, each
+`{"type":"ephemeral"}`, with `"ttl":"1h"` when its own lifetime is 1h:
 
 1. **Fixed point** on the system block built from `Input.System`, or, when
    `System` is empty, on the last tool definition. It covers tools and the
@@ -118,8 +124,11 @@ When caching is on (below), the codec adds two cache points, both
    lookback positions each, well inside Anthropic's 20-block window; runs of
    `tool_use` and of `tool_result` blocks count as one position.
 
-Both points share one lifetime, meeting Anthropic's rule that longer
-lifetimes come first, and leave two of four slots free. Below the model's
+The automatic point takes the lifetime for `TTL`; the fixed point takes the
+lifetime for `StableLifetime()`, the longer of `StableTTL` and `TTL`, so a
+longer lifetime always comes first, as Anthropic requires
+([PRD](../docs/prds/prompt-cache-stable-ttl.md)). Without `StableTTL` both
+share one lifetime. They leave two of four slots free. Below the model's
 minimum length Anthropic caches nothing and returns no error. The codec
 copies blocks and never marks caller content.
 
@@ -204,7 +213,9 @@ type Rates struct {
   5m, unless the model's known lifetimes show the route sends another one
   (OpenAI's 24h or 30m). A nil rate makes the bound unknown, so a `MaxCost`
   turn stops as it does for an unpriced model. The 5m default needs no
-  change: the bound already uses the highest of the input rates.
+  change: the bound already uses the highest of the input rates. When only
+  `StableTTL` may be 1h, only an estimate of the tools and system prompt
+  (their JSON plus an allowance) takes the one-hour rate.
 
 ## Keeping the prefix stable
 
