@@ -75,7 +75,7 @@ func TestToolSearchReplayKeepsCalledLoadedToolDeferred(t *testing.T) {
 	_, got, _ := toolSearchReplay(llm.Input{
 		Tools: tools, OfferedLoadedTools: []string{"x"},
 		Messages: []llm.Message{llm.UserMessage(llm.Text("hi")), call},
-	}, content.Origin{}, "search")
+	}, content.Origin{}, "search", false)
 	if !reflect.DeepEqual(got, tools) {
 		t.Fatalf("called: tools %+v, want %+v", got, tools)
 	}
@@ -83,9 +83,36 @@ func TestToolSearchReplayKeepsCalledLoadedToolDeferred(t *testing.T) {
 	_, got, _ = toolSearchReplay(llm.Input{
 		Tools: tools, OfferedLoadedTools: []string{"x"},
 		Messages: []llm.Message{llm.UserMessage(llm.Text("hi"))},
-	}, content.Origin{}, "search")
+	}, content.Origin{}, "search", false)
 	want := []tool.Definition{{Name: "a"}, {Name: "y", DeferLoading: true}, {Name: "x"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("not called: tools %+v, want %+v", got, want)
+	}
+}
+
+// A server-prefixed loaded name belongs only to its own deferred server.
+// Without the prefix rule, any deferred provider tool holds it.
+func TestMissingToolServerPrefix(t *testing.T) {
+	server := func(name string) tool.Definition {
+		return tool.Definition{
+			Name: "mcp:" + name, Kind: tool.KindProviderTool, DeferLoading: true,
+			ProviderTool: &tool.ProviderToolSpec{Type: "mcp_server"},
+		}
+	}
+	const loaded = "deepwiki:ask_wiki_question"
+	for i, tc := range []struct {
+		tools    []tool.Definition
+		prefixed bool
+		want     string
+	}{
+		{[]tool.Definition{server("deepwiki"), server("other")}, true, ""},
+		{[]tool.Definition{server("other")}, true, loaded},
+		{[]tool.Definition{server("other")}, false, ""},
+		{nil, true, loaded},
+	} {
+		got := missingTool(llm.Input{Tools: tc.tools}, map[string]bool{}, []string{loaded}, tc.prefixed)
+		if got != tc.want {
+			t.Fatalf("case %d: missing %q, want %q", i, got, tc.want)
+		}
 	}
 }

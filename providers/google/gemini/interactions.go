@@ -297,7 +297,7 @@ func (p *InteractionsClient) Prepare(
 	input, changes, err := providercontent.Adapt(
 		input,
 		wire.origin,
-		providercontent.AdaptOptions{ToolSearchTool: searchName},
+		providercontent.AdaptOptions{ToolSearchTool: searchName, ServerPrefixedLoadedTools: true},
 	)
 	if err != nil {
 		return llm.Request{}, err

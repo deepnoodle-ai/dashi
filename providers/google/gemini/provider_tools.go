@@ -98,9 +98,9 @@ type MCPToolOptions struct {
 // tool.Definition.DeferLoading set, the server's tools wait behind
 // Google's tool search until the model loads them; where tool search is
 // unavailable (Vertex AI, or a model without it) the server goes in full
-// with a warning. No Dashi hook sees the calls before Google runs them: list only
-// read-only tools in AllowedTools, or use Dashi's mcp package to approve
-// each call.
+// with a warning. No Dashi hook sees the calls before Google runs them:
+// list only read-only tools in AllowedTools, or use Dashi's mcp package
+// to approve each call.
 func NewMCPTool(options MCPToolOptions) (tool.Tool, error) {
 	if err := validateMCPTool(options); err != nil {
 		return tool.Tool{}, err

@@ -335,6 +335,73 @@ func TestInteractionsReplaysDeferredMCPSearch(t *testing.T) {
 	}
 }
 
+// A search that loaded deepwiki's tool drops when the next request keeps
+// another deferred server but not deepwiki: Google would get a search
+// result for a server it was not given. Without ProviderToolOmit,
+// Prepare fails instead. With both servers, the pair is kept.
+func TestInteractionsDropsSearchForRemovedMCPServer(t *testing.T) {
+	url, _ := sequenceServer(t, mcpSearchFixture)
+	endpoint := url + "/v1beta/interactions"
+	client, err := gemini.NewInteractions(gemini.InteractionsConfig{
+		Provider: "google", APIKey: "test", Endpoint: endpoint,
+		Models: map[string]llm.ModelInfo{"fixture": testModel(gemini.InteractionsAPI, endpoint)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := func(name string) tool.Definition {
+		s, err := gemini.NewMCPTool(gemini.MCPToolOptions{Name: name, URL: "https://example.com/" + name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.Definition.DeferLoading = true
+		return s.Definition
+	}
+	deepwiki, other := server("deepwiki"), server("other")
+	ask := llm.UserMessage(llm.Text("What is golang/go?"))
+	first, _, err := interactionsCall(t, client, llm.Input{
+		Model: "fixture", Messages: []llm.Message{ask}, Tools: []tool.Definition{deepwiki, other},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := func(policy llm.ProviderToolActivityPolicy, tools ...tool.Definition) (llm.Request, error) {
+		return client.Prepare(t.Context(), llm.Input{
+			Model:         "fixture",
+			Tools:         tools,
+			ContentPolicy: llm.ContentPolicy{ForeignProviderToolActivity: policy},
+			Messages:      []llm.Message{ask, first.Message, llm.UserMessage(llm.Text("And golang/tools?"))},
+		})
+	}
+	searchOmissions := func(request llm.Request) int {
+		n := 0
+		for _, c := range request.Snapshot().ContentChanges {
+			if c.Action == llm.ContentChangeOmitProviderToolActivity {
+				n++
+			}
+		}
+		return n
+	}
+
+	kept, err := next(llm.ProviderToolOmit, deepwiki, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := searchOmissions(kept); n != 0 || !strings.Contains(string(kept.Body()), `"tool_search_result"`) {
+		t.Fatalf("both servers: %d omissions, body %s", n, kept.Body())
+	}
+	dropped, err := next(llm.ProviderToolOmit, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(dropped.Body()), `"tool_search_result"`) || searchOmissions(dropped) < 2 {
+		t.Fatalf("deepwiki removed: %d omissions, body %s", searchOmissions(dropped), dropped.Body())
+	}
+	if _, err := next("", other); err == nil || !strings.Contains(err.Error(), "deepwiki:ask_wiki_question") {
+		t.Fatalf("deepwiki removed, no omit policy: err = %v", err)
+	}
+}
+
 // A tool that returns structured content leaves result without text; the
 // text comes from call_tool_result_json.
 func TestInteractionsMCPResultTextFromCallToolResult(t *testing.T) {

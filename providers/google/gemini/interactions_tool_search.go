@@ -15,9 +15,9 @@ const toolSearchTool = "tool_search"
 
 // canDeferInteractions reports whether Interactions can send d deferred:
 // a function tool, or a NewMCPTool server, whose tools Google then loads
-// through tool_search. Other provider tools go in full and are reported in
-// DeferLoadingIgnoredTools
-// (https://ai.google.dev/gemini-api/docs/tool-retrieval#configuration).
+// through tool_search. Other provider tools go in full and are reported
+// in DeferLoadingIgnoredTools. Google lists the tools it can defer at
+// https://ai.google.dev/gemini-api/docs/tool-retrieval#configuration.
 func canDeferInteractions(d tool.Definition) bool {
 	return d.ProviderTool == nil || d.ProviderTool.Type == mcpServerType
 }

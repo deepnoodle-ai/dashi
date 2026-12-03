@@ -184,8 +184,9 @@ last. `tool_search_call` decodes as `ProviderToolUse` named
 Google's `default_api:` prefix (live); both replay unchanged with their
 signatures. `usage.total_tool_use_tokens` is input. `gemini.NewMCPTool`
 with `DeferLoading` sends `defer_loading` on its `mcp_server` entry
-(#452); like Anthropic's connector, it holds any loaded name the request
-does not list. Google names a loaded server tool `server:tool` (live).
+(#452). Google names a loaded server tool `server:tool` (live), so with
+`AdaptOptions.ServerPrefixedLoadedTools` such a name belongs only to the
+deferred tool `mcp:server`; a request without that server drops the pair.
 Other provider tools go in full. Vertex: Google documents no tool search,
 so the client reports the feature unsupported and Dashi search runs (and
 refuses `mcp_server`).

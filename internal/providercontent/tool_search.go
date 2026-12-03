@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/internal/toolsearch"
@@ -98,6 +99,7 @@ func toolSearchReplay(
 	input llm.Input,
 	origin content.Origin,
 	searchTool string,
+	serverPrefixed bool,
 ) (map[providerToolPosition]bool, []tool.Definition, map[providerToolPosition]string) {
 	pairs := toolSearchPairs(input.Messages, origin)
 	omit := input.ContentPolicy.ForeignProviderToolActivity == llm.ProviderToolOmit
@@ -109,7 +111,7 @@ func toolSearchReplay(
 		missing := map[providerToolPosition]string{}
 		covered := maps.Clone(called)
 		for _, pair := range pairs {
-			absent := missingTool(input, functions, pair.loaded)
+			absent := missingTool(input, functions, pair.loaded, serverPrefixed)
 			if omit && (!offered || pair.name != searchTool || absent != "" ||
 				regrouped(input.Tools, pair.namespaces)) {
 				drop[pair.use], drop[pair.result] = true, true
@@ -174,8 +176,11 @@ func toolSearchPairs(messages []llm.Message, origin content.Origin) []toolSearch
 // an unlisted name counts as the toolset's, unless input shows it is a
 // function tool (see functionTools). A direct llm caller with no
 // loaded-tools message therefore keeps such a pair; it adds
-// llm.LoadedToolsMessage to get the drop or the Prepare error.
-func missingTool(input llm.Input, functions map[string]bool, loaded []string) string {
+// llm.LoadedToolsMessage to get the drop or the Prepare error. With
+// serverPrefixed (AdaptOptions.ServerPrefixedLoadedTools), an unlisted
+// name "server:tool" belongs only to the deferred provider tool named
+// "mcp:server", so a request that dropped that server misses it.
+func missingTool(input llm.Input, functions map[string]bool, loaded []string, serverPrefixed bool) string {
 	toolset := slices.ContainsFunc(input.Tools, func(d tool.Definition) bool {
 		return d.DeferLoading && d.ProviderTool != nil
 	})
@@ -184,6 +189,12 @@ func missingTool(input llm.Input, functions map[string]bool, loaded []string) st
 			continue
 		}
 		if !toolset || functions[name] {
+			return name
+		}
+		if server, _, ok := strings.Cut(name, ":"); serverPrefixed && ok &&
+			!slices.ContainsFunc(input.Tools, func(d tool.Definition) bool {
+				return d.DeferLoading && d.ProviderTool != nil && d.Name == "mcp:"+server
+			}) {
 			return name
 		}
 	}
