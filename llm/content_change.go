@@ -24,6 +24,10 @@ const (
 	// provider tool item: a use, a result, an approval request, or an
 	// approval response.
 	ContentChangeOmitProviderToolActivity ContentChangeAction = "omit_provider_tool_activity"
+	// ContentChangeOmitCitations records a text block sent without its
+	// citations, which cannot be replayed to the selected destination. The
+	// text is unchanged.
+	ContentChangeOmitCitations ContentChangeAction = "omit_citations"
 	// ContentChangeConvertRole records an API's representation of developer
 	// authority.
 	ContentChangeConvertRole ContentChangeAction = "convert_role"
@@ -172,6 +176,13 @@ func validateContentChanges(p RequestSnapshot) error {
 				(!foreignResponse && !foreignOutput && !ownSearch) {
 				return errors.New(
 					"llm: provider tool omission requires explicit policy and foreign replay or provider tool search",
+				)
+			}
+		case ContentChangeOmitCitations:
+			if p.Input.ContentPolicy.UnreplayableCitations != CitationOmit ||
+				!citationsUnreplayable(c, p.Origin) {
+				return errors.New(
+					"llm: citation omission requires explicit policy and handed-off cited text",
 				)
 			}
 		case ContentChangeConvertRole:
@@ -384,6 +395,23 @@ func toolSearchActivity(messages []Message, c Content) bool {
 				r.Origin == u.Origin && toolsearch.ResultType(r.Type) {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+// citationsUnreplayable reports whether c is text that moves to origin with
+// citations that cannot go with it: the text has no replay data from origin,
+// and some citation lacks origin's provenance or its raw provider data.
+// providercontent.handedOffCitations applies the same rule.
+func citationsUnreplayable(c Content, origin content.Origin) bool {
+	if c.Block == nil || c.Block.Text == nil ||
+		(c.Replay != nil && c.Replay.Origin == origin) {
+		return false
+	}
+	for _, citation := range c.Block.Text.Citations {
+		if citation.Origin != origin || len(citation.Raw) == 0 {
+			return true
 		}
 	}
 	return false

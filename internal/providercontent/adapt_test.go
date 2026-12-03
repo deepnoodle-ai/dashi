@@ -617,3 +617,98 @@ func withVersion(c llm.Content, version uint16) llm.Content {
 	c.Replay.Version = version
 	return c
 }
+
+func TestAdaptOmitsHandedOffCitations(t *testing.T) {
+	source := content.Origin{Provider: "google", API: interactionsAPI, Model: "gemini", Scope: "scope"}
+	target := content.Origin{Provider: "anthropic", API: "anthropic.messages", Model: "claude", Scope: "scope"}
+	raw := `{"type":"url_citation","url":"https://example.com","start_index":0,"end_index":5}`
+	cited := func(o content.Origin) llm.Content {
+		c := llm.Text("cited answer")
+		c.Block.Text.Citations = []content.Citation{{URL: "https://example.com", Origin: o, Raw: json.RawMessage(raw)}}
+		c.Replay = &llm.Opaque{
+			Version: 1,
+			Origin:  o,
+			Unit:    llm.OpaqueUnitMessagePart,
+			Type:    "text",
+			Raw:     json.RawMessage(`{"step":{"type":"model_output","content":[{"type":"text","text":"cited answer","annotations":[` + raw + `]}]},"block":0}`),
+		}
+		return c
+	}
+	input := func(policy llm.CitationPolicy, c llm.Content) llm.Input {
+		return llm.Input{
+			Model:         "claude",
+			ContentPolicy: llm.ContentPolicy{UnreplayableCitations: policy},
+			Messages: []llm.Message{
+				llm.UserMessage(llm.Text("question")),
+				llm.AssistantMessage(c),
+				llm.UserMessage(llm.Text("next")),
+			},
+		}
+	}
+
+	t.Run("handoff keeps text and drops citations", func(t *testing.T) {
+		in := input(llm.CitationOmit, cited(source))
+		out, changes, err := Adapt(in, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := out.Messages[1].Content[0]
+		if got.Block.Text.Text != "cited answer" || len(got.Block.Text.Citations) != 0 || got.Replay != nil {
+			t.Fatalf("handed-off text = %+v", got)
+		}
+		actions := map[llm.ContentChangeAction]bool{}
+		for _, change := range changes {
+			if change.MessageIndex != 1 || change.ContentIndex != 0 {
+				t.Fatalf("change position = %+v", change)
+			}
+			actions[change.Action] = true
+		}
+		if len(changes) != 2 || !actions[llm.ContentChangeOmitCitations] || !actions[llm.ContentChangeStripReplay] {
+			t.Fatalf("changes = %+v", changes)
+		}
+		if len(in.Messages[1].Content[0].Block.Text.Citations) != 1 {
+			t.Fatal("adaptation mutated the original history")
+		}
+	})
+
+	t.Run("strict default refuses", func(t *testing.T) {
+		if _, _, err := Adapt(input(llm.CitationReject, cited(source)), target); err == nil {
+			t.Fatal("cited handoff accepted without the policy")
+		}
+	})
+
+	t.Run("same destination replays unchanged", func(t *testing.T) {
+		in := input(llm.CitationOmit, cited(source))
+		out, changes, err := Adapt(in, source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(changes) != 0 || len(out.Messages[1].Content[0].Block.Text.Citations) != 1 ||
+			out.Messages[1].Content[0].Replay == nil {
+			t.Fatalf("same-destination replay changed: %+v %+v", out.Messages[1], changes)
+		}
+	})
+
+	t.Run("caller citations without replay are dropped", func(t *testing.T) {
+		c := llm.Text("cited answer")
+		c.Block.Text.Citations = []content.Citation{{URL: "https://example.com"}}
+		out, changes, err := Adapt(input(llm.CitationOmit, c), target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Messages[1].Content[0].Block.Text.Citations) != 0 ||
+			len(changes) != 1 || changes[0].Action != llm.ContentChangeOmitCitations {
+			t.Fatalf("changes = %+v", changes)
+		}
+	})
+
+	t.Run("replay from this destination keeps strict checks", func(t *testing.T) {
+		// Replay data from the destination would carry its own citations
+		// back, so a foreign citation on it is still refused.
+		c := cited(source)
+		c.Block.Text.Citations[0].Origin = target
+		if _, _, err := Adapt(input(llm.CitationOmit, c), source); err == nil {
+			t.Fatal("foreign citation on same-destination replay accepted")
+		}
+	})
+}

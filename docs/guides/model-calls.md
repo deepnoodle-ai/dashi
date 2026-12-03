@@ -304,8 +304,9 @@ replay strip recorded. Message source remains intact and file IDs require
 origin. On a direct call, `Input.ContentPolicy` is strict by default: set
 `UnreplayableReasoning` or `ForeignProviderToolActivity` to permit recorded
 omission of reasoning or completed provider tool work the destination cannot
-replay. A Turn sets both, so a conversation can switch provider or model
-between calls; a `BeforeModel` hook can tighten the policy. Each omission is
+replay, and `UnreplayableCitations` to send cited text from another
+destination without its citations. A Turn sets all three, so a conversation
+can switch provider or model between calls; a `BeforeModel` hook can tighten the policy. Each omission is
 recorded in the model call's `ContentChanges`. Other unsupported content
 losses, including unknown opaque content, are rejected.
 See [content replay](../../design/provider-content-replay.md) for supported

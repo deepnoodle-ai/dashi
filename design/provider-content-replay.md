@@ -51,7 +51,8 @@ provider encoders own wire conversion. The original `Input` is never mutated.
 | Unfamiliar private fields | Preserve unchanged at the original destination; reject stripping or edits with unknown dependencies. |
 | Compatible reasoning or unknown opaque content | Replay complete, supported structural units. Display reasoning does not replace signed or encrypted data. |
 | Unreplayable reasoning | Reject by default; an explicit call policy may omit recognized reasoning and record `omit_reasoning`. |
-| Incompatible opaque content or citations | Reject. The reasoning policy cannot authorize their omission. |
+| Incompatible opaque content | Reject. The reasoning policy cannot authorize its omission. |
+| Text with citations from another destination | Reject by default; the citation policy may keep the text, drop its citations, and record `omit_citations`. Text whose replay is from the destination keeps strict checks. |
 | Provider file ID | Check its origin, including inside tool results; reject missing or incompatible provenance. |
 | Tool exchanges | Require unique calls and exactly one later result per call. Reject unresolved calls, orphan results, or ambiguous pairing. |
 
@@ -130,7 +131,7 @@ unsupported versions remain rejected. Replayless canonical reasoning may be
 omitted when the target cannot encode it. Unknown opaque blocks stay opaque.
 
 Plain-reasoning support is an explicit internal encoder capability, independent
-of model capability evidence. Reasoning-to-text conversion, citation omission,
+of model capability evidence. Reasoning-to-text conversion,
 file replacement, and general opaque omission remain deferred.
 
 Fixtures check serialization, source retention, strict rejection, paired history,

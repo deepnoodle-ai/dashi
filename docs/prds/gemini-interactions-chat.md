@@ -98,8 +98,8 @@ owns history; replay and edit rules are in
 - [ ] A session continues from Interactions to another provider the same
       way. An unknown step that is not tool activity (UC-5) blocks the
       handoff: Prepare fails with an error that names the step type. Text
-      with citations, as in Google Search answers, also blocks it until
-      issue #426 is fixed.
+      with citations, as in Google Search answers, hands off without its
+      citations (issue #426).
 - [ ] A host replays a recorded Turn and gets the same facts.
 
 ### UC-3: Reasoning and structured output

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -12,7 +13,9 @@ import (
 	"github.com/deepnoodle-ai/dashi/catalog"
 	"github.com/deepnoodle-ai/dashi/internal/providertest"
 	"github.com/deepnoodle-ai/dashi/llm"
+	"github.com/deepnoodle-ai/dashi/providers/anthropic/messages"
 	"github.com/deepnoodle-ai/dashi/providers/google/gemini"
+	"github.com/deepnoodle-ai/dashi/providers/openai/responses"
 	"github.com/deepnoodle-ai/dashi/tool"
 )
 
@@ -236,4 +239,101 @@ func TestInteractionsSharedProviderTools(t *testing.T) {
 	if _, err := client.Prepare(t.Context(), input); err != nil {
 		t.Fatalf("Interactions refused its own tool: %v", err)
 	}
+}
+
+// A Google Search answer carries citations. The session moves to Anthropic
+// and to OpenAI with the text kept and the citations dropped, each drop
+// recorded, and replays to Interactions itself unchanged.
+func TestInteractionsCitedTextHandsOff(t *testing.T) {
+	_, source := newInteractionsServer(t, 200, "search-answer.json")
+	result, _, err := interactionsCall(t, source, hello("gemini-3.8-flash", false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer := result.Message.Content[1]
+	if len(answer.Block.Text.Citations) == 0 {
+		t.Fatal("fixture answer has no citations")
+	}
+	input := func(model string) llm.Input {
+		return llm.Input{
+			Model: model,
+			ContentPolicy: llm.ContentPolicy{
+				UnreplayableReasoning:       llm.ReasoningOmit,
+				ForeignProviderToolActivity: llm.ProviderToolOmit,
+				UnreplayableCitations:       llm.CitationOmit,
+			},
+			Messages: []llm.Message{
+				llm.UserMessage(llm.Text("hello")),
+				result.Message,
+				llm.UserMessage(llm.Text("And the weather tomorrow?")),
+			},
+		}
+	}
+	anthropic, err := messages.New(messages.Config{APIKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	openai, err := responses.New(responses.Config{APIKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		client llm.Client
+		model  string
+	}{
+		{"anthropic", anthropic, "claude-haiku-5-5"},
+		{"openai", openai, "gpt-5.5"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			request, err := tc.client.Prepare(t.Context(), input(tc.model))
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := string(request.Body())
+			if !strings.Contains(body, "Buenos Aires") {
+				t.Fatalf("body lost the answer text: %s", body)
+			}
+			for _, leak := range []string{"vertexaisearch", "url_citation", "annotations\":[{"} {
+				if strings.Contains(body, leak) {
+					t.Fatalf("body carries a Gemini citation (%s): %s", leak, body)
+				}
+			}
+			omitted := false
+			for _, change := range request.Snapshot().ContentChanges {
+				if change.Action == llm.ContentChangeOmitCitations {
+					omitted = change.MessageIndex == 1 && change.ContentIndex == 1
+				}
+			}
+			if !omitted {
+				t.Fatalf("citation omission not recorded: %+v", request.Snapshot().ContentChanges)
+			}
+		})
+	}
+
+	t.Run("same client and model", func(t *testing.T) {
+		request, err := source.Prepare(t.Context(), input("gemini-3.8-flash"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if changes := request.Snapshot().ContentChanges; len(changes) != 0 {
+			t.Fatalf("same-destination replay changed content: %+v", changes)
+		}
+		var response, body struct {
+			Steps []json.RawMessage `json:"steps"`
+			Input []json.RawMessage `json:"input"`
+		}
+		_ = json.Unmarshal(readFixture(t, "search-answer.json"), &response)
+		_ = json.Unmarshal(request.Body(), &body)
+		for i := range response.Steps {
+			if !sameJSON(body.Input[i+1], response.Steps[i]) {
+				t.Fatalf("step %d = %s\nwant %s", i, body.Input[i+1], response.Steps[i])
+			}
+		}
+	})
+}
+
+func sameJSON(a, b json.RawMessage) bool {
+	var x, y any
+	return json.Unmarshal(a, &x) == nil && json.Unmarshal(b, &y) == nil && reflect.DeepEqual(x, y)
 }
