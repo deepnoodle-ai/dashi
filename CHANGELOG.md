@@ -38,6 +38,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   sends `prompt_cache_options.ttl` `"12h"`, priced at the new
   `Rates.CacheWrite12h` (2.5x input) via `Usage.CacheCreation12hInputTokens`.
 
+### Changed
+
+- **GPT-5.6 and later with a `TTL` above 30m** now get 12-hour writes at 2.5x
+  input, not 30-minute writes at 1.25x with a `setting_clamped` warning.
+
 ### Fixed
 
 - **Anthropic thinking after a history change:** requests that send thinking

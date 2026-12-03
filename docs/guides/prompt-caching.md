@@ -39,10 +39,9 @@ agent := dashi.Agent{
   the route offers that is at least `TTL`: 1 hour on Claude, 24 hours on the
   OpenAI models before GPT-5.6 that offer it, and 12 hours from GPT-5.6.
   Above the longest it sends the longest, with a `setting_clamped` warning.
-  Where no
-  lifetime can be requested (Gemini, Chat Completions, and Responses routes
-  such as Grok's whose model info does not state `prompt_cache` support) it
-  is omitted with a `setting_omitted` warning. Under `CapabilityStrict` both
+  Where no lifetime can be requested (Gemini, Chat Completions, and
+  Responses routes such as Grok's whose model info does not state
+  `prompt_cache` support) it is omitted with a `setting_omitted` warning. Under `CapabilityStrict` both
   are errors.
 - `StableTTL` is the shortest lifetime you want for the stable part: the tools
   and system prompt, which every run and conversation of an agent shares.
