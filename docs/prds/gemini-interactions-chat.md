@@ -1,7 +1,7 @@
 # Run Gemini agents on the Interactions API
 
-Status: In review\
-PRD PR: #417  Implementation PR: #429  Updated: 2026-12-02\
+Status: Shipped in #429, #431, and #PRNUM\
+PRD PR: #417  Implementation PRs: #429, #431, #PRNUM  Updated: 2026-12-02\
 Spec: [design/gemini-interactions-chat.md](../design/gemini-interactions-chat.md)
 
 ## Problem
@@ -48,25 +48,25 @@ later.
 
 ### UC-1: Switch an agent with one change
 
-- [ ] The zero `InteractionsConfig` reads `GEMINI_API_KEY`, then
+- [x] The zero `InteractionsConfig` reads `GEMINI_API_KEY`, then
       `GOOGLE_API_KEY`, and calls `DefaultInteractionsEndpoint`; with no
       key, the first call fails before dispatch with `llm.ErrNoAPIKey`.
-- [ ] `InteractionsConfig{Vertex: true}` resolves `Project`, `Location`,
+- [x] `InteractionsConfig{Vertex: true}` resolves `Project`, `Location`,
       and `CredentialScope` as `gemini.Config` does (an empty scope
       defaults to `project:` + Project) and sends an ADC token. A
       `us-*` or `europe-*` region goes to `us` or `eu` with a recorded
       `location` adjustment; any other location outside `global`, `us`,
       and `eu` fails `NewInteractions` with a message that names its
       source and lists them.
-- [ ] `client.API()` is `"google.interactions"`; the turn records it.
-- [ ] Streamed text, reasoning, and tool-call deltas reach live updates,
+- [x] `client.API()` is `"google.interactions"`; the turn records it.
+- [x] Streamed text, reasoning, and tool-call deltas reach live updates,
       with indexes that match the final message content.
-- [ ] Every request sends `store: false` and no `previous_interaction_id`.
-- [ ] `out.Spend` has input, cached, output, reasoning, and tool-use
+- [x] Every request sends `store: false` and no `previous_interaction_id`.
+- [x] `out.Spend` has input, cached, output, reasoning, and tool-use
       tokens and a catalog cost for each catalog Gemini model on the
       API-key endpoint; Vertex gets model facts from `Models`, as on
       `gemini.New`.
-- [ ] A Start with an empty model gets the catalog default for "google".
+- [x] A Start with an empty model gets the catalog default for "google".
 
 The one change:
 
@@ -85,17 +85,17 @@ Several turns with local tool calls, reasoning, and Google Search. Dashi
 owns history; replay and edit rules are in
 [spec section 5](../design/gemini-interactions-chat.md#5-replay).
 
-- [ ] Each request sends every earlier message as steps; model steps
+- [x] Each request sends every earlier message as steps; model steps
       replay under the spec's guarantee (Google's step boundaries,
       byte-equal from a complete call, JSON-equal from a stream,
       signatures unchanged). No call returns 400.
-- [ ] A session from `gemini.New`, Anthropic, or OpenAI continues with no
+- [x] A session from `gemini.New`, Anthropic, or OpenAI continues with no
       400: text, tool calls, and tool results carry over; reasoning and
       Google-run tool activity are omitted, each a recorded content
-      change. Tool calls without an Interactions signature go as plain
-      `function_call` steps, or with Google's validator-skip signature
-      if the live check needs it; the turn does not fail.
-- [ ] A session continues from Interactions to another provider the same
+      change. Tool calls without an Interactions signature go with Google's
+      validator-skip signature, which the live check showed is needed;
+      the turn does not fail.
+- [x] A session continues from Interactions to another provider the same
       way. An unknown step that is not tool activity (UC-5) blocks the
       handoff: Prepare fails with an error that names the step type. Text
       with citations, as in Google Search answers, hands off without its
@@ -104,49 +104,49 @@ owns history; replay and edit rules are in
 
 ### UC-3: Reasoning and structured output
 
-- [ ] `Reasoning.Effort` sends `thinking_level`, fitted to the model's
+- [x] `Reasoning.Effort` sends `thinking_level`, fitted to the model's
       levels as on `generateContent`; `ReasoningSummary` sends
       `thinking_summaries` `auto` or `none`.
-- [ ] `Reasoning.BudgetTokens` sends a `thinking_level` by the
+- [x] `Reasoning.BudgetTokens` sends a `thinking_level` by the
       [spec's budget rule](../design/gemini-interactions-chat.md#2-request-building),
       with a reasoning adjustment recording the budget and level sent.
-- [ ] `Temperature` is omitted with an adjustment (no such field).
-- [ ] A Start with `OutputSchema` completes through `dashi_submit_output`,
+- [x] `Temperature` is omitted with an adjustment (no such field).
+- [x] A Start with `OutputSchema` completes through `dashi_submit_output`,
       as on `generateContent`.
 
 ### UC-4: Google-run tools
 
-- [ ] The existing Google Search, URL context, code execution, and file
+- [x] The existing Google Search, URL context, code execution, and file
       search constructors work on both clients. Their tools keep
       recording `API: "google.generate_content"`, which the Interactions
       client accepts as well as `google.interactions`.
-- [ ] Their steps record as provider tool use and result, with
+- [x] Their steps record as provider tool use and result, with
       `generateContent`'s meters (web searches, URL fetches, code runs,
       file searches).
-- [ ] URL, file, and place annotations on text become text citations.
+- [x] URL, file, and place annotations on text become text citations.
 
 ### UC-5: A step Dashi does not know yet (typed passthrough)
 
 Google adds a step type, such as `tool_search_call`; the tool-search
 track adds only the request side (`tool_search`, `defer_loading`).
 
-- [ ] A new `<name>_call` / `<name>_result` step records as provider tool
+- [x] A new `<name>_call` / `<name>_result` step records as provider tool
       use / result with `Type` set to the step type and `Name` from the
       step's `name` field, else `<name>`. Any other unknown step records
       as opaque content. Neither fails the call.
-- [ ] Both replay to the same destination under the spec's guarantee.
-- [ ] On handoff, unknown provider tool activity is omitted with a
+- [x] Both replay to the same destination under the spec's guarantee.
+- [x] On handoff, unknown provider tool activity is omitted with a
       content change; unknown opaque content is refused by Prepare, as
       today.
 
 ### UC-6: Failures
 
-- [ ] A rejected call carries `generateContent`'s error categories and
+- [x] A rejected call carries `generateContent`'s error categories and
       reasons (rate limit, quota, context window, media), read from the
       Interactions error body.
-- [ ] A stream that ends without `interaction.completed` returns an error
+- [x] A stream that ends without `interaction.completed` returns an error
       and keeps the partial message.
-- [ ] Status `incomplete` or `requires_continuation` stops as max tokens.
+- [x] Status `incomplete` or `requires_continuation` stops as max tokens.
 
 ## Requirements
 

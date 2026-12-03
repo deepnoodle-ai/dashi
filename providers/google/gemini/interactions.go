@@ -43,8 +43,9 @@ type InteractionsConfig struct {
 	// that as a location adjustment with a warning; any other location fails
 	// NewInteractions.
 	Location string
-	// CredentialScope names the credential principal in replay origins
-	// without storing the credential. It defaults to "project:" + Project.
+	// CredentialScope applies to Vertex only. It names the credential
+	// principal in replay origins without storing the credential, and
+	// defaults to "project:" + Project.
 	CredentialScope string
 	// Endpoint defaults to DefaultInteractionsEndpoint, the v1beta route that
 	// carries Google's newest features. A v1 URL ending in /interactions

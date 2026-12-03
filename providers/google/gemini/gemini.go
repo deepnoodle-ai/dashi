@@ -59,8 +59,9 @@ type Config struct {
 	// llm.ErrNoAPIKey.
 	APIKey string
 	// Vertex selects Google's Vertex AI backend. Project and Location are
-	// resolved at construction; CredentialScope identifies the credential
-	// principal for private replay without storing the credential itself.
+	// resolved at construction. CredentialScope, used only with Vertex,
+	// identifies the credential principal for private replay without
+	// storing the credential itself; it defaults to "project:" + Project.
 	Vertex          bool
 	Project         string
 	Location        string
@@ -105,11 +106,13 @@ func New(config Config) (*Client, error) {
 		if config.Location == "" {
 			config.Location = "global"
 		}
-		if config.Project == "" ||
-			config.CredentialScope == "" ||
-			config.APIKey != "" {
-			return nil, errors.New("gemini: Vertex requires project and credential scope, without API key")
+		if config.APIKey != "" {
+			return nil, errors.New("gemini: Vertex uses Application Default Credentials; remove APIKey")
 		}
+		if config.Project == "" {
+			return nil, errors.New("gemini: Vertex requires a project: set Project or GOOGLE_CLOUD_PROJECT")
+		}
+		config.CredentialScope = cmp.Or(config.CredentialScope, "project:"+config.Project)
 		defaultEndpoint = fmt.Sprintf(
 			"https://%s/v1/projects/%s/locations/%s/publishers/google/models/{model}:generateContent",
 			vertexHost(config.Location),

@@ -109,6 +109,12 @@ func (wire interactionsCodec) readStream(
 			}
 			if e.EventType == "interaction.completed" {
 				completed = true
+				// The event itself says the interaction ended. Without a
+				// terminal status in it or an earlier event, it ended as
+				// completed rather than failing as having no status.
+				if status, _ := envelope["status"].(string); !terminalStatus(status) {
+					envelope["status"] = "completed"
+				}
 				if value, ok := interaction["usage"]; ok && value != nil {
 					usage(value)
 				}
@@ -264,7 +270,11 @@ func (s *streamStep) apply(delta map[string]any, sink llm.Sink) {
 		s.fields["content"] = append(blocks, maps.Clone(delta))
 	default:
 		// Call and result deltas, including ones named after a step type
-		// Dashi does not know, carry the step's own fields.
+		// Dashi does not know, carry the step's own fields. A later value
+		// replaces an earlier one, so a string field Google split across
+		// deltas would keep only its last piece. Google's delta schemas
+		// give each such field whole, and appending would corrupt a field
+		// such as id if a delta repeated it.
 		for key, value := range delta {
 			if key != "type" {
 				s.fields[key] = value
