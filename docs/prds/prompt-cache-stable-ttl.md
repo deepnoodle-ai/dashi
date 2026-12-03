@@ -27,9 +27,10 @@ conversations with a large, fixed set of tools and instructions, such as
 scheduled routines or a chat agent with many users. Secondary: a host that
 bills turns and must see what a call may cost.
 
-**Not reached:** parity with Dive for one long chat that pauses. Dive also
-keeps the history for an hour (see Not in scope). Such a host can set
-`TTL: time.Hour` today.
+**Not reached:** keeping the history of one long chat that pauses. Such a
+host sets `TTL: time.Hour`, which is the only placement that keeps the
+history across a pause. Dive's history anchors do not; live probes showed
+they make a paused chat cost more (see Not in scope).
 
 ## Context
 
@@ -156,11 +157,10 @@ omit `StableTTL` with a `setting_omitted` warning on
 
 ## Not in scope
 
-- **History anchors** (#448). Dive also puts 1-hour points inside long
-  histories, so a chat that pauses reads its earlier messages too. The spec
-  rejected Dive's anchors, and the docs do not make clear what a new 1-hour
-  anchor costs inside a prefix that a 5-minute entry already covers. #448
-  asks for that measurement and for usage data before deciding.
+- **History anchors** (#448). Dive puts 1-hour points inside long
+  histories. Live probes on 2026-12-03 measured them: a 1-hour point inside
+  a prefix that a 5-minute entry covers writes nothing, so it misses after a
+  pause and the rewrite costs 2x. Rejected; see the spec's Alternatives.
 - **The `dashi` CLI default.** The CLI could set `StableTTL: time.Hour` for
   its large system prompt and toolset. Other work is changing the CLI now; a
   follow-up can decide.
