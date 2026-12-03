@@ -328,6 +328,8 @@ func (c Capabilities) Intersect(o Capabilities) Capabilities {
 		Features:      make(map[Feature]Support),
 		// A key default is model evidence; API limits never state it.
 		CacheKeyDefault: c.CacheKeyDefault || o.CacheKeyDefault,
+		// So is reasoning by default.
+		ReasoningByDefault: c.ReasoningByDefault || o.ReasoningByDefault,
 	}
 	for _, features := range []map[Feature]Support{
 		c.Features,

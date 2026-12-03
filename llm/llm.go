@@ -671,7 +671,9 @@ type Result struct {
 	Served ModelRef `json:"served"`
 
 	// Warnings repeats the prepared request's warnings, so a caller holding
-	// only the result can still report what was not sent as asked.
+	// only the result can still report what was not sent as asked. Warnings
+	// the response itself reports, such as input the provider dropped,
+	// follow them.
 	Warnings []Warning `json:"warnings,omitempty"`
 
 	// Raw is the provider's response body, kept for debugging and fidelity.

@@ -126,7 +126,11 @@ func (wire codec) readStream(
 			Message      json.RawMessage
 			ContentBlock json.RawMessage `json:"content_block"`
 			Usage        json.RawMessage
-			Delta        struct {
+			// InputTransformations comes again in the final
+			// message_delta after a mid-stream fallback, with the
+			// serving model's entries.
+			InputTransformations json.RawMessage `json:"input_transformations"`
+			Delta                struct {
 				Type         string
 				Text         string
 				Thinking     string
@@ -299,6 +303,9 @@ func (wire codec) readStream(
 			}
 			if len(e.Delta.StopSequence) > 0 {
 				envelope["stop_sequence"] = e.Delta.StopSequence
+			}
+			if len(e.InputTransformations) > 0 {
+				envelope["input_transformations"] = e.InputTransformations
 			}
 			// Usage in message_delta is cumulative, so it is absorbed into the
 			// usage reported at message_start rather than summed.

@@ -1,0 +1,45 @@
+{
+    "model": "claude-haiku-5-5",
+    "id": "msg_011Ches3rLxK1vqHUiui2sPP",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+        {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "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"
+        },
+        {
+            "type": "text",
+            "text": "**27**\n\nNote: I should correct my earlier answer. Below 100 the count is **16**, not 15 (the extra one is 32 = 2⁵)."
+        }
+    ],
+    "container": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+        "input_tokens": 54,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 1169,
+        "output_tokens_details": {
+            "thinking_tokens": 1117
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+    },
+    "input_transformations": [
+        {
+            "type": "thinking_dropped",
+            "path": "messages.1.content.0",
+            "reason": "prefix_binding_mismatch"
+        }
+    ],
+    "diagnostics": null
+}

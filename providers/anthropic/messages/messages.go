@@ -410,6 +410,12 @@ func (p *Client) Prepare(
 			body["thinking"].(map[string]any)["display"] = "omitted"
 		}
 	}
+	if p.defaultThinking(r.Model, r.Settings) {
+		// The model thinks with no thinking parameter, and its signed
+		// blocks come back in later requests. block_binding goes only in
+		// a thinking object, and adaptive is what the model does anyway.
+		body["thinking"] = map[string]any{"type": "adaptive"}
+	}
 	if thinking, ok := body["thinking"].(map[string]any); ok && p.blockBinding != "" {
 		// Send adds the thinking-binding-controls beta header.
 		thinking["block_binding"] = map[string]any{
@@ -691,12 +697,29 @@ func (p *Client) requestBetas(prepared llm.Request) []string {
 	if prepared.Effective().TaskBudget != nil {
 		betas = append(betas, betaTaskBudgets)
 	}
-	// Prepare sends thinking exactly when reasoning survives fitting, and
-	// adds block_binding to it whenever the client has a value.
-	if p.blockBinding != "" && prepared.Effective().Reasoning != nil {
+	// Prepare sends thinking exactly when reasoning survives fitting or the
+	// model thinks by default, and adds block_binding to it whenever the
+	// client has a value.
+	effective := prepared.Effective()
+	if p.blockBinding != "" &&
+		(effective.Reasoning != nil || p.defaultThinking(prepared.Input().Model, effective)) {
 		betas = append(betas, betaThinkingBindingControls)
 	}
 	return betas
+}
+
+// defaultThinking reports whether a request without Reasoning sends an
+// adaptive thinking object to carry block_binding: the client sends a
+// binding, and model knowledge says the model thinks with no thinking
+// parameter, so the object changes nothing else. On a model that does not
+// think by default it would turn thinking on, so unknown models get none.
+// A temperature, which the API rejects beside thinking, keeps it off.
+func (p *Client) defaultThinking(model string, settings llm.Settings) bool {
+	if p.blockBinding == "" || settings.Reasoning != nil || settings.Temperature != nil {
+		return false
+	}
+	info, _ := p.client.ModelInfo(model)
+	return info.Capabilities.ReasoningByDefault
 }
 
 // minTaskBudget is the smallest task budget total the Messages API accepts.
@@ -758,8 +781,9 @@ func (p *Client) Send(
 	maybeSent := false
 	defer func() {
 		// Warnings ride on every result, including partial ones, so a failed
-		// call still explains how its request differed from the input.
-		result.Warnings = prepared.Warnings()
+		// call still explains how its request differed from the input. The
+		// response's own warnings, such as dropped thinking, follow.
+		result.Warnings = append(prepared.Warnings(), result.Warnings...)
 		// A stop kind marks a call that may have run, so a call that was
 		// definitely not sent carries none.
 		if callErr != nil && maybeSent {
@@ -970,6 +994,9 @@ func (wire codec) decode(
 		Content    []json.RawMessage
 		StopReason string `json:"stop_reason"`
 		Usage      json.RawMessage
+		// InputTransformations lists what Anthropic changed in the
+		// request's input, such as thinking blocks it dropped.
+		InputTransformations []inputTransformation `json:"input_transformations"`
 	}
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return r, providerhttp.Failure(
@@ -1008,6 +1035,8 @@ func (wire codec) decode(
 		)
 	}
 	r.Usage, r.ServiceTier = usage, tier
+	// Send puts the prepared request's warnings before these.
+	r.Warnings = droppedThinkingWarnings(v.InputTransformations)
 	r.Stop = llm.Stop{
 		Kind: llm.ClassifyStopReason(v.StopReason),
 		Raw:  v.StopReason,
