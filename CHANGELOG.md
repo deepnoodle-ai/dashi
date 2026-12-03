@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-03
+
 ### Fixed
 
 - **Tool search after a loaded tool:** a reply that calls tool search beside
