@@ -126,7 +126,7 @@ func (s *replayState) recordResult(
 	if result.Stop.Kind == llm.StopPause {
 		s.ProviderPauses++
 	}
-	s.pausedProviderTool = pausedMidProviderToolCall(*result)
+	s.openProviderTool = leavesProviderToolOpen(*result)
 	if result.Stop.Kind == llm.StopToolUse ||
 		result.Stop.Kind == llm.StopFinished {
 		for _, part := range result.Message.Content {

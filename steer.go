@@ -160,11 +160,11 @@ func (st *steerState) claim(id string) {
 // A failing inbox or an invalid steer never fails the turn: it is
 // recorded as a WarningInbox on the next step, and the steer stays in the
 // inbox. A waiting Cancel ends the run (see cancelFromInbox). Steers wait
-// while a provider pause leaves a provider tool call unfinished, and reach
-// the call after its continuation.
+// while a reply leaves a provider tool call unfinished, and reach the call
+// after the reply that finishes it.
 func (r *runtime) waitingSteers(s *replayState) []ContextItem {
 	source := r.opts.inbox
-	if source == nil || s.pausedProviderTool {
+	if source == nil || s.openProviderTool {
 		return nil
 	}
 	unlock := r.lockSource()
@@ -633,13 +633,16 @@ func recordedItems(t Turn) map[string]ContextItem {
 	return out
 }
 
-// pausedMidProviderToolCall reports whether result is a provider pause that
-// left a provider tool call unfinished, as an Anthropic pause_turn during a
-// web search does. Such a call is like a tool call awaiting its result: a
-// steer may not land between them, and providers reject a request that does
-// not end with the paused result.
-func pausedMidProviderToolCall(result llm.Result) bool {
-	if result.Stop.Kind != llm.StopPause {
+// leavesProviderToolOpen reports whether result asks for another model call
+// while a provider tool call in it is unfinished. An Anthropic pause_turn
+// during a web search does this. So does a reply that calls a provider tool,
+// such as tool search, beside a client tool: the provider stops for the
+// client call first and finishes its own in the next reply. Such a call is
+// like a tool call awaiting its result. Until the next reply, the request
+// may hold nothing after it but tool results, so no steer or context item
+// may land there.
+func leavesProviderToolOpen(result llm.Result) bool {
+	if result.Stop.Kind != llm.StopPause && result.Stop.Kind != llm.StopToolUse {
 		return false
 	}
 	open := map[string]bool{}

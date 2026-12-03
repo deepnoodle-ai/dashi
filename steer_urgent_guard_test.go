@@ -688,6 +688,8 @@ func TestPausedMidProviderToolCall(t *testing.T) {
 	}
 	notPaused := pausedMidSearch()
 	notPaused.Stop = llm.Stop{Kind: llm.StopFinished}
+	besideCall := pausedMidSearch()
+	besideCall.Stop = llm.Stop{Kind: llm.StopToolUse}
 	cases := []struct {
 		name   string
 		result llm.Result
@@ -697,11 +699,12 @@ func TestPausedMidProviderToolCall(t *testing.T) {
 		{"result in the same message", pausedWithFinishedSearch(), false},
 		{"completed status", withStatus("completed"), false},
 		{"failed status", withStatus("failed"), false},
-		{"not a pause", notPaused, false},
+		{"a finished reply", notPaused, false},
+		{"beside a client call", besideCall, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := pausedMidProviderToolCall(c.result); got != c.want {
+			if got := leavesProviderToolOpen(c.result); got != c.want {
 				t.Fatalf("pausedMidHostedCall = %v, want %v", got, c.want)
 			}
 		})
