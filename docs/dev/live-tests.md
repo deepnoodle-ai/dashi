@@ -442,6 +442,17 @@ returned 400, as Meta documents. Meta accepts only tool choice `auto`, so
 there is no `any` check. The recorded response is
 `providers/meta/testdata/tool-search.json`.
 
+A later raw probe the same day checked replay without the search tool, the
+request Dashi sends under `ProviderToolReject` when a call with effort
+`none` sends the deferred tools in full. No Muse model accepts effort `none`
+(`muse-ember-1.0`, `muse-spark-1.3`, and `muse-wonder-1.0` each returned
+400 naming `minimal` through `max`), so the probe used the default effort:
+the recorded turn with its `tool_search_call` and `tool_search_output`
+replayed, every tool in full, and no `tool_search` tool. Ember and Spark
+each answered with a call to `get_rate`, no 400, the same as without the
+pair. Dashi therefore keeps the pair on that path; under `ProviderToolOmit`
+it drops the pair as it does elsewhere. Four small paid calls.
+
 xAI documents `tool_search` and `defer_loading` in its API reference only,
 with no model list. A raw call on `grok-4.3` returned 403: "The
 tool_search tool and defer_loading are only available for alpha users".

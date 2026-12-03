@@ -96,13 +96,10 @@ func TestToolSearchDefersOnCatalogModels(t *testing.T) {
 	}
 }
 
-// Meta rejects tool search with reasoning effort none. Its catalog models
-// do not accept none at all (Prepare fails), so this matters for a model
-// whose configured knowledge accepts none: it gets every tool in full, no
-// tool_search, and the deferred tools listed as ignored (the root warns);
-// the request never fails.
-func TestToolSearchWithEffortNoneSendsToolsInFull(t *testing.T) {
-	const endpoint = "https://meta.fixture.test/v1/responses"
+// effortNoneClient is a Meta client whose configured model "fixture"
+// accepts reasoning effort none and tool search.
+func effortNoneClient(t *testing.T, endpoint string) *meta.Client {
+	t.Helper()
 	client, err := meta.New(meta.Config{
 		APIKey: "test", Endpoint: endpoint,
 		Models: map[string]llm.ModelInfo{"fixture": {
@@ -123,6 +120,16 @@ func TestToolSearchWithEffortNoneSendsToolsInFull(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return client
+}
+
+// Meta rejects tool search with reasoning effort none. Its catalog models
+// do not accept none at all (Prepare fails), so this matters for a model
+// whose configured knowledge accepts none: it gets every tool in full, no
+// tool_search, and the deferred tools listed as ignored (the root warns);
+// the request never fails.
+func TestToolSearchWithEffortNoneSendsToolsInFull(t *testing.T) {
+	client := effortNoneClient(t, "https://meta.fixture.test/v1/responses")
 	for _, effort := range []string{"low", "none"} {
 		req := prepare(t, client, "fixture", llm.Settings{Reasoning: &llm.ReasoningSettings{Effort: effort}})
 		got, ignored := wireTools(t, req), req.Snapshot().DeferLoadingIgnoredTools
@@ -186,5 +193,94 @@ func TestToolSearchFixtureDecodes(t *testing.T) {
 		found.CallID != use.ID || !slices.Equal(found.LoadedTools, loaded) ||
 		call.Name != "get_weather" || result.Stop.Kind != llm.StopToolUse {
 		t.Fatalf("use %+v result %+v call %+v stop %+v", use, found, call, result.Stop)
+	}
+}
+
+// With effort none the deferred tools go in full and no tool_search is
+// offered, yet a search pair already in the history replays under the
+// default policy (llm.ProviderToolReject): every tool it loaded is still
+// offered, and Meta accepts the pair without the search tool (raw probe on
+// muse-ember-1.0 and muse-spark-1.3, 2026-12-02; docs/dev/live-tests.md).
+// Under llm.ProviderToolOmit the shared rule drops it.
+func TestToolSearchWithEffortNoneReplaysSearchPair(t *testing.T) {
+	fixture, err := os.ReadFile("testdata/tool-search.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		w.Write(fixture)
+	}))
+	t.Cleanup(server.Close)
+	client := effortNoneClient(t, server.URL)
+	none := llm.Settings{Reasoning: &llm.ReasoningSettings{Effort: "none"}}
+	req, err := client.Prepare(t.Context(), llm.Input{
+		Model:    "fixture",
+		Messages: []llm.Message{llm.UserMessage(llm.Text("weather in Paris?"))},
+		Tools:    searchTools(),
+		Settings: llm.Settings{Reasoning: &llm.ReasoningSettings{Effort: "low"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := client.Send(t.Context(), llm.Call{Request: req})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var call *tool.Call
+	for _, c := range result.Message.Content {
+		if c.ToolCall != nil {
+			call = c.ToolCall
+		}
+	}
+	if call == nil {
+		t.Fatal("fixture has no tool call")
+	}
+	history := []llm.Message{
+		llm.UserMessage(llm.Text("weather in Paris?")),
+		result.Message,
+		llm.UserMessage(llm.Content{
+			Kind:       llm.ContentToolResult,
+			ToolResult: &llm.ToolResult{CallID: call.ID, Output: tool.TextOutput("Sunny.")},
+		}),
+	}
+	searchItems := func(req llm.Request) []string {
+		var body struct {
+			Input []struct{ Type string } `json:"input"`
+		}
+		if err := json.Unmarshal(req.Body(), &body); err != nil {
+			t.Fatal(err)
+		}
+		var types []string
+		for _, item := range body.Input {
+			if strings.HasPrefix(item.Type, "tool_search") {
+				types = append(types, item.Type)
+			}
+		}
+		return types
+	}
+	const full = "shop_hours,get_weather,get_rate,refund_order,track_order,list_coupons,get_stock"
+	for _, policy := range []llm.ProviderToolActivityPolicy{llm.ProviderToolReject, llm.ProviderToolOmit} {
+		req, err := client.Prepare(t.Context(), llm.Input{
+			Model: "fixture", Messages: history, Tools: searchTools(), Settings: none,
+			ContentPolicy: llm.ContentPolicy{ForeignProviderToolActivity: policy},
+		})
+		if err != nil {
+			t.Fatalf("%q: %v", policy, err)
+		}
+		items, changes := searchItems(req), req.Snapshot().ContentChanges
+		if got := wireTools(t, req); got != full {
+			t.Fatalf("%q: tools %s", policy, got)
+		}
+		switch policy {
+		case llm.ProviderToolReject:
+			if !slices.Equal(items, []string{"tool_search_call", "tool_search_output"}) || len(changes) != 0 {
+				t.Fatalf("reject: items %v changes %+v", items, changes)
+			}
+		case llm.ProviderToolOmit:
+			if len(items) != 0 || len(changes) != 2 {
+				t.Fatalf("omit: items %v changes %+v", items, changes)
+			}
+		}
 	}
 }
