@@ -423,3 +423,47 @@ named servers, and a search without a query loaded all 40 tools of a
 40-tool namespace. The fixture
 `providers/openai/responses/testdata/tool-search-namespace.json` is a raw
 probe response from that run.
+
+## Meta tool search
+
+`providers/live_tool_search_test.go` runs `TestLiveMetaToolSearch` on `muse-ember-1.0`:
+
+```sh
+DASHI_LIVE_TEST=1 go test -tags live ./providers -run TestLiveMetaToolSearch -v
+```
+
+On 2026-12-02 it passed in four calls. The model sent a `tool_search_call`
+(`paths: [""]`), the `tool_search_output` loaded all six deferred tools,
+it called `get_weather`, and the second call read 4,596 cached tokens. A
+second Turn on the same history replayed the search items (no omission,
+no 400) and called the tool again. Raw probes the same day: tool search
+with a `json_schema` `text.format` returned 400, as Meta documents. Effort
+`none` also returned 400, but because no Muse model accepts `none` at all
+(see the next paragraph). Meta accepts only tool choice `auto`, so
+there is no `any` check. The recorded response is
+`providers/meta/testdata/tool-search.json`.
+
+A later raw probe the same day checked replay without the search tool, the
+request Dashi sends under `ProviderToolReject` when a call with effort
+`none` sends the deferred tools in full. No Muse model accepts effort `none`
+(`muse-ember-1.0`, `muse-spark-1.3`, and `muse-wonder-1.0` each returned
+400 naming `minimal` through `max`), so the probe used the default effort:
+the recorded turn with its `tool_search_call` and `tool_search_output`
+replayed, every tool in full, and no `tool_search` tool. Ember and Spark
+each answered with a call to `get_rate`, no 400, the same as without the
+pair. Dashi therefore keeps the pair on that path; under `ProviderToolOmit`
+it drops the pair as it does elsewhere. Four small paid calls.
+
+Namespaces: one raw call on 2026-12-02 sent `muse-ember-1.0` four deferred
+tools in two namespaces (`weather`, `orders`) plus `tool_search`. Meta
+returned 200; the model searched `paths: ["weather"]`, the output loaded only
+`get_weather` and `get_forecast`, and it called the tool as
+`name: "weather.get_weather"` with no `namespace` field. OpenAI returns
+`name: "get_weather"` with `namespace: "weather"`, which is what Dashi
+decodes and builds on handoff. Meta stays flat until Dashi maps Meta's
+dotted names both ways and a live handoff passes.
+
+xAI documents `tool_search` and `defer_loading` in its API reference only,
+with no model list. A raw call on `grok-4.3` returned 403: "The
+tool_search tool and defer_loading are only available for alpha users".
+Grok stays on Dashi's search.

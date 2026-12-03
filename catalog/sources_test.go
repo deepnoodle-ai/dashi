@@ -236,6 +236,20 @@ var claimSources = []claimSource{
 		support: llm.SupportSupported,
 	},
 	{
+		// "Tool search runs on the Responses API and the Messages API,
+		// with any model that supports tool calling"; the Muse Spark,
+		// Ember, and Wonder pages each list tool calling (read
+		// 2026-12-02).
+		url: "https://dev.meta.ai/docs/tool-calling#tool-search",
+		models: []string{
+			"muse-wonder-1.0", "muse-ember-1.0", "muse-spark-1.3",
+			"muse-spark-1.3-contributor", "muse-spark-1.2",
+			"muse-spark-1.2-contributor", "muse-spark-1.1",
+		},
+		feature: llm.FeatureToolSearch,
+		support: llm.SupportSupported,
+	},
+	{
 		// The max and xhigh rows name these models.
 		url:     anthropicEffort,
 		models:  claudeAdaptiveOnly,

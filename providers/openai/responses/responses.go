@@ -82,6 +82,9 @@ type Config struct {
 // is owned; the configured HTTP client and transport remain shared.
 type Client struct {
 	client providerhttp.Client
+	// searchNeedsReasoning is set for Meta, whose tool search fails with
+	// reasoning effort none; such a request sends deferred tools in full.
+	searchNeedsReasoning bool
 }
 
 var _ llm.Client = (*Client)(nil)
@@ -132,7 +135,10 @@ func New(config Config) (*Client, error) {
 		"OPENAI_API_KEY",
 	)
 	client.CanDefer = canDefer
-	return &Client{client: client}, nil
+	return &Client{
+		client:               client,
+		searchNeedsReasoning: config.Provider == "meta",
+	}, nil
 }
 
 // Provider identifies the configured destination in model references and
@@ -194,29 +200,6 @@ func (p *Client) Prepare(
 	}
 	// Tools that cannot be deferred go in full; a deferred tool left
 	// means the request offers OpenAI's hosted tool search.
-	r = p.client.FitDeferLoading(r)
-	// Deferred tools with a namespace go inside it, with names and
-	// descriptions settled here; the snapshot names merged namespaces.
-	// Only OpenAI gets namespaces until a live call passes on another
-	// provider that shares this adapter (Meta): there they go flat.
-	var merged []string
-	if wire.origin.Provider == "openai" {
-		r.Tools, merged = toolsearch.Namespaces(r.Tools)
-	} else {
-		r.Tools = withoutNamespaces(r.Tools)
-	}
-	var searchTool string
-	if slices.ContainsFunc(r.Tools, deferred) {
-		searchTool = toolSearchTool
-	}
-	r, changes, err := providercontent.Adapt(
-		r,
-		wire.origin,
-		providercontent.AdaptOptions{ToolSearchTool: searchTool},
-	)
-	if err != nil {
-		return llm.Request{}, err
-	}
 	limits := apiLimits
 	if !p.sendsCacheLifetime(r.Model) {
 		limits = uncachedLimits
@@ -237,6 +220,34 @@ func (p *Client) Prepare(
 		p.client.Endpoint == "https://api.meta.ai/v1/responses" {
 		limits.Features = maps.Clone(limits.Features)
 		limits.Features[llm.FeatureReasoningSummary] = llm.SupportUnsupported
+	}
+	r = p.client.FitDeferLoading(r)
+	if p.searchNeedsReasoning && slices.ContainsFunc(r.Tools, deferred) &&
+		p.reasoningOff(r, limits) {
+		r = providercontent.FitDeferLoading(r, llm.SupportUnsupported, nil)
+	}
+	// Deferred tools with a namespace go inside it, with names and
+	// descriptions settled here; the snapshot names merged namespaces.
+	// Only OpenAI gets namespaces. Meta accepts them live but names a
+	// namespaced call "ns.tool" with no namespace field, which decoding
+	// and handoff replay do not map yet, so Meta's go flat.
+	var merged []string
+	if wire.origin.Provider == "openai" {
+		r.Tools, merged = toolsearch.Namespaces(r.Tools)
+	} else {
+		r.Tools = withoutNamespaces(r.Tools)
+	}
+	var searchTool string
+	if slices.ContainsFunc(r.Tools, deferred) {
+		searchTool = toolSearchTool
+	}
+	r, changes, err := providercontent.Adapt(
+		r,
+		wire.origin,
+		providercontent.AdaptOptions{ToolSearchTool: searchTool},
+	)
+	if err != nil {
+		return llm.Request{}, err
 	}
 	r, adjustments, err := p.client.Fit(r, limits, nil)
 	if err != nil {
