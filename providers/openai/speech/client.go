@@ -1,6 +1,7 @@
 // Package speech implements OpenAI's dedicated batch audio transcription and
-// speech endpoints. Each prepared request owns its wire bytes and Send makes
-// one attempt; streaming and realtime sessions are separate operations.
+// speech endpoints, and streaming recognition through a realtime
+// transcription session (Listen). Each prepared batch request owns its wire
+// bytes and Send makes one attempt.
 package speech
 
 import (
@@ -24,7 +25,9 @@ import (
 
 	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/internal/providerhttp"
+	"github.com/deepnoodle-ai/dashi/internal/realtimewire"
 	"github.com/deepnoodle-ai/dashi/model"
+	"github.com/deepnoodle-ai/dashi/realtime"
 	"github.com/deepnoodle-ai/dashi/speech"
 )
 
@@ -54,13 +57,18 @@ var builtInVoices = []string{
 type Config struct {
 	APIKey string
 	Client *http.Client
+	// Dial opens Listen's websocket. Nil means the default dialer, which
+	// uses Client's transport.
+	Dial realtime.DialFunc
 }
 
 // Client is safe for concurrent batch calls. It has no mutable per-call state.
 type Client struct {
-	apiKey string
-	http   http.Client
-	scope  string
+	apiKey   string
+	http     http.Client
+	scope    string
+	dial     realtime.DialFunc
+	dialHTTP *http.Client
 }
 
 func (*Client) String() string {
@@ -92,10 +100,22 @@ func New(config Config) (*Client, error) {
 	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}
+	// The websocket dialer refuses a client with a timeout; the session's
+	// context bounds it instead.
+	var dialHTTP *http.Client
+	if config.Client != nil {
+		copied := *config.Client
+		copied.Timeout = 0
+		dialHTTP = &copied
+	}
+	dial := config.Dial
+	if dial == nil {
+		dial = realtimewire.Dial
+	}
 	scopeBytes, _ := json.Marshal([]string{endpoint, key})
 	scopeHash := sha256.Sum256(scopeBytes)
 	return &Client{apiKey: key, http: httpClient,
-		scope: hex.EncodeToString(scopeHash[:])}, nil
+		scope: hex.EncodeToString(scopeHash[:]), dial: dial, dialHTTP: dialHTTP}, nil
 }
 
 // ModelInfo returns documentation evidence only for the two qualified wire

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Streaming speech recognition:** `speech.Listener` streams audio frames
+  in and returns partial and final transcripts per utterance, in order, then
+  usage. `providers/openai/speech` implements it with OpenAI's realtime
+  transcription session for `gpt-4o-mini-transcribe` and `gpt-4o-transcribe`
+  (24 kHz PCM16 mono). `Config.Dial` replaces the websocket dialer, and
+  `Client.ListenModelInfo` reports streaming support with evidence. See
+  `docs/guides/streaming-speech.md`.
+
 ## [0.27.1] - 2026-12-03
 
 ### Fixed

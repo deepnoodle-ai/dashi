@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft, 2026-12-03 |
+| Status | Implemented, 2026-12-03 |
 | Roadmap | [Item 8, speech transport](remaining-work.md): "streaming" |
 | Consumers | Mobius Developer dictation, own-key route (`mobius-developer` `docs/design/dictation.md`); Mobius Cloud dictation relay (`mobius-cloud` `docs/design/desktop-dictation.md`) |
 
@@ -152,11 +152,18 @@ session:
   `ErrorProvider`. Dropping the event would lose text, and guessing a
   number could put a final under the wrong utterance.
 
-- **Finish** commits the buffer only when audio was appended since the
-  last commit. If voice detection commits at the same moment and OpenAI
-  answers `input_audio_buffer_commit_empty`, the adapter ignores that one
-  error after `Finish`. It then waits for every committed utterance to be
-  final, with a 15 s cap (`ErrorProvider` past it).
+- **Finish** always commits the buffer. The adapter cannot tell whether
+  audio after the last voice-detection cut is still in the buffer: a
+  `committed` event can be read after later audio was written. When there
+  is nothing to commit, or less than 100 ms, OpenAI answers
+  `input_audio_buffer_commit_empty` (measured live; no other code came
+  back), and the adapter ignores that one error after `Finish`. After the
+  commit it sends `input_audio_buffer.clear`. OpenAI handles client
+  messages in order, so `input_audio_buffer.cleared` arrives after every
+  `committed` event the audio and the commit cause, and tells the adapter it
+  has seen the last utterance. The buffer is empty by then, so the clear
+  discards nothing. The adapter then waits for every committed utterance to
+  be final, with a 15 s cap (`ErrorProvider` past it).
 - **Wire shape.** OpenAI has changed the session message shapes before.
   The adapter lands with fixtures written from OpenAI's documented event
   shapes, so the live probe does not gate the merge. The opt-in live probe
@@ -164,7 +171,10 @@ session:
   release ships the adapter.
 
 `Info().Origin` uses the same `Scope` as a batch `TranscriptionSummary`
-(endpoint plus key hash), so evidence and file scoping stay consistent.
+(endpoint plus key hash), so evidence and file scoping stay consistent. The streaming evidence names the route
+`Listen` dials, written as `https://api.openai.com/v1/realtime?intent=transcription`,
+since model evidence takes an HTTP(S) URL and the websocket opens with an
+HTTPS request there.
 
 ### Not in scope
 
@@ -186,9 +196,9 @@ session:
 3. Refused before dialing: an unknown model, a 16 kHz `Format`, a prompt over
    8 KiB, a bad language code, and a missing key. The fake dialer is never
    called.
-4. `Finish` with no audio since the last commit sends no commit. A
-   `commit_empty` error after `Finish` is ignored; the same error before
-   `Finish` ends the session.
+4. `Finish` commits audio written after a cut whose `committed` event was
+   read later. A `commit_empty` error after `Finish` is ignored; the same
+   error before `Finish` ends the session.
 5. A dropped connection makes `Receive` return `ErrorTransport`, and the
    next `Send` returns the same error. `Close` twice is fine.
 6. `Send` blocks once 1 s of audio is queued and returns when `ctx` ends.
