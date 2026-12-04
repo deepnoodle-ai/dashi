@@ -489,9 +489,13 @@ func TestListenFinishCommitsAudioAfterACut(t *testing.T) {
 }
 
 func TestListenIgnoresCommitEmptyAfterFinish(t *testing.T) {
+	// OpenAI answers the commit, then the clear, as in the recordings.
 	conn := newFakeListenConn(func(m map[string]any) []string {
-		if m["type"] == "input_audio_buffer.clear" {
-			return []string{commitEmpty, cleared}
+		switch m["type"] {
+		case "input_audio_buffer.commit":
+			return []string{commitEmpty}
+		case "input_audio_buffer.clear":
+			return []string{cleared}
 		}
 		return nil
 	})
