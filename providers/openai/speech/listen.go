@@ -602,7 +602,13 @@ func (s *listenSession) handle(b []byte) error {
 	case "input_audio_buffer.committed":
 		return s.commit(m)
 	case "conversation.item.input_audio_transcription.delta":
-		n, err := s.partialUtterance(m.ItemID)
+		// Only gpt-live-transcribe sends deltas before the commit; for the
+		// other models an uncommitted item is unknown.
+		utterance := s.utterance
+		if s.info.Model == liveModel {
+			utterance = s.partialUtterance
+		}
+		n, err := utterance(m.ItemID)
 		if err != nil {
 			return err
 		}
@@ -700,12 +706,9 @@ func (s *listenSession) commit(m wireListenEvent) error {
 	return nil
 }
 
-// utterance looks up the utterance an item was committed as. An unknown item
-// ends the session: dropping it would lose text, and guessing could file a
-// final under the wrong utterance.
-// partialUtterance is utterance for a delta, which may come before its
-// item's commit (gpt-live-transcribe streams the whole take before Finish
-// commits it). The first such item becomes the open utterance, numbered
+// partialUtterance is utterance for a gpt-live-transcribe delta, which
+// comes before its item's commit: the model streams the whole take before
+// Finish commits it. The first such item becomes the open utterance, numbered
 // after every committed one. A delta for a second uncommitted item ends the
 // session, as an unknown item does.
 func (s *listenSession) partialUtterance(item string) (int, error) {
@@ -725,6 +728,9 @@ func (s *listenSession) partialUtterance(item string) (int, error) {
 	return s.committed, nil
 }
 
+// utterance looks up the utterance an item was committed as. An unknown item
+// ends the session: dropping it would lose text, and guessing could file a
+// final under the wrong utterance.
 func (s *listenSession) utterance(item string) (int, error) {
 	n, ok := s.items[item]
 	if !ok {

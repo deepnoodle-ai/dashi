@@ -158,11 +158,12 @@ session:
   utterance of `previous_item_id` (0 when that is empty or the first commit),
   and records `item_id` → number in a map for the session. `delta`,
   `completed` and `failed` carry only `item_id`, and the adapter looks the
-  utterance up in that map. A `delta` may arrive before its item's
-  `committed` (with `gpt-live-transcribe`, for the whole take): the first
+  utterance up in that map. With `gpt-live-transcribe` only, a `delta`
+  arrives before its item's `committed` (for the whole take): the first
   such item becomes the open utterance, numbered after every committed one,
   and its `committed` confirms it. Any other event whose `item_id` is not in
-  the map (a delta for a second uncommitted item, a `completed` or `failed`
+  the map (a delta for an uncommitted item with the other models, a delta
+  for a second uncommitted item, a `completed` or `failed`
   for an uncommitted item, a `committed` for another item while one is
   open), or a `committed` whose `previous_item_id` is not in it, ends the
   session with `ErrorProvider`. Dropping the event would lose text, and guessing a

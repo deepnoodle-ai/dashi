@@ -371,18 +371,27 @@ func TestListenOrdersFinals(t *testing.T) {
 
 func TestListenUnknownItemEndsSession(t *testing.T) {
 	for name, messages := range map[string][]string{
-		"completed":       {committed("a", ""), completed("x", "lost")},
-		"second open":     {delta("x", "one"), delta("y", "two")},
-		"open completed":  {delta("x", "one"), completed("x", "one")},
-		"other committed": {delta("x", "one"), committed("y", "")},
-		"previous":        {committed("b", "x")},
-		"gap":             {committed("a", ""), committed("b", "")},
+		"completed":            {committed("a", ""), completed("x", "lost")},
+		"4o delta":             {delta("x", "lost")},
+		"live second open":     {delta("x", "one"), delta("y", "two")},
+		"live open completed":  {delta("x", "one"), completed("x", "one")},
+		"live other committed": {delta("x", "one"), committed("y", "")},
+		"live completed":       {committed("a", ""), completed("x", "lost")},
+		"previous":             {committed("b", "x")},
+		"gap":                  {committed("a", ""), committed("b", "")},
 	} {
 		t.Run(name, func(t *testing.T) {
 			conn := newFakeListenConn(nil)
-			session := openListen(t, conn)
+			model := "gpt-4o-mini-transcribe"
+			if strings.HasPrefix(name, "live ") {
+				model = liveModel
+			}
+			session, err := listenClient(t, conn).Listen(t.Context(), listenInput(model))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer session.Close()
 			conn.push(messages...)
-			var err error
 			for err == nil {
 				_, err = session.Receive(t.Context())
 			}
@@ -796,7 +805,11 @@ func TestListenPartialsBeforeCommit(t *testing.T) {
 // An open item after committed ones takes the next number.
 func TestListenOpenItemAfterCommits(t *testing.T) {
 	conn := newFakeListenConn(nil)
-	session := openListen(t, conn)
+	session, err := listenClient(t, conn).Listen(t.Context(), listenInput(liveModel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
 	conn.push(committed("a", ""), completed("a", "One."), delta("b", "Two"), committed("b", "a"), completed("b", "Two."))
 	for _, want := range []speech.ListenEvent{
 		{Kind: speech.ListenEventFinal, Text: "One."},
