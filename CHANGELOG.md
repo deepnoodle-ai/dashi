@@ -15,6 +15,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   (24 kHz PCM16 mono). `Config.Dial` replaces the websocket dialer, and
   `Client.ListenModelInfo` reports streaming support with evidence. See
   `docs/guides/streaming-speech.md`.
+- **Live words with `gpt-live-transcribe`:** the OpenAI `Listener` now
+  streams `gpt-live-transcribe`, which sends partials while the speaker talks
+  (first text in about 0.7 s) instead of after each pause. The whole take is
+  one utterance that `Finish` settles. `Config.ListenDelay` sets its latency
+  (default `"low"`), and `ListenUsage.ProviderAudioSeconds` reports the
+  seconds it bills.
 
 ## [0.27.1] - 2026-12-03
 

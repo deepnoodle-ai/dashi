@@ -63,8 +63,9 @@ type ListenEvent struct {
 }
 
 type ListenUsage struct {
-    AudioSeconds float64    // audio sent, computed from bytes and Format
-    Provider     *llm.Usage // what the provider reported, if anything
+    AudioSeconds         float64    // audio sent, computed from bytes and Format
+    Provider             *llm.Usage // tokens the provider reported, if any
+    ProviderAudioSeconds float64    // seconds it reported billing, for duration-priced models
 }
 ```
 
@@ -128,6 +129,16 @@ session:
 - **Models.** `gpt-4o-mini-transcribe` and `gpt-4o-transcribe`, with
   documentation evidence for streaming. Other models are refused before
   dialing.
+- **Live words: `gpt-live-transcribe`**, the recommended dictation model.
+  The models above send text only once an utterance is committed, so a
+  speaker who doesn't pause sees nothing for seconds (3 s and more in live
+  probes). `gpt-live-transcribe` streams deltas while the speaker talks
+  (first text in about 0.7 s at `delay: "low"`). It refuses voice
+  detection, so the adapter sends `turn_detection: null`: the whole take is
+  one utterance, and the commit that `Finish` sends produces its final. It
+  takes the language as `languages: ["en"]`, never the singular field.
+  `Config.ListenDelay` sets its `delay` (default `"low"`). It sends no
+  `speech_started` or `speech_stopped`.
 - **Format.** PCM16 little-endian mono at 24 kHz only, which is what the
   realtime API takes. Any other `Format` is refused before dialing. The
   caller resamples.
@@ -147,9 +158,15 @@ session:
   utterance of `previous_item_id` (0 when that is empty or the first commit),
   and records `item_id` → number in a map for the session. `delta`,
   `completed` and `failed` carry only `item_id`, and the adapter looks the
-  utterance up in that map. An event whose `item_id` is not in the map, or a
-  `committed` whose `previous_item_id` is not in it, ends the session with
-  `ErrorProvider`. Dropping the event would lose text, and guessing a
+  utterance up in that map. With `gpt-live-transcribe` only, a `delta`
+  arrives before its item's `committed` (for the whole take): the first
+  such item becomes the open utterance, numbered after every committed one,
+  and its `committed` confirms it. Any other event whose `item_id` is not in
+  the map (a delta for an uncommitted item with the other models, a delta
+  for a second uncommitted item, a `completed` or `failed`
+  for an uncommitted item, a `committed` for another item while one is
+  open), or a `committed` whose `previous_item_id` is not in it, ends the
+  session with `ErrorProvider`. Dropping the event would lose text, and guessing a
   number could put a final under the wrong utterance.
 
 - **Finish** always commits the buffer. The adapter cannot tell whether

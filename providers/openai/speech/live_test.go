@@ -170,6 +170,11 @@ func TestLiveListen(t *testing.T) {
 			if usage == nil || usage.AudioSeconds != want {
 				t.Fatalf("usage %+v; want %v audio seconds", usage, want)
 			}
+			// gpt-live-transcribe reports billed seconds; the others tokens.
+			if name == liveModel && (usage.Provider != nil || usage.ProviderAudioSeconds < want-1) ||
+				name != liveModel && (usage.Provider == nil || usage.ProviderAudioSeconds != 0) {
+				t.Fatalf("provider usage %+v, %v s", usage.Provider, usage.ProviderAudioSeconds)
+			}
 			if os.Getenv("DASHI_LIVE_RECORD") == "1" {
 				var b bytes.Buffer
 				for _, m := range received {

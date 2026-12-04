@@ -10,7 +10,7 @@ OpenAI's realtime transcription session. For a complete recording, use
 client, err := openaispeech.New(openaispeech.Config{}) // OPENAI_API_KEY
 if err != nil { return err }
 session, err := client.Listen(ctx, speech.ListenInput{
-    Model:  "gpt-4o-mini-transcribe",
+    Model:  "gpt-live-transcribe",
     Format: content.AudioFormat{Encoding: "pcm_s16le", SampleRateHz: 24000, Channels: 1},
 })
 if err != nil { return err }
@@ -38,6 +38,19 @@ for {
 `microphone`, `showDraft`, `commitText` and `record` stand for application
 code.
 
+## Models
+
+Use `gpt-live-transcribe` for dictation. It streams words while the speaker
+talks: in live probes the first text came about 0.7 s after speech began and
+trailed it by about half a second. The whole take is one utterance, which
+`Finish` settles. `Config.ListenDelay` trades latency for accuracy:
+`"minimal"`, `"low"` (the default), `"medium"`, `"high"` or `"xhigh"`.
+
+`gpt-4o-mini-transcribe` and `gpt-4o-transcribe` cost less, but send text
+only once OpenAI's voice detection cuts an utterance at a pause, so a
+speaker who doesn't pause sees nothing for seconds. They report
+`speech_started` and `speech_stopped`; `gpt-live-transcribe` doesn't.
+
 ## Events
 
 - The provider cuts the audio into utterances at pauses. `Utterance` numbers
@@ -48,15 +61,18 @@ code.
   of order. No partial follows its utterance's final. A final with `Failed`
   means the provider could not transcribe that utterance.
 - `speech_started` and `speech_stopped` report the provider's voice
-  detection for the utterance being cut.
+  detection for the utterance being cut. Models without voice detection,
+  such as `gpt-live-transcribe`, never send them.
 - After `Finish`, the session commits the rest of the audio and delivers
   every outstanding final, one `usage` event, then `done`. `Receive` then
   returns `io.EOF`. Join the finals for the whole text. OpenAI does not
   transcribe a tail under 100 ms after the last cut.
 
 `usage.AudioSeconds` is the audio sent, computed from bytes and format.
-`usage.Provider` sums the token counts OpenAI reports per utterance, or is nil
-when OpenAI reported none it could read.
+`usage.Provider` sums the token counts OpenAI reports per utterance for the
+gpt-4o models, or is nil when OpenAI reported none it could read.
+`gpt-live-transcribe` is priced by duration instead: `usage.ProviderAudioSeconds`
+is the seconds OpenAI reported billing, which it rounds up to whole seconds.
 
 ## Sending
 
@@ -69,7 +85,8 @@ on different goroutines; do not call `Send` from two goroutines at once.
 ## Errors
 
 Failures are `*speech.Error`. `Listen` checks the input before it dials: a
-model other than `gpt-4o-mini-transcribe` or `gpt-4o-transcribe`, or a format
+model other than `gpt-live-transcribe`, `gpt-4o-mini-transcribe` or
+`gpt-4o-transcribe`, or a format
 other than 24 kHz PCM16 mono, is `ErrorUnsupported`; a bad language code or a
 prompt over 8 KiB is `ErrorInvalidRequest`; a missing key is
 `ErrorAuthentication`. A dropped socket, a provider error or a final missing
@@ -81,7 +98,7 @@ session; `Close` is safe to call at any time and more than once.
 ## Testing
 
 `Config.Dial` replaces the websocket dialer, so tests can run on a fake
-`realtime.Connection`. To stream synthesized speech to both models with a
+`realtime.Connection`. To stream synthesized speech to each model with a
 billable opt-in probe, set `OPENAI_API_KEY` and `DASHI_LIVE_SPEECH=1`, then run
 `go test ./providers/openai/speech -run TestLiveListen -count=1`. Add
 `DASHI_LIVE_RECORD=1` to rewrite the recorded fixtures in `testdata/`.
