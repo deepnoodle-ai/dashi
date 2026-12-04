@@ -60,15 +60,20 @@ type Config struct {
 	// Dial opens Listen's websocket. Nil means the default dialer, which
 	// uses Client's transport.
 	Dial realtime.DialFunc
+	// ListenDelay trades latency for accuracy on gpt-live-transcribe:
+	// "minimal", "low", "medium", "high" or "xhigh". Empty means "low".
+	// Other models ignore it.
+	ListenDelay string
 }
 
 // Client is safe for concurrent batch calls. It has no mutable per-call state.
 type Client struct {
-	apiKey   string
-	http     http.Client
-	scope    string
-	dial     realtime.DialFunc
-	dialHTTP *http.Client
+	apiKey      string
+	http        http.Client
+	scope       string
+	dial        realtime.DialFunc
+	dialHTTP    *http.Client
+	listenDelay string
 }
 
 func (*Client) String() string {
@@ -89,6 +94,13 @@ func New(config Config) (*Client, error) {
 	}
 	if strings.TrimSpace(key) != key {
 		return nil, errors.New("speech: API key has surrounding whitespace")
+	}
+	delay := config.ListenDelay
+	if delay == "" {
+		delay = "low"
+	}
+	if !slices.Contains(listenDelays, delay) {
+		return nil, fmt.Errorf("speech: unknown listen delay %q", config.ListenDelay)
 	}
 	httpClient := http.Client{Timeout: 5 * time.Minute}
 	if config.Client != nil {
@@ -115,7 +127,8 @@ func New(config Config) (*Client, error) {
 	scopeBytes, _ := json.Marshal([]string{endpoint, key})
 	scopeHash := sha256.Sum256(scopeBytes)
 	return &Client{apiKey: key, http: httpClient,
-		scope: hex.EncodeToString(scopeHash[:]), dial: dial, dialHTTP: dialHTTP}, nil
+		scope: hex.EncodeToString(scopeHash[:]), dial: dial, dialHTTP: dialHTTP,
+		listenDelay: delay}, nil
 }
 
 // ModelInfo returns documentation evidence only for the two qualified wire

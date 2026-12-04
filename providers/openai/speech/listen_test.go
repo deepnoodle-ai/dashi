@@ -269,8 +269,14 @@ func TestListenReplaysRecordedSessions(t *testing.T) {
 					finals = append(finals, e.Text)
 				}
 			}
-			if len(finals) != 2 || !strings.HasPrefix(finals[0], "Hello") ||
-				finals[1] != "Streaming works." {
+			// Voice detection cuts the two phrases; the live model's take
+			// is one utterance.
+			want := 2
+			if name == liveModel {
+				want = 1
+			}
+			if len(finals) != want || !strings.HasPrefix(finals[0], "Hello") ||
+				!strings.HasSuffix(finals[want-1], "Streaming works.") {
 				t.Fatalf("finals %q", finals)
 			}
 			usage := events[len(events)-2]
@@ -282,7 +288,11 @@ func TestListenReplaysRecordedSessions(t *testing.T) {
 			if usage.Usage.AudioSeconds != float64(sent)/48000 {
 				t.Fatalf("audio seconds %v; want %v", usage.Usage.AudioSeconds, float64(sent)/48000)
 			}
-			if p := usage.Usage.Provider; p == nil || p.InputTokens == 0 ||
+			if name == liveModel {
+				if usage.Usage.Provider != nil || usage.Usage.ProviderAudioSeconds == 0 {
+					t.Fatalf("provider usage %+v", usage.Usage)
+				}
+			} else if p := usage.Usage.Provider; p == nil || p.InputTokens == 0 ||
 				p.ModalityTokens["audio"].InputTokens == 0 {
 				t.Fatalf("provider usage %+v", p)
 			}
@@ -361,16 +371,21 @@ func TestListenOrdersFinals(t *testing.T) {
 
 func TestListenUnknownItemEndsSession(t *testing.T) {
 	for name, messages := range map[string][]string{
-		"completed": {committed("a", ""), completed("x", "lost")},
-		"delta":     {delta("x", "lost")},
-		"previous":  {committed("b", "x")},
-		"gap":       {committed("a", ""), committed("b", "")},
+		"completed":       {committed("a", ""), completed("x", "lost")},
+		"second open":     {delta("x", "one"), delta("y", "two")},
+		"open completed":  {delta("x", "one"), completed("x", "one")},
+		"other committed": {delta("x", "one"), committed("y", "")},
+		"previous":        {committed("b", "x")},
+		"gap":             {committed("a", ""), committed("b", "")},
 	} {
 		t.Run(name, func(t *testing.T) {
 			conn := newFakeListenConn(nil)
 			session := openListen(t, conn)
 			conn.push(messages...)
-			_, err := session.Receive(t.Context())
+			var err error
+			for err == nil {
+				_, err = session.Receive(t.Context())
+			}
 			wantCategory(t, err, speech.ErrorProvider)
 			sendErr := session.Send(t.Context(), make([]byte, 2))
 			if sendErr != err {
@@ -687,4 +702,109 @@ func TestListenSetupErrors(t *testing.T) {
 	conn.respond = func(map[string]any) []string { return nil }
 	_, err = listenClient(t, conn).Listen(t.Context(), listenInput("gpt-4o-mini-transcribe"))
 	wantCategory(t, err, speech.ErrorTransport)
+}
+
+func TestListenLiveSessionUpdateWire(t *testing.T) {
+	conn := newFakeListenConn(nil)
+	session, err := listenClient(t, conn).Listen(t.Context(), speech.ListenInput{
+		Model: liveModel, Language: "fr", Prompt: "Dashi", Format: listenFormat,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	got, _ := json.Marshal(conn.waitWrite(t, "session.update"))
+	want := `{"session":{"audio":{"input":{"format":{"rate":24000,"type":"audio/pcm"},"transcription":{"delay":"low","languages":["fr"],"model":"gpt-live-transcribe","prompt":"Dashi"},"turn_detection":null}},"type":"transcription"},"type":"session.update"}`
+	if string(got) != want {
+		t.Fatalf("session.update\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestListenDelayConfig(t *testing.T) {
+	conn := newFakeListenConn(nil)
+	c, err := New(Config{APIKey: "test-key", ListenDelay: "minimal", Dial: func(context.Context,
+		string, http.Header, *http.Client) (realtime.Connection, error) {
+		return conn, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := c.Listen(t.Context(), listenInput(liveModel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	m := conn.waitWrite(t, "session.update")
+	input := m["session"].(map[string]any)["audio"].(map[string]any)["input"].(map[string]any)
+	if d := input["transcription"].(map[string]any)["delay"]; d != "minimal" {
+		t.Fatalf("delay %v", d)
+	}
+	if _, err := New(Config{ListenDelay: "fast"}); err == nil {
+		t.Fatal("accepted an unknown delay")
+	}
+	// Other models keep the singular language field and no delay.
+	conn = newFakeListenConn(nil)
+	session, err = listenClient(t, conn).Listen(t.Context(), speech.ListenInput{
+		Model: "gpt-4o-transcribe", Language: "fr", Format: listenFormat,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	got, _ := json.Marshal(conn.waitWrite(t, "session.update")["session"])
+	if !strings.Contains(string(got), `"language":"fr"`) || strings.Contains(string(got), "delay") ||
+		strings.Contains(string(got), "languages") {
+		t.Fatalf("session %s", got)
+	}
+}
+
+// The live model streams the whole take as one open item; Finish commits it.
+func TestListenPartialsBeforeCommit(t *testing.T) {
+	conn := newFakeListenConn(func(m map[string]any) []string {
+		switch m["type"] {
+		case "input_audio_buffer.commit":
+			return []string{committed("live", "")}
+		case "input_audio_buffer.clear":
+			return []string{cleared, completed("live", "Hello Dashi.")}
+		}
+		return nil
+	})
+	session, err := listenClient(t, conn).Listen(t.Context(), listenInput(liveModel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	if err := session.Send(t.Context(), make([]byte, 4800)); err != nil {
+		t.Fatal(err)
+	}
+	conn.push(delta("live", "Hello"), delta("live", " Dashi."))
+	for _, want := range []string{"Hello", "Hello Dashi."} {
+		if got := receive(t, session); got != (speech.ListenEvent{Kind: speech.ListenEventPartial, Text: want}) {
+			t.Fatalf("event %+v; want partial %q", got, want)
+		}
+	}
+	if err := session.Finish(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	events := receiveAll(t, session)
+	if len(events) != 3 || events[0] != (speech.ListenEvent{Kind: speech.ListenEventFinal, Text: "Hello Dashi."}) ||
+		events[2].Kind != speech.ListenEventDone {
+		t.Fatalf("events %+v", events)
+	}
+}
+
+// An open item after committed ones takes the next number.
+func TestListenOpenItemAfterCommits(t *testing.T) {
+	conn := newFakeListenConn(nil)
+	session := openListen(t, conn)
+	conn.push(committed("a", ""), completed("a", "One."), delta("b", "Two"), committed("b", "a"), completed("b", "Two."))
+	for _, want := range []speech.ListenEvent{
+		{Kind: speech.ListenEventFinal, Text: "One."},
+		{Kind: speech.ListenEventPartial, Utterance: 1, Text: "Two"},
+		{Kind: speech.ListenEventFinal, Utterance: 1, Text: "Two."},
+	} {
+		if got := receive(t, session); got != want {
+			t.Fatalf("event %+v; want %+v", got, want)
+		}
+	}
 }

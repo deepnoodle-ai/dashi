@@ -57,7 +57,16 @@ var listenFormat = content.AudioFormat{
 	Encoding: "pcm_s16le", SampleRateHz: 24000, Channels: 1,
 }
 
-var listenModels = []string{"gpt-4o-mini-transcribe", "gpt-4o-transcribe"}
+var listenModels = []string{"gpt-4o-mini-transcribe", "gpt-4o-transcribe", liveModel}
+
+// liveModel streams words while the speaker talks. It takes no voice
+// detection: the whole take is one utterance, which Finish commits.
+const liveModel = "gpt-live-transcribe"
+
+// listenDelays are the values of Config.ListenDelay. OpenAI documents them
+// for gpt-live-transcribe: lower gives earlier partial text, higher gives
+// more context and accuracy.
+var listenDelays = []string{"minimal", "low", "medium", "high", "xhigh"}
 
 var listenDocumentationDate = time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
 
@@ -87,7 +96,7 @@ func (*Client) ListenModelInfo(name string) (speech.ModelInfo, bool) {
 		Evidence: model.ModelEvidence{
 			Model: name, API: ListenAPI, Endpoint: listenEvidenceEndpoint,
 			Owner: "Dashi", Method: model.EvidenceDocumentation,
-			Source:      "https://developers.openai.com/api/docs/guides/realtime-transcription",
+			Source:      listenSource(name),
 			QualifiedAt: listenDocumentationDate,
 		},
 	}, true
@@ -141,6 +150,7 @@ func (c *Client) Listen(ctx context.Context,
 			Provider: "openai", Model: in.Model, Format: listenFormat,
 			Origin: c.origin(ListenAPI, in.Model),
 		},
+		delay: c.listenDelay,
 		done:  make(chan struct{}),
 		work:  make(chan struct{}, 1),
 		room:  make(chan struct{}, 1),
@@ -184,10 +194,11 @@ type listenWrite struct {
 }
 
 type listenSession struct {
-	conn realtime.Connection
-	ctx  context.Context
-	info speech.ListenInfo
-	stop func() bool // guarded by mu
+	conn  realtime.Connection
+	ctx   context.Context
+	info  speech.ListenInfo
+	delay string
+	stop  func() bool // guarded by mu
 	// done closes when the session ends for any reason.
 	done      chan struct{}
 	closeOnce sync.Once
@@ -206,13 +217,16 @@ type listenSession struct {
 	commitSent bool
 
 	// Receive's state, guarded by readMu.
-	readMu       sync.Mutex
-	events       []speech.ListenEvent
-	ended        bool
-	items        map[string]int
-	texts        map[int]string
-	held         map[int]speech.ListenEvent
-	committed    int
+	readMu    sync.Mutex
+	events    []speech.ListenEvent
+	ended     bool
+	items     map[string]int
+	texts     map[int]string
+	held      map[int]speech.ListenEvent
+	committed int
+	// open is the item whose deltas arrived before its commit. It is the
+	// utterance numbered committed, until its committed event arrives.
+	open         string
 	nextFinal    int
 	fenced       bool
 	ignoredEmpty bool
@@ -223,7 +237,16 @@ func (s *listenSession) Info() speech.ListenInfo { return s.info }
 
 func (s *listenSession) setup(in speech.ListenInput) error {
 	transcription := map[string]any{"model": in.Model}
-	if in.Language != "" {
+	var turnDetection any = map[string]any{"type": "server_vad"}
+	if in.Model == liveModel {
+		// gpt-live-transcribe refuses voice detection and the singular
+		// language field.
+		turnDetection = nil
+		transcription["delay"] = s.delay
+		if in.Language != "" {
+			transcription["languages"] = []string{in.Language}
+		}
+	} else if in.Language != "" {
 		transcription["language"] = in.Language
 	}
 	if in.Prompt != "" {
@@ -236,7 +259,7 @@ func (s *listenSession) setup(in speech.ListenInput) error {
 			"audio": map[string]any{"input": map[string]any{
 				"format":         map[string]any{"type": "audio/pcm", "rate": 24000},
 				"transcription":  transcription,
-				"turn_detection": map[string]any{"type": "server_vad"},
+				"turn_detection": turnDetection,
 			}},
 		},
 	}
@@ -505,10 +528,12 @@ func (s *listenSession) Receive(ctx context.Context) (speech.ListenEvent, error)
 			s.mu.Lock()
 			sent := s.sentBytes
 			s.mu.Unlock()
+			provider, seconds := s.usage.result()
 			s.events = append(s.events,
 				speech.ListenEvent{Kind: speech.ListenEventUsage, Usage: &speech.ListenUsage{
-					AudioSeconds: float64(sent) / listenBytesPerSecond,
-					Provider:     s.usage.result(),
+					AudioSeconds:         float64(sent) / listenBytesPerSecond,
+					Provider:             provider,
+					ProviderAudioSeconds: seconds,
 				}},
 				speech.ListenEvent{Kind: speech.ListenEventDone})
 			continue
@@ -545,10 +570,11 @@ type wireError struct {
 }
 
 type wireUsage struct {
-	Type              string `json:"type"`
-	InputTokens       *int   `json:"input_tokens"`
-	OutputTokens      *int   `json:"output_tokens"`
-	TotalTokens       *int   `json:"total_tokens"`
+	Type              string   `json:"type"`
+	Seconds           *float64 `json:"seconds"`
+	InputTokens       *int     `json:"input_tokens"`
+	OutputTokens      *int     `json:"output_tokens"`
+	TotalTokens       *int     `json:"total_tokens"`
 	InputTokenDetails *struct {
 		TextTokens  *int `json:"text_tokens"`
 		AudioTokens *int `json:"audio_tokens"`
@@ -576,7 +602,7 @@ func (s *listenSession) handle(b []byte) error {
 	case "input_audio_buffer.committed":
 		return s.commit(m)
 	case "conversation.item.input_audio_transcription.delta":
-		n, err := s.utterance(m.ItemID)
+		n, err := s.partialUtterance(m.ItemID)
 		if err != nil {
 			return err
 		}
@@ -588,8 +614,10 @@ func (s *listenSession) handle(b []byte) error {
 			return fail(speech.ErrorProtocol, errors.New("utterance text exceeds 64 KiB"))
 		}
 		s.texts[n] = text
-		s.events = append(s.events,
-			speech.ListenEvent{Kind: speech.ListenEventPartial, Utterance: n, Text: text})
+		// gpt-live-transcribe starts the take with a space; its final
+		// doesn't.
+		s.events = append(s.events, speech.ListenEvent{Kind: speech.ListenEventPartial,
+			Utterance: n, Text: strings.TrimLeft(text, " ")})
 	case "conversation.item.input_audio_transcription.completed":
 		n, err := s.utterance(m.ItemID)
 		if err != nil {
@@ -662,6 +690,11 @@ func (s *listenSession) commit(m wireListenEvent) error {
 	if len(s.items) >= maxListenItems || s.committed-s.nextFinal >= maxListenOutstanding {
 		return fail(speech.ErrorProvider, errors.New("too many utterances"))
 	}
+	if s.open != "" && s.open != m.ItemID {
+		return fail(speech.ErrorProvider,
+			errors.New("another item committed while one is open"))
+	}
+	s.open = ""
 	s.items[m.ItemID] = n
 	s.committed++
 	return nil
@@ -670,6 +703,28 @@ func (s *listenSession) commit(m wireListenEvent) error {
 // utterance looks up the utterance an item was committed as. An unknown item
 // ends the session: dropping it would lose text, and guessing could file a
 // final under the wrong utterance.
+// partialUtterance is utterance for a delta, which may come before its
+// item's commit (gpt-live-transcribe streams the whole take before Finish
+// commits it). The first such item becomes the open utterance, numbered
+// after every committed one. A delta for a second uncommitted item ends the
+// session, as an unknown item does.
+func (s *listenSession) partialUtterance(item string) (int, error) {
+	if n, ok := s.items[item]; ok {
+		return n, nil
+	}
+	if item == "" || len(item) > maxListenIDBytes {
+		return 0, fail(speech.ErrorProtocol, errors.New("delta has no usable item_id"))
+	}
+	if s.open == "" {
+		s.open = item
+	}
+	if s.open != item {
+		return 0, fail(speech.ErrorProvider,
+			errors.New("delta for a second item before the first was committed"))
+	}
+	return s.committed, nil
+}
+
 func (s *listenSession) utterance(item string) (int, error) {
 	n, ok := s.items[item]
 	if !ok {
@@ -719,24 +774,36 @@ func providerEventError(e *wireError) error {
 	return &speech.Error{Category: category, Code: code, Cause: cause}
 }
 
-// listenUsage sums the token usage OpenAI reports on each completed
-// utterance. Failed utterances report none.
+// listenUsage sums the usage OpenAI reports on each completed utterance:
+// tokens for the gpt-4o models, billed seconds of audio ("duration") for
+// gpt-live-transcribe. Failed utterances report none.
 type listenUsage struct {
-	usage                llm.Usage
-	text, audio          int
-	reported, unreadable bool
+	usage            llm.Usage
+	text, audio      int
+	seconds          float64
+	tokens, duration bool
+	unreadable       bool
 }
 
 // maxListenUsageTokens bounds one count, so sums cannot overflow.
 const maxListenUsageTokens = 1e9
 
+// maxListenUsageSeconds bounds one duration report.
+const maxListenUsageSeconds = 1e7
+
 func (u *listenUsage) add(w *wireUsage) {
 	valid := func(n *int) bool { return n != nil && *n >= 0 && *n <= maxListenUsageTokens }
+	if w != nil && w.Type == "duration" && w.Seconds != nil &&
+		*w.Seconds >= 0 && *w.Seconds <= maxListenUsageSeconds {
+		u.duration = true
+		u.seconds += *w.Seconds
+		return
+	}
 	if w == nil || w.Type != "tokens" || !valid(w.InputTokens) || !valid(w.OutputTokens) {
 		u.unreadable = true
 		return
 	}
-	u.reported = true
+	u.tokens = true
 	u.usage.InputTokens += *w.InputTokens
 	u.usage.OutputTokens += *w.OutputTokens
 	if w.TotalTokens != nil && *w.TotalTokens != *w.InputTokens+*w.OutputTokens {
@@ -752,12 +819,15 @@ func (u *listenUsage) add(w *wireUsage) {
 	}
 }
 
-// result is nil when nothing was reported, or when a completed utterance
-// reported usage in another shape (such as duration), since a partial token
-// sum would undercount.
-func (u *listenUsage) result() *llm.Usage {
-	if !u.reported || u.unreadable {
-		return nil
+// result returns the token sum, or the billed seconds when every report was
+// a duration. A sum is reported only when every completed utterance
+// reported in the same readable shape, since a partial sum would undercount.
+func (u *listenUsage) result() (*llm.Usage, float64) {
+	if u.unreadable || u.tokens == u.duration {
+		return nil, 0
+	}
+	if u.duration {
+		return nil, u.seconds
 	}
 	usage := u.usage
 	if !usage.InputModalityTokenDetailsIncomplete {
@@ -768,5 +838,12 @@ func (u *listenUsage) result() *llm.Usage {
 	} else {
 		usage.OutputModalityTokenDetailsIncomplete = usage.OutputTokens > 0
 	}
-	return &usage
+	return &usage, 0
+}
+
+func listenSource(name string) string {
+	if name == liveModel {
+		return "https://developers.openai.com/api/docs/models/gpt-live-transcribe"
+	}
+	return "https://developers.openai.com/api/docs/guides/realtime-transcription"
 }
