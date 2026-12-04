@@ -6,21 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-03
+
 ### Added
 
-- **Streaming speech recognition:** `speech.Listener` streams audio frames
-  in and returns partial and final transcripts per utterance, in order, then
-  usage. `providers/openai/speech` implements it with OpenAI's realtime
-  transcription session for `gpt-4o-mini-transcribe` and `gpt-4o-transcribe`
-  (24 kHz PCM16 mono). `Config.Dial` replaces the websocket dialer, and
-  `Client.ListenModelInfo` reports streaming support with evidence. See
-  `docs/guides/streaming-speech.md`.
-- **Live words with `gpt-live-transcribe`:** the OpenAI `Listener` now
-  streams `gpt-live-transcribe`, which sends partials while the speaker talks
-  (first text in about 0.7 s) instead of after each pause. The whole take is
-  one utterance that `Finish` settles. `Config.ListenDelay` sets its latency
-  (default `"low"`), and `ListenUsage.ProviderAudioSeconds` reports the
-  seconds it bills.
+- **Streaming speech recognition:** `speech.Listener` opens a `ListenSession`
+  that takes audio frames and returns each `ListenEvent`: partials, finals,
+  and usage; `ListenInfo` describes the session. OpenAI's client has it.
+- **Live words:** `gpt-live-transcribe` sends text while the speaker talks.
+  `openaispeech.Config.ListenDelay` sets its latency (default `"low"`), and
+  `ListenUsage.ProviderAudioSeconds` reports the seconds it bills.
 
 ## [0.27.1] - 2026-12-03
 

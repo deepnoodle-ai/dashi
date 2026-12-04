@@ -17,10 +17,15 @@ if err != nil { return err }
 defer session.Close()
 
 go func() {
+    defer session.Finish(ctx) // no more audio; settle the rest
     for frame := range microphone { // 24 kHz PCM16 mono, about 100 ms each
-        if err := session.Send(ctx, frame); err != nil { return }
+        err := session.Send(ctx, frame)
+        var failure *speech.Error
+        if errors.As(err, &failure) && failure.Category == speech.ErrorInvalidRequest {
+            continue // Send refused this frame; the session goes on
+        }
+        if err != nil { return }
     }
-    session.Finish(ctx) // no more audio; settle the rest
 }()
 
 for {
