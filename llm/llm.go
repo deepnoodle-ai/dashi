@@ -837,8 +837,8 @@ type Error struct {
 	// Code retains the provider error code, which may refine retry advice.
 	Code string
 	// Retryable is a hint from an explicit HTTP rejection, not permission to
-	// retry a call whose effect is unknown. Dashi's HTTP clients have already
-	// spent their HTTPRetries on the error they return.
+	// retry a call whose effect is unknown. Dashi's HTTP clients may already
+	// have resent the request under HTTPRetries before returning the error.
 	Retryable bool
 
 	// RetryAfter preserves the provider delay hint; zero means none was

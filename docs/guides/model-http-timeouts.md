@@ -34,8 +34,9 @@ bounds, and negative values fail construction.
 
 With `Total == nil`, Dashi uses its existing five-minute default when
 `Config.Client` is nil. A supplied `http.Client` keeps its own `Timeout`
-instead, which applies to each request sent. A positive `Total` adds a Dashi bound; an explicit zero removes the
-Dashi default but cannot disable a supplied client's timeout. The earliest
+instead, which applies to each request sent. A positive `Total` adds a Dashi
+bound; an explicit zero removes the Dashi default but cannot disable a
+supplied client's timeout. The earliest
 caller context, Turn deadline, Dashi timer, or supplied-client timeout wins.
 Only Dashi-owned expiries carry precise `llm.Error.Reason` values:
 `ReasonResponseStartTimeout`, `ReasonStreamIdleTimeout`, and
@@ -70,8 +71,9 @@ reached the call's `Sink`, after:
   the quota or spend limit is used up (`insufficient_quota` and similar).
 
 It never resends after any other 4xx, a protocol error, a stream-idle or total
-timeout, a canceled or expired context, or a failure before dispatch such as a
-missing key. A transport failure leaves it unknown whether the provider ran
+timeout, once the caller's context ends, or after a failure before dispatch
+such as a missing key. A supplied client's own `Timeout` is resent like other
+network timeouts. A transport failure leaves it unknown whether the provider ran
 the request, so when the request offers a provider tool not annotated
 read-only or idempotent, such as an MCP connector or code execution, that
 failure is returned instead; an explicit 429 or 5xx is still resent.

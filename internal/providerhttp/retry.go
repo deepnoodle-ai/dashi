@@ -56,8 +56,10 @@ func (c Client) Retry(
 // after a transport failure without a Dashi timeout reason, a response-start
 // timeout, or an HTTP status that shouldRetry accepts (a 429 only without
 // DisableRateLimitRetries). It is never sent again after a protocol error, a
-// stream-idle or total timeout, a canceled or expired context, or a failure
-// known not to have been sent, such as a missing key.
+// stream-idle or total timeout, after the caller's context ends, or after a
+// failure known not to have been sent, such as a missing key. A supplied
+// http.Client's own Timeout applies to each try, so it is resent like any
+// other network timeout; Total bounds them all.
 //
 // A transport failure leaves it unknown whether the provider ran the request.
 // When the request offers a provider tool not annotated read-only or
@@ -137,16 +139,10 @@ func retryable(err error, r llm.HTTPRetries, request llm.Request) bool {
 	if failure.Category != llm.ErrorTransport {
 		return false
 	}
-	switch failure.Reason {
-	case llm.ReasonResponseStartTimeout:
-	case "":
-		// A canceled context or a supplied client's own timeout is a
-		// caller's bound, not a network fault.
-		if errors.Is(err, context.Canceled) ||
-			errors.Is(err, context.DeadlineExceeded) {
-			return false
-		}
-	default:
+	// Retry checks the caller's context itself. Network timeouts such as a
+	// dial or TLS handshake timeout also match context.DeadlineExceeded, so
+	// the error alone cannot tell them from the caller's deadline.
+	if failure.Reason != "" && failure.Reason != llm.ReasonResponseStartTimeout {
 		return false
 	}
 	return !tooldef.UnsafeProviderTool(request.Input().Tools)

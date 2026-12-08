@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -124,6 +125,29 @@ func TestRetryResendsAfterResetBeforeHeaders(t *testing.T) {
 	})
 	result, err := sendWithRetries(t, t.Context(), server.URL, llm.HTTPTimeouts{}, fastRetries, nil)
 	if err != nil || result.ID != "ok" || count.Load() != 2 {
+		t.Fatalf("result=%q err=%v requests=%d", result.ID, err, count.Load())
+	}
+}
+
+// timeoutOnce fails its first round trip with a dial timeout, which matches
+// context.DeadlineExceeded as net's timeout errors do.
+type timeoutOnce struct{ failed atomic.Bool }
+
+func (o *timeoutOnce) RoundTrip(r *http.Request) (*http.Response, error) {
+	if !o.failed.Swap(true) {
+		return nil, &net.OpError{Op: "dial", Net: "tcp", Err: context.DeadlineExceeded}
+	}
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+func TestRetryResendsAfterDialTimeout(t *testing.T) {
+	server, count := retryServer(t, func(_ int32, w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, "ok")
+	})
+	client, prepared := retryClient(t, server.URL, llm.HTTPTimeouts{}, fastRetries)
+	client.HTTP = &http.Client{Transport: &timeoutOnce{}}
+	result, err := client.Retry(t.Context(), llm.Call{Request: prepared}, lineSend(client))
+	if err != nil || result.ID != "ok" || count.Load() != 1 {
 		t.Fatalf("result=%q err=%v requests=%d", result.ID, err, count.Load())
 	}
 }
