@@ -488,6 +488,14 @@ func sdkError(provider string, err error, seen sdkResponse, hasMedia bool) error
 		// Classified as other providers classify an oversized body.
 		return providerhttp.Failure(provider, llm.ErrorProtocol, "SDK call: %w", err)
 	}
+	// The SDK returns a plain wrapped JSON error for a success response it
+	// cannot decode. That is a protocol error, as with other providers, so
+	// it is not resent.
+	var syntaxErr *json.SyntaxError
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &syntaxErr) || errors.As(err, &typeErr) {
+		return providerhttp.Failure(provider, llm.ErrorProtocol, "SDK call: %w", err)
+	}
 	if !seen.dispatched {
 		return providerhttp.NotDispatched(provider, llm.ErrorTransport, "SDK call: %w", err)
 	}

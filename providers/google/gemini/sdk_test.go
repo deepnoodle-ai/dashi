@@ -416,3 +416,33 @@ func TestSendResendsOncePerFailure(t *testing.T) {
 		t.Fatalf("err=%v requests=%d, want Max+1 = 3", err, requests.Load())
 	}
 }
+
+// A success response the SDK cannot decode is a protocol error and is not
+// resent.
+func TestSendMalformedResponseIsNotResent(t *testing.T) {
+	for _, stream := range []bool{false, true} {
+		var requests atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			io.Copy(io.Discard, r.Body)
+			requests.Add(1)
+			if stream {
+				w.Header().Set("Content-Type", "text/event-stream")
+				io.WriteString(w, "data: {not json\n\n")
+				return
+			}
+			io.WriteString(w, "{not json")
+		}))
+		p := newTestClient(t, server)
+		prepared, err := p.Prepare(t.Context(), sampleInput(stream))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = p.Send(t.Context(), llm.Call{Request: prepared})
+		server.Close()
+		failure, ok := errors.AsType[*llm.Error](err)
+		if !ok || failure.Category != llm.ErrorProtocol || requests.Load() != 1 {
+			t.Fatalf("stream=%v: err=%v requests=%d, want one protocol error",
+				stream, err, requests.Load())
+		}
+	}
+}
