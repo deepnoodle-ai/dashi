@@ -713,9 +713,9 @@ type Delta struct {
 // nil sink discards previews while Send still collects the result.
 type Sink func(Delta)
 
-// Client prepares model input offline and sends a request without retries.
-// Its caller owns model call identity, recording, and retry decisions, and
-// passes that identity to Send in Call.Identity. Deltas are provisional;
+// Client prepares model input offline and sends a request. Its caller owns
+// model call identity, recording, and retry decisions across model calls,
+// and passes that identity to Send in Call.Identity. Deltas are provisional;
 // inspect the final result and stop before executing tool calls. An error may
 // accompany partial data or leave it unknown whether the provider received
 // the request.
@@ -735,10 +735,13 @@ type Client interface {
 	// access. Preparation does not establish dispatch or provider receipt.
 	Prepare(context.Context, Input) (Request, error)
 
-	// Send performs at most one dispatch of call.Request and collects a
-	// result, reporting deltas to call.Sink. Calling Send again is a new
-	// model call; a failure may occur before dispatch. See CallIdentity for
-	// what call.Identity guarantees when it is set.
+	// Send performs one model call of call.Request and collects a result,
+	// reporting deltas to call.Sink. Dashi's HTTP clients may send the
+	// request again within this call after a transient failure, but only
+	// before any delta reaches call.Sink (see HTTPRetries); the Result and
+	// error are the last request's. Calling Send again is a new model call;
+	// a failure may occur before dispatch. See CallIdentity for what
+	// call.Identity guarantees when it is set.
 	//
 	// Ending the context must stop generation at the provider, not only stop
 	// reading it: close the stream or cancel the remote job. Dashi cancels a
@@ -834,8 +837,8 @@ type Error struct {
 	// Code retains the provider error code, which may refine retry advice.
 	Code string
 	// Retryable is a hint from an explicit HTTP rejection, not permission to
-	// retry a call whose effect is unknown. The caller owns recording and retry
-	// policy.
+	// retry a call whose effect is unknown. Dashi's HTTP clients have already
+	// spent their HTTPRetries on the error they return.
 	Retryable bool
 
 	// RetryAfter preserves the provider delay hint; zero means none was

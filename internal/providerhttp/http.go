@@ -1,6 +1,7 @@
-// Package providerhttp supplies shared HTTP dispatch and replay checks for
-// providers. It does not own agent state or retry policy. HTTP lifecycle and
-// error classification are adapted from Dive (65c393f), Apache-2.0.
+// Package providerhttp supplies shared HTTP dispatch, in-call resends, and
+// replay checks for providers. It does not own agent state or retries across
+// model calls. HTTP lifecycle and error classification are adapted from Dive
+// (65c393f), Apache-2.0.
 package providerhttp
 
 import (
@@ -23,8 +24,9 @@ import (
 	"github.com/deepnoodle-ai/dashi/tool"
 )
 
-// Client executes at most one HTTP request and owns configured model knowledge.
-// HTTP transports supplied by applications must not add hidden retries.
+// Client dispatches HTTP model requests and owns configured model knowledge.
+// Post sends one request; Retry owns resends, so HTTP transports supplied by
+// applications must not add their own retries.
 type Client struct {
 	// Provider names the configured destination.
 	Provider string
@@ -35,10 +37,12 @@ type Client struct {
 	// Endpoint is the dispatch URL pinned at construction.
 	Endpoint string
 
-	// HTTP supplies transport behavior; its transport must not hide retries.
+	// HTTP supplies transport behavior; its transport must not add retries.
 	HTTP *http.Client
 	// timeouts is an owned snapshot of the model-call timeout policy.
 	timeouts llm.HTTPTimeouts
+	// retries is the model-call resend policy that Retry applies.
+	retries llm.HTTPRetries
 
 	// Headers is an owned template cloned for each dispatch.
 	Headers http.Header
@@ -73,6 +77,7 @@ func NewClient(
 	models map[string]llm.ModelInfo,
 	policy llm.CapabilityPolicy,
 	timeouts llm.HTTPTimeouts,
+	retries llm.HTTPRetries,
 ) (Client, error) {
 	u, err := url.Parse(endpoint)
 	if err != nil ||
@@ -93,6 +98,9 @@ func NewClient(
 	}
 	if !ValidTimeouts(timeouts) {
 		return Client{}, errors.New("providerhttp: timeouts must be nonnegative")
+	}
+	if !ValidRetries(retries) {
+		return Client{}, errors.New("providerhttp: retry delays must be nonnegative")
 	}
 	if timeouts.Total != nil {
 		total := *timeouts.Total
@@ -128,6 +136,7 @@ func NewClient(
 		Endpoint: endpoint,
 		HTTP:     httpClient,
 		timeouts: timeouts,
+		retries:  retries,
 		Headers:  headers.Clone(),
 		scope:    scope,
 		models:   catalog,
@@ -260,9 +269,8 @@ func (c Client) Prepare(
 	})
 }
 
-// Post performs at most one dispatch, without retries or redirects. Errors
-// include retry hints for the caller that owns recording each model call and
-// reserving its cost.
+// Post performs one dispatch, without resends or redirects; Retry resends
+// around a whole Send. Errors include retry hints.
 func (c Client) Post(
 	ctx context.Context,
 	p llm.Request,
@@ -279,12 +287,13 @@ func (c Client) Post(
 		)
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, NotDispatched(
-			c.Provider,
-			llm.ErrorTransport,
-			"%w",
-			err,
-		)
+		// Retry's Total may have ended ctx; keep its reason.
+		if cause := context.Cause(ctx); TimeoutReason(cause) != "" {
+			err = cause
+		}
+		failure := NotDispatched(c.Provider, llm.ErrorTransport, "%w", err)
+		failure.(*llm.Error).Reason = TimeoutReason(err)
+		return nil, failure
 	}
 	client := http.Client{}
 	if c.HTTP != nil {

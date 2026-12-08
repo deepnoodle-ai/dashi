@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/llm"
@@ -36,21 +37,21 @@ func clientFor(name string, custom *http.Client) (llm.Client, error) {
 	var err error
 	switch name {
 	case "anthropic":
-		client, err = messages.New(messages.Config{Client: custom})
+		client, err = messages.New(messages.Config{Client: custom, Retries: noRetries})
 	case "openai responses":
-		client, err = responses.New(responses.Config{Client: custom})
+		client, err = responses.New(responses.Config{Client: custom, Retries: noRetries})
 	case "openai completions":
-		client, err = completions.New(completions.Config{Client: custom})
+		client, err = completions.New(completions.Config{Client: custom, Retries: noRetries})
 	case "openrouter":
-		client, err = openrouter.New(openrouter.Config{Client: custom})
+		client, err = openrouter.New(openrouter.Config{Client: custom, Retries: noRetries})
 	case "grok":
-		client, err = grok.New(grok.Config{Client: custom})
+		client, err = grok.New(grok.Config{Client: custom, Retries: noRetries})
 	case "mistral":
-		client, err = mistral.New(mistral.Config{Client: custom})
+		client, err = mistral.New(mistral.Config{Client: custom, Retries: noRetries})
 	case "deepinfra":
-		client, err = deepinfra.New(deepinfra.Config{Client: custom})
+		client, err = deepinfra.New(deepinfra.Config{Client: custom, Retries: noRetries})
 	case "meta":
-		client, err = meta.New(meta.Config{Client: custom})
+		client, err = meta.New(meta.Config{Client: custom, Retries: noRetries})
 	}
 	if err != nil {
 		return nil, err
@@ -119,6 +120,7 @@ func TestMissingAPIKeyExemptions(t *testing.T) {
 	client, err := messages.New(messages.Config{
 		Provider: "gateway",
 		Endpoint: "http://127.0.0.1:1/v1/messages",
+		Retries:  noRetries,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +133,7 @@ func TestMissingAPIKeyExemptions(t *testing.T) {
 		t.Fatalf("custom endpoint error = %v", err)
 	}
 	// Ollama needs no key.
-	local, err := ollama.New(ollama.Config{Endpoint: "http://127.0.0.1:1/v1/messages"})
+	local, err := ollama.New(ollama.Config{Endpoint: "http://127.0.0.1:1/v1/messages", Retries: noRetries})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,6 +227,7 @@ func TestProviderKeysNeverReachOtherDestinations(t *testing.T) {
 					Provider: "gateway",
 					Endpoint: "https://gateway.example/v1/messages",
 					Client:   custom,
+					Retries:  noRetries,
 				})
 			} else {
 				client, err = clientFor(name, custom)
@@ -292,5 +295,53 @@ func TestProviderKeysNeverReachOtherDestinations(t *testing.T) {
 		headers[0].Get("Authorization") != "Bearer "+openAIKey ||
 		headers[1].Get("X-Api-Key") != anthropicKey {
 		t.Fatalf("own keys not sent: %v", headers)
+	}
+}
+
+// Each adapter forwards Config.Retries to the client it wraps, and only that
+// client resends, so a failure costs exactly one more request.
+func TestAdaptersResendOncePerFailure(t *testing.T) {
+	retries := llm.HTTPRetries{Max: 2, InitialDelay: time.Millisecond, MaxDelay: time.Millisecond}
+	for _, name := range []string{
+		"openrouter", "grok", "mistral", "deepinfra", "meta", "ollama",
+	} {
+		t.Run(name, func(t *testing.T) {
+			var requests int
+			custom := &http.Client{Transport: staticTransport(func(r *http.Request) (*http.Response, error) {
+				requests++
+				return &http.Response{
+					StatusCode: http.StatusServiceUnavailable,
+					Header:     make(http.Header),
+					Body:       http.NoBody,
+					Request:    r,
+				}, nil
+			})}
+			var client llm.Client
+			var err error
+			switch name {
+			case "openrouter":
+				client, err = openrouter.New(openrouter.Config{APIKey: "k", Client: custom, Retries: retries})
+			case "grok":
+				client, err = grok.New(grok.Config{APIKey: "k", Client: custom, Retries: retries})
+			case "mistral":
+				client, err = mistral.New(mistral.Config{APIKey: "k", Client: custom, Retries: retries})
+			case "deepinfra":
+				client, err = deepinfra.New(deepinfra.Config{APIKey: "k", Client: custom, Retries: retries})
+			case "meta":
+				client, err = meta.New(meta.Config{APIKey: "k", Client: custom, Retries: retries})
+			case "ollama":
+				client, err = ollama.New(ollama.Config{Client: custom, Retries: retries})
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			request, err := client.Prepare(t.Context(), modelInput())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := client.Send(t.Context(), llm.Call{Request: request}); err == nil || requests != 3 {
+				t.Fatalf("err=%v requests=%d, want Max+1 = 3", err, requests)
+			}
+		})
 	}
 }

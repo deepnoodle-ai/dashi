@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/llm"
@@ -25,6 +26,8 @@ func testClient(t *testing.T, endpoint string) *Client {
 		Endpoint:         endpoint,
 		APIKey:           "test",
 		CapabilityPolicy: llm.CapabilityAdjust,
+		// Short waits keep resends fast in tests.
+		Retries: llm.HTTPRetries{InitialDelay: time.Millisecond, MaxDelay: time.Millisecond},
 	})
 	if err != nil {
 		t.Fatal(err)

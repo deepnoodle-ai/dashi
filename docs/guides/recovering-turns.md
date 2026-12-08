@@ -114,7 +114,8 @@ that `Advance` runs refuse a history that differs from the turn's start.
 `Drive` repeats `Advance`, waiting between passes for the inbox's signal
 (`InboxNotifier`), a 15-second poll, or the turn's deadline, and unwatches
 the signal when it returns. It does not
-retry a failed model call: the turn rests at `NextFix` with the failure's
+retry a model call that failed after the client's own resends
+([retries](model-http-timeouts.md#retries)): the turn rests at `NextFix` with the failure's
 category on its `ModelFact`, and the host puts a `Continue` in the inbox when
 it wants another try.
 

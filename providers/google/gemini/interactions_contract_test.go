@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -187,11 +188,36 @@ func TestInteractionsTimeouts(t *testing.T) {
 		APIKey:   "test",
 		Endpoint: server.URL + "/v1beta/interactions",
 		Timeouts: llm.HTTPTimeouts{ResponseStart: 50 * time.Millisecond},
+		Retries:  llm.HTTPRetries{InitialDelay: time.Millisecond, MaxDelay: time.Millisecond},
 	})
 	result, _, err := interactionsCall(t, client, hello("m", false))
 	e, ok := errors.AsType[*llm.Error](err)
 	if !ok || e.Reason != llm.ReasonResponseStartTimeout || result.Stop.Kind != llm.StopIncomplete {
 		t.Fatalf("error = %v, stop = %q", err, result.Stop.Kind)
+	}
+}
+
+// The Interactions client resends a transient failure once per failure.
+func TestInteractionsResendsTransientFailure(t *testing.T) {
+	const complete = `{"id":"r1","object":"interaction","model":"served","status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"Hello"}]}]}`
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests.Add(1) == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Write([]byte(complete))
+	}))
+	defer server.Close()
+	client := newInteractionsClient(t, gemini.InteractionsConfig{
+		Provider: "google",
+		APIKey:   "test",
+		Endpoint: server.URL + "/v1beta/interactions",
+		Retries:  llm.HTTPRetries{InitialDelay: time.Millisecond, MaxDelay: time.Millisecond},
+	})
+	result, _, err := interactionsCall(t, client, hello("m", false))
+	if err != nil || result.Message.Text() != "Hello" || requests.Load() != 2 {
+		t.Fatalf("text=%q err=%v requests=%d, want 2", result.Message.Text(), err, requests.Load())
 	}
 }
 

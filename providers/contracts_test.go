@@ -21,6 +21,8 @@ type clientConfig struct {
 	id, endpoint, key string
 	models            map[string]llm.ModelInfo
 	policy            llm.CapabilityPolicy
+	// retries defaults to fastRetries.
+	retries *llm.HTTPRetries
 }
 
 func TestCustomEndpointRequiresIdentity(t *testing.T) {
@@ -574,12 +576,18 @@ func TestRetryHintsPreserveRateLimitAndQuotaMeaning(t *testing.T) {
 					},
 				)
 				failure, ok := errors.AsType[*llm.Error](err)
+				// A rate limit is resent; a spent quota is not. Either
+				// way the returned error keeps the provider's hints.
+				sends := int32(1)
+				if code == "slow_down" {
+					sends += llm.DefaultHTTPRetriesMax
+				}
 				if !ok ||
 					failure.Code != code ||
 					failure.RetryAfter != 7*time.Second ||
 					failure.Retryable != (code == "slow_down") ||
-					calls.Load() != 1 {
-					t.Fatal("retry hint lost provider meaning or triggered retry", err)
+					calls.Load() != sends {
+					t.Fatal("retry hint lost provider meaning or resent wrongly", err, calls.Load())
 				}
 			})
 		}
@@ -594,6 +602,10 @@ func configured(t *testing.T, tc providerCase, c clientConfig) llm.Client {
 	if c.key == "" {
 		c.key = "test"
 	}
+	retries := fastRetries
+	if c.retries != nil {
+		retries = *c.retries
+	}
 	if tc.name == "anthropic" {
 		return newMessages(
 			t,
@@ -603,6 +615,7 @@ func configured(t *testing.T, tc providerCase, c clientConfig) llm.Client {
 				APIKey:           c.key,
 				Models:           c.models,
 				CapabilityPolicy: c.policy,
+				Retries:          retries,
 			},
 		)
 	}
@@ -614,6 +627,7 @@ func configured(t *testing.T, tc providerCase, c clientConfig) llm.Client {
 			APIKey:           c.key,
 			Models:           c.models,
 			CapabilityPolicy: c.policy,
+			Retries:          retries,
 		},
 	)
 }

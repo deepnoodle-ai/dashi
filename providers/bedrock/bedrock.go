@@ -72,7 +72,10 @@ type Config struct {
 	// wraps its transport.
 	Client *http.Client
 	// Timeouts bounds this client's HTTP model calls.
-	Timeouts         llm.HTTPTimeouts
+	Timeouts llm.HTTPTimeouts
+	// Retries controls how a failed model call is sent again within one
+	// Send. The zero value uses the llm.HTTPRetries defaults.
+	Retries          llm.HTTPRetries
 	Models           map[string]llm.ModelInfo
 	CapabilityPolicy llm.CapabilityPolicy
 }
@@ -143,6 +146,7 @@ func New(config Config) (*Client, error) {
 		Endpoint:         config.Endpoint,
 		Client:           httpClient,
 		Timeouts:         config.Timeouts,
+		Retries:          config.Retries,
 		Models:           config.Models,
 		CapabilityPolicy: config.CapabilityPolicy,
 	})

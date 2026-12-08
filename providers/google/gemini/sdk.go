@@ -120,6 +120,9 @@ func (p *Client) newSDKClient(
 	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}
+	// HTTPOptions.RetryOptions stays nil, which keeps the SDK from retrying:
+	// Send resends through providerhttp.CallPolicy.Retry with a fresh guard,
+	// and a second retry layer would multiply the tries.
 	config := &genai.ClientConfig{
 		Backend:     genai.BackendGeminiAPI,
 		APIKey:      p.config.APIKey,

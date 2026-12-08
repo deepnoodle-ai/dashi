@@ -217,7 +217,7 @@ func (wire codec) readStream(
 	}
 	partial := build()
 	if ctx.Err() != nil {
-		return partial, ctx.Err()
+		return partial, providerhttp.ContextErr(wire.origin.Provider, ctx)
 	}
 	if err := reader.Err(); err != nil {
 		return partial, providerhttp.StreamFailure(wire.origin.Provider, err)

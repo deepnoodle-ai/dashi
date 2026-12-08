@@ -78,6 +78,9 @@ type Config struct {
 	// each call to five minutes unless Client is set; an explicit zero Total
 	// removes that bound.
 	Timeouts llm.HTTPTimeouts
+	// Retries controls how a failed model call is sent again within one
+	// Send. The zero value uses the llm.HTTPRetries defaults.
+	Retries llm.HTTPRetries
 }
 
 // Client owns model evidence and configuration, not per-call state.
@@ -168,6 +171,9 @@ func New(config Config) (*Client, error) {
 	if !providerhttp.ValidTimeouts(config.Timeouts) {
 		return nil, errors.New("gemini: timeouts must be nonnegative")
 	}
+	if !providerhttp.ValidRetries(config.Retries) {
+		return nil, errors.New("gemini: retry delays must be nonnegative")
+	}
 	if total := config.Timeouts.Total; total != nil {
 		owned := *total
 		config.Timeouts.Total = &owned
@@ -242,6 +248,7 @@ func (p *Client) httpClient(model string) (providerhttp.Client, error) {
 		models,
 		p.config.CapabilityPolicy,
 		p.config.Timeouts,
+		p.config.Retries,
 	)
 }
 
@@ -524,11 +531,24 @@ func hasClientFunctionCalls(input llm.Input) bool {
 }
 
 // Send uses the Google SDK and guards its final HTTP request against the
-// frozen body. A sink observes provisional stream deltas; the final Result is
-// authoritative. When a call fails after its request may have reached the
-// provider, the result's stop kind is incomplete. A call that was definitely
-// not sent, such as one cancelled before dispatch, has no stop kind.
-func (p *Client) Send(
+// frozen body. It sends the request again after a transient failure as
+// Config.Retries allows (see llm.HTTPRetries); each try gets a fresh SDK
+// client and guard. A sink observes provisional stream deltas; the final
+// Result is authoritative. When a call fails after its request may have
+// reached the provider, the result's stop kind is incomplete. A call that was
+// definitely not sent, such as one cancelled before dispatch, has no stop
+// kind.
+func (p *Client) Send(ctx context.Context, call llm.Call) (llm.Result, error) {
+	policy := providerhttp.CallPolicy{
+		Timeouts: p.config.Timeouts,
+		Retries:  p.config.Retries,
+		Supplied: p.config.Client != nil,
+	}
+	return policy.Retry(ctx, call, p.send)
+}
+
+// send performs one dispatch of call for Send.
+func (p *Client) send(
 	ctx context.Context,
 	call llm.Call,
 ) (result llm.Result, callErr error) {

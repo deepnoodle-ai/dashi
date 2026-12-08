@@ -542,6 +542,9 @@ func TestRequestRemainsPerAttemptAfterDispatchFailure(t *testing.T) {
 						"requested": firstInfo,
 						"fallback":  secondInfo,
 					},
+					// The caller owns the fallback, so the client must
+					// not resend the 503 itself.
+					retries: &noRetries,
 				},
 			)
 			firstRequest, secondRequest := modelInput(), modelInput()

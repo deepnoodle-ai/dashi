@@ -50,7 +50,7 @@ type Config struct {
 	Endpoint string
 
 	// Client supplies transport and timeout behavior. Redirects are disabled;
-	// its transport must not hide retries.
+	// its transport must not add its own retries.
 	Client *http.Client
 
 	// Models adds or replaces exact-model evidence scoped to API and

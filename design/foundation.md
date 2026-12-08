@@ -29,10 +29,11 @@ model refs.
 `Prepare` validates and encodes the full `Input` without network access.
 `Input.Stream` chooses the transport. The immutable `Request` retains the input,
 effective settings, adjustments, content changes, model evidence, and exact
-wire body; `RequestSnapshot` is its recordable form. `Send` performs at most one
-send; a sink observes streaming deltas. Each send is a separate model call,
-including retries of the same request. The caller owns model call identity
-(`llm.CallIdentity`) and recording.
+wire body; `RequestSnapshot` is its recordable form. `Send` performs one model
+call; a sink observes streaming deltas. HTTP clients resend a transient failure
+within that call until a delta reaches the sink (`llm.HTTPRetries`); any later
+retry by the caller is a separate model call. The caller owns model call
+identity (`llm.CallIdentity`) and recording.
 `llm.Generate` combines preparation and sending for simple use.
 Gemini's conversational default is `v1beta`: its tested `v1` route rejected
 client function calling. The image-generation client keeps its independently

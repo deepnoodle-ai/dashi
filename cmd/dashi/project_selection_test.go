@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -163,9 +164,13 @@ func TestBedrockDestinationFollowsAWSRegion(t *testing.T) {
 	t.Setenv("AWS_SECRET_ACCESS_KEY", "secret")
 	t.Setenv("AWS_REGION", "us-west-2")
 	var host atomic.Value
+	// Canceling after the first request keeps the client from resending.
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
 	saved := http.DefaultTransport
 	http.DefaultTransport = roundTrip(func(r *http.Request) (*http.Response, error) {
 		host.Store(r.URL.Host)
+		cancel()
 		return nil, fmt.Errorf("fixture transport")
 	})
 	t.Cleanup(func() { http.DefaultTransport = saved })
@@ -181,7 +186,7 @@ func TestBedrockDestinationFollowsAWSRegion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _ = client.Send(t.Context(), llm.Call{Request: request})
+	_, _ = client.Send(ctx, llm.Call{Request: request})
 	if got, _ := host.Load().(string); got != "bedrock-runtime.us-west-2.amazonaws.com" {
 		t.Fatalf("request host = %q, want the us-west-2 endpoint", got)
 	}
