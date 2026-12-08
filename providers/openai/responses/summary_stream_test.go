@@ -266,7 +266,8 @@ func TestInterruptedStreamReplayRequiresCompletedItem(t *testing.T) {
 			// Another unfinished item must not make the earlier finished item partial.
 			stream += "data: " + `{"type":"response.output_item.added","output_index":9,"item":{"type":"reasoning","summary":[{"type":"summary_text","text":"later preview"}]}}` + "\n\n"
 			calls := 0
-			client, err := New(Config{Provider: "fixture", Endpoint: "https://fixture.test/responses", Client: &http.Client{Transport: summaryTransport(func(r *http.Request) (*http.Response, error) {
+			// Retries are off: the test counts Send's one request.
+			client, err := New(Config{Provider: "fixture", Endpoint: "https://fixture.test/responses", Retries: llm.HTTPRetries{Max: -1}, Client: &http.Client{Transport: summaryTransport(func(r *http.Request) (*http.Response, error) {
 				calls++
 				return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(stream)), Request: r}, nil
 			})}})

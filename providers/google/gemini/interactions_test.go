@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/llm"
@@ -48,6 +49,8 @@ func newInteractionsServer(t *testing.T, status int, fixture string) (*interacti
 		Provider: "google",
 		APIKey:   "test",
 		Endpoint: s.url,
+		// Short waits keep resends fast in tests.
+		Retries: llm.HTTPRetries{InitialDelay: time.Millisecond, MaxDelay: time.Millisecond},
 	})
 	if err != nil {
 		t.Fatal(err)

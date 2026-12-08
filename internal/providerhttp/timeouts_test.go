@@ -29,6 +29,7 @@ func timeoutRequest(
 		nil,
 		llm.CapabilityAdjust,
 		limits,
+		llm.HTTPRetries{},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -225,6 +226,7 @@ func TestNegativeTimeoutsRejectedAndTotalIsSnapshotted(t *testing.T) {
 			nil,
 			llm.CapabilityAdjust,
 			limits,
+			llm.HTTPRetries{},
 		); err == nil {
 			t.Fatalf("accepted negative timeout: %+v", limits)
 		}

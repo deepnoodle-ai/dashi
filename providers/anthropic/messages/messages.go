@@ -64,6 +64,9 @@ type Config struct {
 	Client *http.Client
 	// Timeouts bounds this client's HTTP model calls.
 	Timeouts llm.HTTPTimeouts
+	// Retries controls how a failed model call is sent again within one
+	// Send. The zero value uses the llm.HTTPRetries defaults.
+	Retries llm.HTTPRetries
 
 	// Models supplies evidence for this API and endpoint, keyed by exact model
 	// ID. New validates scope and snapshots these values. An entry replaces
@@ -200,6 +203,7 @@ func New(config Config) (*Client, error) {
 		config.Models,
 		config.CapabilityPolicy,
 		config.Timeouts,
+		config.Retries,
 	)
 	if err != nil {
 		return nil, err
@@ -763,13 +767,20 @@ func (p *Client) limits(r llm.Input) llm.Capabilities {
 	return api
 }
 
-// Send dispatches at most one Messages request. Stream mode is pinned by
-// Prepare; a nil sink discards previews while still accumulating the result.
+// Send sends one Messages request, sending it again after a transient
+// failure as Config.Retries allows (see llm.HTTPRetries). Stream mode is
+// pinned by Prepare; a nil sink discards previews while still accumulating
+// the result.
 // When a call fails after its request may have reached the provider, the
 // result's stop kind is incomplete and the result may still carry the content
 // received before the failure. A call that was definitely not sent, such as
 // one cancelled before dispatch, has no stop kind.
-func (p *Client) Send(
+func (p *Client) Send(ctx context.Context, call llm.Call) (llm.Result, error) {
+	return p.client.Retry(ctx, call, p.send)
+}
+
+// send performs one dispatch of call for Send.
+func (p *Client) send(
 	ctx context.Context,
 	call llm.Call,
 ) (result llm.Result, callErr error) {

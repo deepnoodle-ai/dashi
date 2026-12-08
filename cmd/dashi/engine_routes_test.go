@@ -27,7 +27,8 @@ func routedTestEngine(t *testing.T, dispatch func(string) (int, string)) (*Engin
 	selected := resolvedSelection{Destination: registry["one"], Model: "same/model", Source: "fixture"}
 	p := &cliPreferences{launch: launchPreferences{Selection: selected}, routes: newRouteClients(registry, nil, func(string) (string, bool) { return "", false }), client: newTurnClient(nil), writer: userPreferenceWriter{path: filepath.Join(t.TempDir(), "settings.json")}}
 	p.routes.factory = func(d configuredDestination, lookup func(string) (string, bool), trusted bool) (llm.Client, error) {
-		return responses.New(responses.Config{Provider: d.ID, Endpoint: d.Definition.Endpoint, Client: &http.Client{Transport: routeTransport(func(r *http.Request) (*http.Response, error) {
+		// Retries are off: these tests need the fixture's 429 recorded.
+		return responses.New(responses.Config{Provider: d.ID, Endpoint: d.Definition.Endpoint, Retries: llm.HTTPRetries{Max: -1}, Client: &http.Client{Transport: routeTransport(func(r *http.Request) (*http.Response, error) {
 			status, body := dispatch(d.ID)
 			kind := "application/json"
 			if status == 200 {

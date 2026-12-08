@@ -11,11 +11,18 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/tool"
 )
+
+// fastRetries keeps resends, with waits short enough for tests.
+var fastRetries = llm.HTTPRetries{
+	InitialDelay: time.Millisecond,
+	MaxDelay:     time.Millisecond,
+}
 
 func newTestClient(t *testing.T, server *httptest.Server) *Client {
 	t.Helper()
@@ -24,6 +31,7 @@ func newTestClient(t *testing.T, server *httptest.Server) *Client {
 		APIKey:           "test",
 		Endpoint:         server.URL + "/v1beta/models/{model}:generateContent",
 		CapabilityPolicy: llm.CapabilityAdjust,
+		Retries:          fastRetries,
 	})
 	if err != nil {
 		t.Fatal(err)

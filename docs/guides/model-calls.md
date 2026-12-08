@@ -292,16 +292,17 @@ agent.Settings.TaskBudget = &llm.TaskBudget{Total: 40_000}
 `Identity` that a recording caller such as a Dashi turn sets and a direct call
 leaves zero. `Input.Stream` selects streaming; a sink observes deltas without
 changing the request. A nil sink still collects a streaming result. Each `Send`
-sends at most one HTTP request; the caller handles recording, spending checks,
-and any retry.
+is one model call: Dashi's HTTP clients resend a transient failure before any
+delta reaches the sink (`Config.Retries`); the caller handles recording,
+spending checks, and any retry after that.
 
 `llm.Stream` sends that request when ranged, yields deltas with backpressure,
 then yields one final result. Breaking the range cancels the request. The
 sequence is single-use; ranging it again returns `llm.ErrStreamConsumed`.
 `Send` remains available when one collected result is simpler.
 
-For response-start, stream-idle, and total HTTP bounds, see
-[model HTTP timeouts](model-http-timeouts.md).
+For response-start, stream-idle, and total HTTP bounds, and for resends, see
+[model HTTP timeouts and retries](model-http-timeouts.md).
 
 `llm.Generate` combines preparation and sending for simple use.
 

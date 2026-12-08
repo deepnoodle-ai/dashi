@@ -49,6 +49,7 @@ func TestPostReportsOnlyProvenNoEffect(t *testing.T) {
 				nil,
 				llm.CapabilityAdjust,
 				llm.HTTPTimeouts{},
+				llm.HTTPRetries{},
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -104,6 +105,7 @@ func TestCanceledPostIsKnownNotDispatched(t *testing.T) {
 		nil,
 		llm.CapabilityAdjust,
 		llm.HTTPTimeouts{},
+		llm.HTTPRetries{},
 	)
 	if err != nil {
 		t.Fatal(err)

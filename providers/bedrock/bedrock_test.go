@@ -138,6 +138,7 @@ func TestSigV4UsesDefaultChainAndEndpointRegion(t *testing.T) {
 	var auth string
 	client, err := New(Config{
 		Endpoint: Endpoint("eu-west-1"),
+		Retries:  llm.HTTPRetries{Max: -1},
 		Client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 			auth = r.Header.Get("Authorization")
 			return nil, errors.New("fixture transport")
@@ -151,6 +152,30 @@ func TestSigV4UsesDefaultChainAndEndpointRegion(t *testing.T) {
 	if !strings.Contains(auth, "Credential=AKIDENV/") ||
 		!strings.Contains(auth, "/eu-west-1/bedrock/aws4_request") {
 		t.Fatalf("Authorization = %q", auth)
+	}
+}
+
+// Bedrock inherits the Responses client's resends; nothing beneath it, such
+// as the AWS SDK, retries again, so each failure costs one more request.
+func TestTransientFailureIsResentOncePerFailure(t *testing.T) {
+	isolate(t)
+	var requests int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests++
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	client, err := New(Config{
+		Credentials: static,
+		Region:      "us-west-2",
+		Endpoint:    server.URL,
+		Retries:     llm.HTTPRetries{Max: 2, InitialDelay: time.Millisecond, MaxDelay: time.Millisecond},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := call(t, client, "m"); err == nil || requests != 3 {
+		t.Fatalf("err=%v requests=%d, want Max+1 = 3", err, requests)
 	}
 }
 
@@ -236,8 +261,9 @@ func TestEndpointFollowsRegionSettings(t *testing.T) {
 			t.Setenv("AWS_DEFAULT_REGION", tt.defaultRegion)
 			var url string
 			client, err := New(Config{
-				APIKey: "k",
-				Region: tt.region,
+				APIKey:  "k",
+				Region:  tt.region,
+				Retries: llm.HTTPRetries{Max: -1},
 				Client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 					url = r.URL.String()
 					return nil, errors.New("fixture transport")

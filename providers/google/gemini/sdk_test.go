@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -307,6 +308,7 @@ func TestSendReportsTimeoutReasons(t *testing.T) {
 				Endpoint:         server.URL + "/v1beta/models/{model}:generateContent",
 				CapabilityPolicy: llm.CapabilityAdjust,
 				Timeouts:         tc.timeouts,
+				Retries:          fastRetries,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -348,5 +350,99 @@ func TestNewRejectsNegativeTimeoutsAndOwnsTotal(t *testing.T) {
 	total = time.Minute
 	if *p.config.Timeouts.Total != time.Second {
 		t.Fatalf("total stayed caller-owned: %v", *p.config.Timeouts.Total)
+	}
+}
+
+// Send resends through providerhttp.CallPolicy.Retry with a fresh SDK client
+// and guard per try. The SDK adds no retries of its own, so each failure costs
+// exactly one more request.
+func TestSendResendsOncePerFailure(t *testing.T) {
+	const chunk = `data: {"candidates":[{"content":{"role":"model","parts":[{"text":"hi"}]},"finishReason":"STOP"}]}` + "\n\n"
+	const complete = `{"candidates":[{"content":{"role":"model","parts":[{"text":"hi"}]},"finishReason":"STOP"}]}`
+	for _, stream := range []bool{false, true} {
+		var requests atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			io.Copy(io.Discard, r.Body)
+			switch requests.Add(1) {
+			case 1:
+				w.WriteHeader(http.StatusServiceUnavailable)
+			case 2:
+				conn, _, err := w.(http.Hijacker).Hijack()
+				if err == nil {
+					conn.Close()
+				}
+			default:
+				if stream {
+					w.Header().Set("Content-Type", "text/event-stream")
+					io.WriteString(w, chunk)
+					return
+				}
+				io.WriteString(w, complete)
+			}
+		}))
+		p := newTestClient(t, server)
+		prepared, err := p.Prepare(t.Context(), sampleInput(stream))
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := p.Send(t.Context(), llm.Call{Request: prepared})
+		server.Close()
+		if err != nil || result.Message.Text() != "hi" || requests.Load() != 3 {
+			t.Fatalf("stream=%v: text=%q err=%v requests=%d, want 3",
+				stream, result.Message.Text(), err, requests.Load())
+		}
+	}
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	p, err := New(Config{
+		Provider:         "google",
+		APIKey:           "test",
+		Endpoint:         server.URL + "/v1beta/models/{model}:generateContent",
+		CapabilityPolicy: llm.CapabilityAdjust,
+		Retries:          llm.HTTPRetries{Max: 2, InitialDelay: time.Millisecond, MaxDelay: time.Millisecond},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := p.Prepare(t.Context(), sampleInput(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Send(t.Context(), llm.Call{Request: prepared}); err == nil || requests.Load() != 3 {
+		t.Fatalf("err=%v requests=%d, want Max+1 = 3", err, requests.Load())
+	}
+}
+
+// A success response the SDK cannot decode is a protocol error and is not
+// resent.
+func TestSendMalformedResponseIsNotResent(t *testing.T) {
+	for _, stream := range []bool{false, true} {
+		var requests atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			io.Copy(io.Discard, r.Body)
+			requests.Add(1)
+			if stream {
+				w.Header().Set("Content-Type", "text/event-stream")
+				io.WriteString(w, "data: {not json\n\n")
+				return
+			}
+			io.WriteString(w, "{not json")
+		}))
+		p := newTestClient(t, server)
+		prepared, err := p.Prepare(t.Context(), sampleInput(stream))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = p.Send(t.Context(), llm.Call{Request: prepared})
+		server.Close()
+		failure, ok := errors.AsType[*llm.Error](err)
+		if !ok || failure.Category != llm.ErrorProtocol || requests.Load() != 1 {
+			t.Fatalf("stream=%v: err=%v requests=%d, want one protocol error",
+				stream, err, requests.Load())
+		}
 	}
 }

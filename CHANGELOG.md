@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Model call retries:** HTTP model clients resend a dropped connection,
+  response-start timeout, 429, or 5xx/529 until a delta reaches the sink.
+  `Config.Retries` (`llm.HTTPRetries`) tunes them; a negative `Max` turns them off.
+
+### Changed
+
+- **`HTTPTimeouts.Total` bounds the whole `Send`,** including resends and the
+  waits between them.
+
 ## [0.28.0] - 2026-12-03
 
 ### Added

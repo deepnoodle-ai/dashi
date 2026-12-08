@@ -32,12 +32,22 @@ var (
 )
 
 // TimeoutReason reports the Dashi timeout that ended a call, or "" when err
-// carries none. Only causes set by Post or TimeoutTransport count.
+// carries none. Only causes set by Post, TimeoutTransport, or Retry count.
 func TimeoutReason(err error) llm.ErrorReason {
 	if cause, ok := errors.AsType[*timeoutCause](err); ok {
 		return cause.reason
 	}
 	return ""
+}
+
+// ContextErr returns ctx.Err() for a decoder that checks its context, or a
+// ReadFailure when a Dashi timeout, such as Retry's Total, ended ctx, so the
+// call still reports that timeout's reason.
+func ContextErr(provider string, ctx context.Context) error {
+	if cause := context.Cause(ctx); TimeoutReason(cause) != "" {
+		return ReadFailure(provider, cause)
+	}
+	return ctx.Err()
 }
 
 // ReadFailure normalizes only Dashi-owned timeout causes. Provider protocol
@@ -91,10 +101,13 @@ func callTotal(timeouts llm.HTTPTimeouts, supplied bool) time.Duration {
 	return defaultTotal
 }
 
-// bound performs one dispatch through do under timeouts. The total timer
-// runs until the returned body is closed or Complete is called, so it also
-// bounds reading a streamed body. Errors carry a Dashi timeout cause when one
-// fired; callers convert them with ReadFailure.
+// bound performs one dispatch through do under timeouts. Under Retry, the
+// Send's Total timer already bounds the request and Complete or Expired stop
+// it; closing the body leaves it running for a resend. Otherwise bound starts
+// its own total timer, which runs until the returned body is closed or
+// Complete is called, so it also bounds reading a streamed body. Errors carry
+// a Dashi timeout cause when one fired; callers convert them with
+// ReadFailure.
 func bound(
 	r *http.Request,
 	timeouts llm.HTTPTimeouts,
@@ -104,10 +117,14 @@ func bound(
 ) (*http.Response, error) {
 	callCtx, cancel := context.WithCancelCause(r.Context())
 	r = r.WithContext(callCtx)
-	stopTotal := func() {}
-	if total > 0 {
+	// stopTotal is for Complete and Expired; closeTotal for errors and
+	// Close, which end only a timer this request owns.
+	stopTotal, closeTotal := func() {}, func() {}
+	if send, ok := callCtx.Value(sendTotalKey{}).(*sendTotal); ok {
+		stopTotal = send.stop
+	} else if total > 0 {
 		timer := startTimeout(total, cancel, callTotalCause)
-		stopTotal = timer.stop
+		stopTotal, closeTotal = timer.stop, timer.stop
 	}
 	var startTimer *timeoutTimer
 	if timeouts.ResponseStart > 0 {
@@ -122,7 +139,7 @@ func bound(
 		startTimer.stop()
 	}
 	if err != nil {
-		stopTotal()
+		closeTotal()
 		cause := context.Cause(callCtx)
 		cancel(nil)
 		if TimeoutReason(cause) != "" {
@@ -132,7 +149,7 @@ func bound(
 	}
 	if cause := context.Cause(callCtx); TimeoutReason(cause) != "" {
 		resp.Body.Close()
-		stopTotal()
+		closeTotal()
 		cancel(nil)
 		return nil, cause
 	}
@@ -145,13 +162,15 @@ func bound(
 		ctx:        callCtx,
 		cancel:     cancel,
 		stopTotal:  stopTotal,
+		closeTotal: closeTotal,
 		idle:       idle,
 	}
 	return resp, nil
 }
 
 // TimeoutTransport bounds each round trip through next as Post bounds its
-// dispatch, for providers whose HTTP calls go through an SDK. supplied reports
+// dispatch, for providers whose HTTP calls go through an SDK. Under Retry,
+// the Send's Total timer replaces its own. supplied reports
 // that the application supplied the http.Client: with a nil Total, that
 // client keeps its own total behavior instead of the five-minute default.
 // stream applies StreamIdle to body reads. Callers report a timeout with
@@ -246,7 +265,10 @@ type timeoutBody struct {
 	ctx       context.Context
 	cancel    context.CancelCauseFunc
 	stopTotal func()
-	idle      time.Duration
+	// closeTotal stops the total timer on Close only when this request
+	// owns it.
+	closeTotal func()
+	idle       time.Duration
 }
 
 func (b *timeoutBody) Read(p []byte) (int, error) {
@@ -269,7 +291,7 @@ func (b *timeoutBody) Read(p []byte) (int, error) {
 }
 
 func (b *timeoutBody) Close() error {
-	b.stopTotal()
+	b.closeTotal()
 	b.cancel(nil)
 	return b.ReadCloser.Close()
 }

@@ -120,6 +120,9 @@ func (p *Client) newSDKClient(
 	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}
+	// HTTPOptions.RetryOptions stays nil, which keeps the SDK from retrying:
+	// Send resends through providerhttp.CallPolicy.Retry with a fresh guard,
+	// and a second retry layer would multiply the tries.
 	config := &genai.ClientConfig{
 		Backend:     genai.BackendGeminiAPI,
 		APIKey:      p.config.APIKey,
@@ -483,6 +486,14 @@ func sdkError(provider string, err error, seen sdkResponse, hasMedia bool) error
 	}
 	if errors.Is(err, errCaptureTooLarge) {
 		// Classified as other providers classify an oversized body.
+		return providerhttp.Failure(provider, llm.ErrorProtocol, "SDK call: %w", err)
+	}
+	// The SDK returns a plain wrapped JSON error for a success response it
+	// cannot decode. That is a protocol error, as with other providers, so
+	// it is not resent.
+	var syntaxErr *json.SyntaxError
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &syntaxErr) || errors.As(err, &typeErr) {
 		return providerhttp.Failure(provider, llm.ErrorProtocol, "SDK call: %w", err)
 	}
 	if !seen.dispatched {

@@ -70,6 +70,9 @@ type InteractionsConfig struct {
 	// each call to five minutes unless Client is set; an explicit zero Total
 	// removes that bound.
 	Timeouts llm.HTTPTimeouts
+	// Retries controls how a failed model call is sent again within one
+	// Send. The zero value uses the llm.HTTPRetries defaults.
+	Retries llm.HTTPRetries
 }
 
 // InteractionsClient implements llm.Client for Gemini chat on the
@@ -166,6 +169,7 @@ func NewInteractions(config InteractionsConfig) (*InteractionsClient, error) {
 		config.Models,
 		config.CapabilityPolicy,
 		config.Timeouts,
+		config.Retries,
 	)
 	if err != nil {
 		return nil, err
@@ -323,13 +327,20 @@ func (p *InteractionsClient) Prepare(
 	return p.client.Prepare(requested, input, body, adjustments, changes)
 }
 
-// Send dispatches at most one Interactions request. Stream mode is pinned by
-// Prepare; a nil sink discards previews while still collecting the result.
+// Send sends one Interactions request, sending it again after a transient
+// failure as Config.Retries allows (see llm.HTTPRetries). Stream mode is
+// pinned by Prepare; a nil sink discards previews while still collecting the
+// result.
 // When a call fails after its request may have reached the provider, the
 // result's stop kind is incomplete and the result may still carry the content
 // received before the failure. A call that was definitely not sent has no
 // stop kind.
-func (p *InteractionsClient) Send(
+func (p *InteractionsClient) Send(ctx context.Context, call llm.Call) (llm.Result, error) {
+	return p.client.Retry(ctx, call, p.send)
+}
+
+// send performs one dispatch of call for Send.
+func (p *InteractionsClient) send(
 	ctx context.Context,
 	call llm.Call,
 ) (result llm.Result, callErr error) {

@@ -307,14 +307,60 @@ func TestPrepareRejectsUnsupportedContent(t *testing.T) {
 	}
 }
 
-func TestCallerOwnsEachRetryAttempt(t *testing.T) {
+func TestModelClientsResendTransientFailures(t *testing.T) {
+	failures := map[string]func(http.ResponseWriter, *http.Request){
+		"overloaded": func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(503)
+			io.WriteString(w, `{"error":{"message":"busy"}}`)
+		},
+		"reset": func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.ReadAll(r.Body)
+			if conn, _, err := http.NewResponseController(w).Hijack(); err == nil {
+				conn.Close()
+			}
+		},
+		// A stream that ends before any delta reached the sink.
+		"empty stream": func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/event-stream")
+		},
+	}
+	for _, tc := range cases(t) {
+		for name, fail := range failures {
+			t.Run(tc.name+"/"+name, func(t *testing.T) {
+				stream := name == "empty stream"
+				var requests atomic.Int32
+				server := serve(t, func(w http.ResponseWriter, r *http.Request) {
+					if requests.Add(1) == 1 {
+						fail(w, r)
+						return
+					}
+					if stream {
+						io.WriteString(w, tc.stream)
+						return
+					}
+					io.WriteString(w, tc.complete)
+				})
+				p := tc.new(server.URL)
+				_, err := p.Send(t.Context(), llm.Call{
+					Request: preparedRequest(t, p, stream),
+					Sink:    func(llm.Delta) {},
+				})
+				if err != nil || requests.Load() != 2 {
+					t.Fatalf("error=%v requests=%d, want one resend", err, requests.Load())
+				}
+			})
+		}
+	}
+}
+
+func TestDisabledRetriesLeaveEachRetryToCaller(t *testing.T) {
 	for _, tc := range cases(t) {
 		t.Run(tc.name, func(t *testing.T) {
-			var attempts atomic.Int32
+			var requests atomic.Int32
 			server := serve(
 				t,
 				func(w http.ResponseWriter, r *http.Request) {
-					if attempts.Add(1) == 1 {
+					if requests.Add(1) == 1 {
 						w.WriteHeader(503)
 						io.WriteString(w, `{"error":{"message":"busy"}}`)
 						return
@@ -322,25 +368,29 @@ func TestCallerOwnsEachRetryAttempt(t *testing.T) {
 					io.WriteString(w, tc.complete)
 				},
 			)
-			p := tc.new(server.URL)
+			p := configured(t, tc, clientConfig{
+				endpoint: server.URL,
+				policy:   llm.CapabilityAdjust,
+				retries:  &noRetries,
+			})
 			req := preparedRequest(t, p)
 			_, err := p.Send(t.Context(), llm.Call{Request: req})
 			failure, ok := errors.AsType[*llm.Error](err)
-			if !ok || !failure.Retryable || attempts.Load() != 1 {
+			if !ok || !failure.Retryable || requests.Load() != 1 {
 				t.Fatalf(
-					"first attempt was hidden or retry hint lost: %v (%d)",
+					"first request was hidden or retry hint lost: %v (%d)",
 					err,
-					attempts.Load(),
+					requests.Load(),
 				)
 			}
 			// The caller can now record the failure and start another model
 			// call before dispatch.
 			_, err = p.Send(t.Context(), llm.Call{Request: req})
-			if err != nil || attempts.Load() != 2 {
+			if err != nil || requests.Load() != 2 {
 				t.Fatalf(
-					"caller retry failed: error=%v attempts=%d, want 2",
+					"caller retry failed: error=%v requests=%d, want 2",
 					err,
-					attempts.Load(),
+					requests.Load(),
 				)
 			}
 		})
@@ -370,13 +420,6 @@ func TestHTTPFailuresAreNotRetried(t *testing.T) {
 			category: llm.ErrorRateLimited,
 			status:   429,
 			code:     "insufficient_quota",
-		},
-		{
-			name:   "stream",
-			stream: true,
-			respond: func(w http.ResponseWriter) {
-				io.WriteString(w, "data: {}\n\n")
-			},
 		},
 		{
 			name: "malformed",
@@ -749,6 +792,7 @@ func cases(t *testing.T) []providerCase {
 						CapabilityPolicy: llm.CapabilityAdjust,
 						APIKey:           "test",
 						Endpoint:         url,
+						Retries:          fastRetries,
 					},
 				)
 			},
@@ -797,6 +841,7 @@ func cases(t *testing.T) []providerCase {
 						CapabilityPolicy: llm.CapabilityAdjust,
 						APIKey:           "test",
 						Endpoint:         url,
+						Retries:          fastRetries,
 					},
 				)
 			},
@@ -906,6 +951,15 @@ func mustJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+// fastRetries keeps the clients' resends, with waits short enough for tests.
+var fastRetries = llm.HTTPRetries{
+	InitialDelay: time.Millisecond,
+	MaxDelay:     time.Millisecond,
+}
+
+// noRetries turns resends off, for tests that count each request.
+var noRetries = llm.HTTPRetries{Max: -1}
 
 func newMessages(t *testing.T, config messages.Config) *messages.Client {
 	t.Helper()

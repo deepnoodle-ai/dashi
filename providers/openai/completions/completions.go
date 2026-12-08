@@ -39,6 +39,9 @@ type Config struct {
 	Client   *http.Client
 	// Timeouts bounds this client's HTTP model calls.
 	Timeouts llm.HTTPTimeouts
+	// Retries controls how a failed model call is sent again within one
+	// Send. The zero value uses the llm.HTTPRetries defaults.
+	Retries llm.HTTPRetries
 	// Headers adds destination-specific headers such as OpenRouter attribution.
 	// Authorization is always set from APIKey after these values are copied.
 	Headers          http.Header
@@ -110,6 +113,7 @@ func New(config Config) (*Client, error) {
 		config.Models,
 		config.CapabilityPolicy,
 		config.Timeouts,
+		config.Retries,
 	)
 	if err != nil {
 		return nil, err
@@ -313,9 +317,16 @@ var apiLimits = llm.Capabilities{
 	MaxTemperature: 2,
 }
 
-// Send performs at most one dispatch. A stream sink observes provisional data;
-// the returned Result is authoritative and may be partial on an error.
-func (p *Client) Send(
+// Send sends one Chat Completions request, sending it again after a transient
+// failure as Config.Retries allows (see llm.HTTPRetries). A stream sink
+// observes provisional data; the returned Result is authoritative and may be
+// partial on an error.
+func (p *Client) Send(ctx context.Context, call llm.Call) (llm.Result, error) {
+	return p.client.Retry(ctx, call, p.send)
+}
+
+// send performs one dispatch of call for Send.
+func (p *Client) send(
 	ctx context.Context,
 	call llm.Call,
 ) (result llm.Result, callErr error) {

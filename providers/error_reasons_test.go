@@ -38,6 +38,7 @@ func TestProviderRejectionsCarryReasons(t *testing.T) {
 				APIKey:           "k",
 				Endpoint:         url,
 				CapabilityPolicy: llm.CapabilityAdjust,
+				Retries:          fastRetries,
 			}))
 		},
 		"openai-responses": func(url string) llm.Client {
@@ -46,6 +47,7 @@ func TestProviderRejectionsCarryReasons(t *testing.T) {
 				APIKey:           "k",
 				Endpoint:         url,
 				CapabilityPolicy: llm.CapabilityAdjust,
+				Retries:          fastRetries,
 			}))
 		},
 		"openai-completions": func(url string) llm.Client {
@@ -54,6 +56,7 @@ func TestProviderRejectionsCarryReasons(t *testing.T) {
 				APIKey:           "k",
 				Endpoint:         url,
 				CapabilityPolicy: llm.CapabilityAdjust,
+				Retries:          fastRetries,
 			}))
 		},
 		"mistral": func(url string) llm.Client {
@@ -61,6 +64,7 @@ func TestProviderRejectionsCarryReasons(t *testing.T) {
 				APIKey:           "k",
 				Endpoint:         url,
 				CapabilityPolicy: llm.CapabilityAdjust,
+				Retries:          fastRetries,
 			}))
 		},
 		"openrouter": func(url string) llm.Client {
@@ -68,6 +72,7 @@ func TestProviderRejectionsCarryReasons(t *testing.T) {
 				APIKey:           "k",
 				Endpoint:         url,
 				CapabilityPolicy: llm.CapabilityAdjust,
+				Retries:          fastRetries,
 			}))
 		},
 		"deepinfra": func(url string) llm.Client {
@@ -75,6 +80,7 @@ func TestProviderRejectionsCarryReasons(t *testing.T) {
 				APIKey:           "k",
 				Endpoint:         url,
 				CapabilityPolicy: llm.CapabilityAdjust,
+				Retries:          fastRetries,
 			}))
 		},
 		"grok": func(url string) llm.Client {
@@ -82,6 +88,7 @@ func TestProviderRejectionsCarryReasons(t *testing.T) {
 				APIKey:           "k",
 				Endpoint:         url,
 				CapabilityPolicy: llm.CapabilityAdjust,
+				Retries:          fastRetries,
 			}))
 		},
 		"meta": func(url string) llm.Client {
@@ -89,12 +96,14 @@ func TestProviderRejectionsCarryReasons(t *testing.T) {
 				APIKey:           "k",
 				Endpoint:         url,
 				CapabilityPolicy: llm.CapabilityAdjust,
+				Retries:          fastRetries,
 			}))
 		},
 		"ollama": func(url string) llm.Client {
 			return must(ollama.New(ollama.Config{
 				Endpoint:         url,
 				CapabilityPolicy: llm.CapabilityAdjust,
+				Retries:          fastRetries,
 			}))
 		},
 	}
