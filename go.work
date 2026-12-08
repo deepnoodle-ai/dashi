@@ -8,10 +8,10 @@ use (
 	./providers/google/gemini
 )
 
-replace github.com/deepnoodle-ai/dashi v0.28.0 => .
+replace github.com/deepnoodle-ai/dashi v0.29.0 => .
 
-replace github.com/deepnoodle-ai/dashi/mcp v0.28.0 => ./mcp
+replace github.com/deepnoodle-ai/dashi/mcp v0.29.0 => ./mcp
 
-replace github.com/deepnoodle-ai/dashi/providers/bedrock v0.28.0 => ./providers/bedrock
+replace github.com/deepnoodle-ai/dashi/providers/bedrock v0.29.0 => ./providers/bedrock
 
-replace github.com/deepnoodle-ai/dashi/providers/google/gemini v0.28.0 => ./providers/google/gemini
+replace github.com/deepnoodle-ai/dashi/providers/google/gemini v0.29.0 => ./providers/google/gemini
