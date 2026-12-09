@@ -444,6 +444,15 @@ answered the commit with eight partials and one final ("Hello, Dashie.
 Streaming works."), reported `languages` on it, and billed 4 s as `duration`
 usage. That session is `testdata/listen-gpt-transcribe.jsonl`.
 
+Later on 2026-12-08, a throwaway probe (not committed) timed a long
+`gpt-transcribe` take: a 14 s TTS paragraph looped to 126 s and sent at
+real-time pace. The first partial came 1.1 s after `Finish` and the final
+(1,719 characters) 3.3 s after; OpenAI billed 127 s, about $0.01. That rate,
+about 0.026 s per second of audio, set Listen's finish wait for this model:
+a quarter of the audio sent, at least 15 s. An earlier try that never called
+`Receive` while sending had its socket closed by OpenAI before `Finish`
+(broken pipe on write), so read events while sending.
+
 ## Coding tools
 
 `workspace/live_test.go` runs an OpenAI agent that fixes a failing test in a

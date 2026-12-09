@@ -571,6 +571,50 @@ func TestListenFinishWaitIsCapped(t *testing.T) {
 	wantCategory(t, err, speech.ErrorProvider)
 }
 
+// gpt-transcribe's final waits for the whole take, so its finish wait grows
+// with the audio sent. A final that comes after the wait still ends the
+// session with the timeout error.
+func TestListenTranscribeFinishWait(t *testing.T) {
+	short := &listenSession{info: speech.ListenInfo{Model: transcribeModel}}
+	long := &listenSession{info: speech.ListenInfo{Model: transcribeModel},
+		sentBytes: 600 * listenBytesPerSecond}
+	other := &listenSession{info: speech.ListenInfo{Model: liveModel},
+		sentBytes: 600 * listenBytesPerSecond}
+	if short.finishWait() != listenFinishWait || long.finishWait() != 150*time.Second ||
+		other.finishWait() != listenFinishWait {
+		t.Fatalf("waits %v, %v, %v", short.finishWait(), long.finishWait(), other.finishWait())
+	}
+
+	defer func(wait time.Duration) { listenFinishWait = wait }(listenFinishWait)
+	listenFinishWait = 50 * time.Millisecond
+	var conn *fakeListenConn
+	conn = newFakeListenConn(func(m map[string]any) []string {
+		if m["type"] == "input_audio_buffer.clear" {
+			time.AfterFunc(200*time.Millisecond, func() {
+				conn.reads <- []byte(completed("a", "late"))
+			})
+			return []string{committed("a", ""), cleared}
+		}
+		return nil
+	})
+	session, err := listenClient(t, conn).Listen(t.Context(), listenInput(transcribeModel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	if err := session.Send(t.Context(), make([]byte, 4800)); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.Finish(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	_, err = session.Receive(t.Context())
+	wantCategory(t, err, speech.ErrorProvider)
+	if !strings.Contains(err.Error(), "not final") {
+		t.Fatalf("error %v", err)
+	}
+}
+
 // Acceptance 5.
 func TestListenDroppedConnection(t *testing.T) {
 	conn := newFakeListenConn(nil)

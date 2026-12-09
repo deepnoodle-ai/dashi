@@ -80,9 +80,9 @@ var listenDelays = []string{"minimal", "low", "medium", "high", "xhigh"}
 
 var listenDocumentationDate = time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
 
-// listenFinishWait caps the wait for outstanding finals after Finish, and
-// listenSetupWait the wait for the session update to be acknowledged.
-// Tests shorten them.
+// listenFinishWait caps the wait for outstanding finals after Finish (see
+// finishWait for gpt-transcribe), and listenSetupWait the wait for the
+// session update to be acknowledged. Tests shorten them.
 var (
 	listenFinishWait = 15 * time.Second
 	listenSetupWait  = 20 * time.Second
@@ -114,9 +114,9 @@ func (*Client) ListenModelInfo(name string) (speech.ModelInfo, bool) {
 
 // Listen opens an OpenAI realtime transcription session. Server voice
 // activity detection cuts utterances, except on gpt-live-transcribe and
-// gpt-transcribe, where the whole take is one utterance. Everything in in is checked before
-// dialing, and Listen returns once OpenAI acknowledges the session's
-// configuration. The session never reconnects.
+// gpt-transcribe, where the whole take is one utterance. Everything in in is
+// checked before dialing, and Listen returns once OpenAI acknowledges the
+// session's configuration. The session never reconnects.
 func (c *Client) Listen(ctx context.Context,
 	in speech.ListenInput) (speech.ListenSession, error) {
 	if err := ctx.Err(); err != nil {
@@ -552,8 +552,10 @@ func (s *listenSession) Receive(ctx context.Context) (speech.ListenEvent, error)
 			continue
 		}
 		readCtx, cancel := ctx, context.CancelFunc(func() {})
+		var wait time.Duration
 		if finished {
-			readCtx, cancel = context.WithDeadline(ctx, finishAt.Add(listenFinishWait))
+			wait = s.finishWait()
+			readCtx, cancel = context.WithDeadline(ctx, finishAt.Add(wait))
 		}
 		b, err := s.conn.Read(readCtx)
 		cancel()
@@ -564,7 +566,7 @@ func (s *listenSession) Receive(ctx context.Context) (speech.ListenEvent, error)
 			case readCtx.Err() != nil:
 				err = fail(speech.ErrorProvider, fmt.Errorf(
 					"%d utterances not final %v after Finish",
-					s.committed-s.nextFinal, listenFinishWait))
+					s.committed-s.nextFinal, wait))
 			default:
 				err = fail(speech.ErrorTransport, err)
 			}
@@ -574,6 +576,24 @@ func (s *listenSession) Receive(ctx context.Context) (speech.ListenEvent, error)
 			return speech.ListenEvent{}, s.fail(err)
 		}
 	}
+}
+
+// finishWait is how long Receive waits for outstanding finals after Finish.
+// gpt-transcribe starts on the take only once Finish commits it, so its
+// final waits for all of the audio. On 2026-12-08 a 126 s take was final
+// 3.3 s after Finish, about 0.026 s per second of audio. gpt-transcribe
+// waits a quarter of the audio's length, about ten times that rate, and
+// never less than listenFinishWait (a 1 minute take or shorter; a 10 minute
+// take waits 150 s). The other models transcribe as audio arrives.
+func (s *listenSession) finishWait() time.Duration {
+	if s.info.Model != transcribeModel {
+		return listenFinishWait
+	}
+	s.mu.Lock()
+	sent := s.sentBytes + int64(s.queued)
+	s.mu.Unlock()
+	seconds := float64(sent) / listenBytesPerSecond
+	return max(listenFinishWait, time.Duration(seconds/4*float64(time.Second)))
 }
 
 type wireError struct {

@@ -53,7 +53,9 @@ trailed it by about half a second. The whole take is one utterance, which
 
 `gpt-transcribe` costs less and also takes the whole take as one utterance,
 but starts transcribing only once `Finish` commits it; partials then arrive
-quickly, before the final.
+quickly, before the final. In a live probe a 2-minute take had its first
+partial 1.1 s after `Finish` and its final 3.3 s after. `Receive` waits for
+that final for a quarter of the take's length, and at least 15 s.
 
 `gpt-4o-mini-transcribe` and `gpt-4o-transcribe` send text only once OpenAI's
 voice detection cuts an utterance at a pause, so a speaker who doesn't pause
@@ -100,8 +102,8 @@ model other than `gpt-live-transcribe`, `gpt-transcribe`,
 other than 24 kHz PCM16 mono, is `ErrorUnsupported`; a bad language code or a
 prompt over 8 KiB is `ErrorInvalidRequest`; a missing key is
 `ErrorAuthentication`. A dropped socket, a provider error or a final missing
-15 s after `Finish` ends the session: `Receive` returns the error and `Send`
-returns it after that. The session never reconnects, since a replay could
+15 s after `Finish` (longer for a long `gpt-transcribe` take) ends the
+session: `Receive` returns the error and `Send` returns it after that. The session never reconnects, since a replay could
 duplicate or lose text. Ending the context given to `Listen` closes the
 session; `Close` is safe to call at any time and more than once.
 
