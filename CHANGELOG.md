@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **OpenAI caches the system prompt again:** Responses sends it as the first
+  `developer` input message, since GPT-6.2 and later never cache `instructions`.
+
 ## [0.29.0] - 2026-12-08
 
 ### Added

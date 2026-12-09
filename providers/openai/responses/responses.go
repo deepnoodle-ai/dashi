@@ -274,7 +274,12 @@ func (p *Client) Prepare(
 		"store":   false,
 		"include": []string{"reasoning.encrypted_content"},
 	}
-	if r.System != "" {
+	// OpenAI caches a leading developer message with the prefix, and asks
+	// for reusable instructions there: from GPT-6.2 the top-level
+	// instructions field follows input and is never cached. Other
+	// destinations keep the field, which they document.
+	systemMessage := r.System != "" && wire.origin.Provider == "openai"
+	if r.System != "" && !systemMessage {
 		body["instructions"] = r.System
 	}
 	p.encodePromptCache(r, body)
@@ -408,6 +413,15 @@ func (p *Client) Prepare(
 		body["tools"] = defs
 	}
 	input := make([]any, 0)
+	if systemMessage {
+		input = append(input, map[string]any{
+			"type": "message",
+			"role": llm.RoleDeveloper,
+			"content": []any{
+				map[string]any{"type": "input_text", "text": r.System},
+			},
+		})
+	}
 	for _, m := range r.Messages {
 		for _, c := range m.Content {
 			if (c.ToolCall != nil ||
