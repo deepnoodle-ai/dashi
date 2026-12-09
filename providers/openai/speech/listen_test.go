@@ -269,10 +269,10 @@ func TestListenReplaysRecordedSessions(t *testing.T) {
 					finals = append(finals, e.Text)
 				}
 			}
-			// Voice detection cuts the two phrases; the live model's take
-			// is one utterance.
+			// Voice detection cuts the two phrases; without it the take is
+			// one utterance.
 			want := 2
-			if name == liveModel {
+			if !voiceDetection(name) {
 				want = 1
 			}
 			if len(finals) != want || !strings.HasPrefix(finals[0], "Hello") ||
@@ -288,7 +288,8 @@ func TestListenReplaysRecordedSessions(t *testing.T) {
 			if usage.Usage.AudioSeconds != float64(sent)/48000 {
 				t.Fatalf("audio seconds %v; want %v", usage.Usage.AudioSeconds, float64(sent)/48000)
 			}
-			if name == liveModel {
+			// gpt-live-transcribe and gpt-transcribe report billed seconds.
+			if !voiceDetection(name) {
 				if usage.Usage.Provider != nil || usage.Usage.ProviderAudioSeconds == 0 {
 					t.Fatalf("provider usage %+v", usage.Usage)
 				}
@@ -724,6 +725,22 @@ func TestListenLiveSessionUpdateWire(t *testing.T) {
 	defer session.Close()
 	got, _ := json.Marshal(conn.waitWrite(t, "session.update"))
 	want := `{"session":{"audio":{"input":{"format":{"rate":24000,"type":"audio/pcm"},"transcription":{"delay":"low","languages":["fr"],"model":"gpt-live-transcribe","prompt":"Dashi"},"turn_detection":null}},"type":"transcription"},"type":"session.update"}`
+	if string(got) != want {
+		t.Fatalf("session.update\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestListenTranscribeSessionUpdateWire(t *testing.T) {
+	conn := newFakeListenConn(nil)
+	session, err := listenClient(t, conn).Listen(t.Context(), speech.ListenInput{
+		Model: transcribeModel, Language: "fr", Prompt: "Dashi", Format: listenFormat,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	got, _ := json.Marshal(conn.waitWrite(t, "session.update"))
+	want := `{"session":{"audio":{"input":{"format":{"rate":24000,"type":"audio/pcm"},"transcription":{"languages":["fr"],"model":"gpt-transcribe","prompt":"Dashi"},"turn_detection":null}},"type":"transcription"},"type":"session.update"}`
 	if string(got) != want {
 		t.Fatalf("session.update\n got %s\nwant %s", got, want)
 	}

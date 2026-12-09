@@ -51,10 +51,14 @@ trailed it by about half a second. The whole take is one utterance, which
 `Finish` settles. `Config.ListenDelay` trades latency for accuracy:
 `"minimal"`, `"low"` (the default), `"medium"`, `"high"` or `"xhigh"`.
 
-`gpt-4o-mini-transcribe` and `gpt-4o-transcribe` cost less, but send text
-only once OpenAI's voice detection cuts an utterance at a pause, so a
-speaker who doesn't pause sees nothing for seconds. They report
-`speech_started` and `speech_stopped`; `gpt-live-transcribe` doesn't.
+`gpt-transcribe` costs less and also takes the whole take as one utterance,
+but starts transcribing only once `Finish` commits it; partials then arrive
+quickly, before the final.
+
+`gpt-4o-mini-transcribe` and `gpt-4o-transcribe` send text only once OpenAI's
+voice detection cuts an utterance at a pause, so a speaker who doesn't pause
+sees nothing for seconds. They report `speech_started` and `speech_stopped`;
+the other two don't. OpenAI shuts both down on 2027-02-26.
 
 ## Events
 
@@ -76,7 +80,8 @@ speaker who doesn't pause sees nothing for seconds. They report
 `usage.AudioSeconds` is the audio sent, computed from bytes and format.
 `usage.Provider` sums the token counts OpenAI reports per utterance for the
 gpt-4o models, or is nil when OpenAI reported none it could read.
-`gpt-live-transcribe` is priced by duration instead: `usage.ProviderAudioSeconds`
+`gpt-live-transcribe` and `gpt-transcribe` are priced by duration instead:
+`usage.ProviderAudioSeconds`
 is the seconds OpenAI reported billing, which it rounds up to whole seconds.
 
 ## Sending
@@ -90,8 +95,8 @@ on different goroutines; do not call `Send` from two goroutines at once.
 ## Errors
 
 Failures are `*speech.Error`. `Listen` checks the input before it dials: a
-model other than `gpt-live-transcribe`, `gpt-4o-mini-transcribe` or
-`gpt-4o-transcribe`, or a format
+model other than `gpt-live-transcribe`, `gpt-transcribe`,
+`gpt-4o-mini-transcribe` or `gpt-4o-transcribe`, or a format
 other than 24 kHz PCM16 mono, is `ErrorUnsupported`; a bad language code or a
 prompt over 8 KiB is `ErrorInvalidRequest`; a missing key is
 `ErrorAuthentication`. A dropped socket, a provider error or a final missing

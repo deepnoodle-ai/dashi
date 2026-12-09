@@ -428,6 +428,22 @@ A free Interactions request with an invalid `temperature` returned
 `gemini-omni-1.2-flash`, but `not_found` for an unknown model. Google still
 recognizes the shut-down preview ID; Dashi keeps rejecting it.
 
+## Speech
+
+`providers/openai/speech` has two opt-in probes (`DASHI_LIVE_SPEECH=1` and
+`OPENAI_API_KEY`): `TestLiveBatchSpeechEndpoints` synthesizes a clip with
+`gpt-4o-mini-tts` and transcribes it; `TestLiveListen` streams about 3 s of
+synthesized speech to each Listen model. `DASHI_LIVE_RECORD=1` rewrites the
+replay fixtures in `testdata/`.
+
+On 2026-12-08, both passed with `gpt-transcribe` (Listen run filtered to
+`TestLiveListen/gpt-transcribe`; two runs, about ten small calls). The batch
+call sent `languages[]=en` and returned "Hello from the Dashie Live speech
+probe." Listen sent `languages: ["en"]` with no voice detection; OpenAI
+answered the commit with eight partials and one final ("Hello, Dashie.
+Streaming works."), reported `languages` on it, and billed 4 s as `duration`
+usage. That session is `testdata/listen-gpt-transcribe.jsonl`.
+
 ## Coding tools
 
 `workspace/live_test.go` runs an OpenAI agent that fixes a failing test in a

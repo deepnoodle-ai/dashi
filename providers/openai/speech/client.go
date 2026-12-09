@@ -2,6 +2,11 @@
 // speech endpoints, and streaming recognition through a realtime
 // transcription session (Listen). Each prepared batch request owns its wire
 // bytes and Send makes one attempt.
+//
+// OpenAI shuts down gpt-4o-mini-tts, the only synthesis model here, on
+// 2027-01-06 and names no replacement on its speech endpoint, so synthesis
+// stops working that day. gpt-4o-mini-transcribe and gpt-4o-transcribe shut
+// down on 2027-02-26; gpt-transcribe replaces them.
 package speech
 
 import (
@@ -35,17 +40,25 @@ const (
 	TranscriptionsAPI = "openai.audio.transcriptions"
 	SpeechAPI         = "openai.audio.speech"
 	endpoint          = "https://api.openai.com/v1"
-	transcribeModel   = "gpt-4o-mini-transcribe"
-	synthesisModel    = "gpt-4o-mini-tts"
-	maxUploadBytes    = 25_000_000
-	maxFormOverhead   = 16 << 10
-	maxResponseBytes  = 64 << 20
-	maxJSONBytes      = 1 << 20
-	maxPromptBytes    = 8 << 10
-	maxErrorBytes     = 64 << 10
+	// transcribeModel is OpenAI's recommended transcription model. It takes
+	// a list of language hints ("languages") instead of one ("language").
+	transcribeModel = "gpt-transcribe"
+	// legacyTranscribeModel shuts down on 2027-02-26.
+	legacyTranscribeModel = "gpt-4o-mini-transcribe"
+	// synthesisModel shuts down on 2027-01-06. OpenAI names no replacement
+	// on /v1/audio/speech.
+	synthesisModel   = "gpt-4o-mini-tts"
+	maxUploadBytes   = 25_000_000
+	maxFormOverhead  = 16 << 10
+	maxResponseBytes = 64 << 20
+	maxJSONBytes     = 1 << 20
+	maxPromptBytes   = 8 << 10
+	maxErrorBytes    = 64 << 10
 )
 
 var documentationDate = time.Date(2026, 9, 28, 0, 0, 0, 0, time.UTC)
+
+var transcribeDocumentationDate = time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
 
 var builtInVoices = []string{
 	"alloy", "ash", "ballad", "coral", "echo", "fable", "onyx",
@@ -131,12 +144,20 @@ func New(config Config) (*Client, error) {
 		listenDelay: delay}, nil
 }
 
-// ModelInfo returns documentation evidence only for the two qualified wire
-// shapes at the public /v1 base endpoint. Evidence.API distinguishes the
-// operation and Send appends its path. It does not claim a live probe.
+// ModelInfo returns documentation evidence only for the qualified models at
+// the public /v1 base endpoint: gpt-transcribe and gpt-4o-mini-transcribe
+// (shuts down 2027-02-26) for transcription, gpt-4o-mini-tts (shuts down
+// 2027-01-06) for synthesis. Evidence.API distinguishes the operation and
+// Send appends its path. It does not claim a live probe.
 func (*Client) ModelInfo(name string) (speech.ModelInfo, bool) {
 	switch name {
-	case transcribeModel:
+	case transcribeModel, legacyTranscribeModel:
+		source := "https://developers.openai.com/api/docs/guides/speech-to-text"
+		qualifiedAt := documentationDate
+		if name == transcribeModel {
+			source = "https://developers.openai.com/api/docs/models/gpt-transcribe"
+			qualifiedAt = transcribeDocumentationDate
+		}
 		return speech.ModelInfo{
 			Recognition: &speech.RecognitionCapabilities{
 				Batch:          model.SupportSupported,
@@ -145,8 +166,7 @@ func (*Client) ModelInfo(name string) (speech.ModelInfo, bool) {
 			Evidence: model.ModelEvidence{
 				Model: name, API: TranscriptionsAPI, Endpoint: endpoint,
 				Owner: "Dashi", Method: model.EvidenceDocumentation,
-				Source:      "https://developers.openai.com/api/docs/guides/speech-to-text",
-				QualifiedAt: documentationDate,
+				Source: source, QualifiedAt: qualifiedAt,
 			},
 		}, true
 	case synthesisModel:
@@ -215,7 +235,8 @@ func (c *Client) PrepareTranscription(ctx context.Context,
 	if err := in.Validate(); err != nil {
 		return nil, fail(speech.ErrorInvalidRequest, err)
 	}
-	if in.Model != transcribeModel || in.Granularity != "" || in.Diarization {
+	if (in.Model != transcribeModel && in.Model != legacyTranscribeModel) ||
+		in.Granularity != "" || in.Diarization {
 		return nil, fail(speech.ErrorUnsupported,
 			errors.New("model, timestamps, or diarization unsupported by this route"))
 	}
@@ -268,7 +289,12 @@ func (c *Client) PrepareTranscription(ctx context.Context,
 		err = writer.WriteField("response_format", "json")
 	}
 	if err == nil && in.Language != "" {
-		err = writer.WriteField("language", in.Language)
+		// gpt-transcribe refuses the singular field.
+		field := "language"
+		if in.Model == transcribeModel {
+			field = "languages[]"
+		}
+		err = writer.WriteField(field, in.Language)
 	}
 	if err == nil && in.Prompt != "" {
 		err = writer.WriteField("prompt", in.Prompt)
@@ -295,6 +321,7 @@ func (c *Client) PrepareTranscription(ctx context.Context,
 }
 
 // PrepareSynthesis validates text and voice controls and freezes one MP3 call.
+// Its only model, gpt-4o-mini-tts, shuts down on 2027-01-06.
 func (c *Client) PrepareSynthesis(ctx context.Context,
 	in speech.SynthesizeInput) (speech.SynthesisRequest, error) {
 	if err := ctx.Err(); err != nil {
