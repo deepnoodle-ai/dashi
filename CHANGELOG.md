@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **`gemini-nano-banana-3` images:** up to 14 reference images, 1K to 8K
+  (8K only on this model), all 14 aspect ratios, and video prompts.
+- **Live model choice:** `geminilive` accepts `gemini-4-live` or
+  `gemini-3.8-live` in `realtime.Config.Model`.
+
+### Changed
+
+- **Gemini Live defaults to `gemini-4-live`** on the Gemini API; Vertex keeps
+  `gemini-3.8-live` (`geminilive.DefaultVertexModel`). The Imagen error now
+  names `gemini-nano-banana-3`.
+
 ## [0.29.0] - 2026-12-08
 
 ### Added

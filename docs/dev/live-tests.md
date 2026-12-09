@@ -414,6 +414,27 @@ A free Interactions request with an invalid `temperature` returned
 `gemini-omni-1.2-flash`, but `not_found` for an unknown model. Google still
 recognizes the shut-down preview ID; Dashi keeps rejecting it.
 
+On 2026-12-08, `TestLiveImageGeneration` with
+`GEMINI_IMAGE_MODEL=gemini-nano-banana-3` (1K, 1:1) passed on both routes:
+GenerateContent returned a 1024x1024 JPEG in 6 s and Interactions one in
+7 s, each the requested blue cup. At $0.0336 per 1K image, about $0.07.
+
+## Realtime voice
+
+`TestLiveConversation` in `providers/google/geminilive` opens one short
+Gemini API session: two History lines, a 4 s wait, then one text question
+that needs them. It expects exactly one spoken response.
+
+```sh
+DASHI_LIVE_TEST=1 go test -tags live ./providers/google/geminilive -run '^TestLiveConversation$' -v
+```
+
+On 2026-12-08 it passed on the new default `gemini-4-live` in 6 s: the
+setup Dashi sends for 3.8 Live (prebuilt voice `Kore`, both transcriptions,
+`historyConfig`, `NON_BLOCKING` tools) was accepted, the model did not answer
+History, and it said "Your favorite color is teal." Usage: 95 input, 76
+output (45 audio, 31 thinking) tokens, under $0.001.
+
 ## Coding tools
 
 `workspace/live_test.go` runs an OpenAI agent that fixes a failing test in a

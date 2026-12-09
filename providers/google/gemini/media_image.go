@@ -173,11 +173,11 @@ func (p *MediaClient) imageVideoPart(name string, b content.Block) (any, error) 
 
 // videoToImageModel reports the image models that take a video prompt
 // (https://aistudio.google.com/docs/image-generation, "Video-to-image
-// generation", read 2026-12-01).
+// generation", read 2026-12-08).
 func videoToImageModel(name string) bool {
 	switch name {
-	case "gemini-nano-banana-2.1", "gemini-3.1-flash-image",
-		"gemini-3.1-flash-lite-image":
+	case "gemini-nano-banana-3", "gemini-nano-banana-2.1",
+		"gemini-3.1-flash-image", "gemini-3.1-flash-lite-image":
 		return true
 	}
 	return false
@@ -189,7 +189,7 @@ func videoToImageModel(name string) bool {
 func checkImageVideo(name string, b content.Block) error {
 	if !videoToImageModel(name) {
 		return fmt.Errorf(
-			"%s does not take video input; use gemini-nano-banana-2.1, gemini-3.1-flash-image, or gemini-3.1-flash-lite-image",
+			"%s does not take video input; use gemini-nano-banana-3, gemini-nano-banana-2.1, gemini-3.1-flash-image, or gemini-3.1-flash-lite-image",
 			name,
 		)
 	}
@@ -350,10 +350,10 @@ func (p *MediaClient) SendImage(
 }
 
 // imagenShutDown is the error text for an imagen- model. Google shut Imagen
-// down on the Gemini API on 2026-08-17 and names Nano Banana 2.1 as the
-// replacement (https://aistudio.google.com/docs/deprecations).
+// down on the Gemini API on 2026-08-17 and, since 2026-12-08, names Nano
+// Banana 3 as the replacement (https://aistudio.google.com/docs/deprecations).
 const imagenShutDown = "Imagen was shut down on the Gemini API on 2026-08-17; " +
-	"use gemini-nano-banana-2.1"
+	"use gemini-nano-banana-3"
 
 // noImageError explains an image response that holds no image. Gemini
 // declines some prompts, for example with finish reason IMAGE_RECITATION or
