@@ -50,7 +50,8 @@ const xaiEndpoint = "https://api.x.ai/v1/responses"
 type Config struct {
 	// Provider is the application's stable name for this destination. It
 	// defaults to "openai" for the public endpoint; custom endpoints
-	// require an explicit name.
+	// require an explicit name. Under the name "openai", any endpoint gets
+	// the system prompt as the first developer message, not instructions.
 	Provider string
 
 	// APIKey defaults to OPENAI_API_KEY, read only when Provider is "openai"
