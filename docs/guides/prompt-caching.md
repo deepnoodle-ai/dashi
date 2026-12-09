@@ -14,7 +14,9 @@ the rest.
   none) and Anthropic's automatic one, which moves forward with the
   conversation. The request snapshot records the lifetime as a `default`
   adjustment of `prompt_cache.ttl`.
-- **OpenAI and Gemini** cache on their own. Dashi sends nothing new.
+- **OpenAI and Gemini** cache on their own. Dashi sends nothing new. On
+  OpenAI the system prompt goes as the first `developer` input message, not
+  the top-level `instructions` field, which GPT-6.2 and later never cache.
 - **Sessions:** a `session.Session` sends its ID as OpenAI's `prompt_cache_key`
   on models before GPT-5.6, where a key per conversation improves cache
   routing. The model catalog's `cache_key_default` marks those models. The

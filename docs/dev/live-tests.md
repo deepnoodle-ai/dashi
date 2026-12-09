@@ -147,6 +147,20 @@ first call wrote 13,898 tokens, 13,224 of them for one hour (the system
 prompt) and 674 for five minutes (the messages); the second call, one turn
 longer, read 13,898 and wrote 14, none for one hour. Two small paid calls.
 
+On 2026-12-08, raw Responses API probes sent a 4,200-token system prompt
+twice with different user messages, once as top-level `instructions` and
+once as the first `developer` input message (cached tokens on call 2):
+
+| Model | `instructions` | `developer` message |
+|---|---|---|
+| `gpt-6.2-sol` | 0 (nothing written) | 4,192 of 4,205 |
+| `gpt-6-luna` | 4,195 of 4,208 | 4,197 of 4,210 |
+
+GPT-6.2 places `instructions` after `input`, as OpenAI documents, so Dashi
+now sends the system prompt as a developer message to OpenAI. A one-off
+Dashi pair on `gpt-6.2-sol` then read 1,560 of 1,563 input tokens from the
+cache on call 2. Ten small paid calls.
+
 On 2026-12-03, raw Messages API probes (not a Dashi test; scripts and logs
 in [#448](https://github.com/deepnoodle-ai/dashi/issues/448#issuecomment-7386238765))
 measured 1-hour history anchors: 11 calls to `claude-haiku-5-5`, about 20,000
