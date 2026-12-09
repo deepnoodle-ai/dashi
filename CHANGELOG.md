@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Gemini Live defaults to `gemini-4-live`** on the Gemini API; Vertex keeps
   `gemini-3.8-live` (`geminilive.DefaultVertexModel`). The Imagen error now
   names `gemini-nano-banana-3`.
+- **Gemini image and video calls wait up to 10 minutes** without a supplied
+  `Client`, up from 5, since Google asks for at least 300 s on 4K and 8K images.
 
 ## [0.29.0] - 2026-12-08
 
