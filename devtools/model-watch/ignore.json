@@ -1,12 +1,12 @@
 [
   {
-    "provider": "anthropic",
-    "id": "claude-mythos-5-2",
-    "reason": "Limited-access research preview, not generally available."
+    "provider": "google",
+    "id": "gemini-2.5-pro",
+    "reason": "Shut down 2026-12-01; Google still lists it but routes requests to gemini-3.8-flash."
   },
   {
-    "provider": "mistral",
-    "id": "labs-leanstral-1-5",
-    "reason": "Lean theorem prover, not a general text model."
+    "provider": "google",
+    "id": "gemini-2.5-flash",
+    "reason": "Shut down 2026-12-01; Google still lists it but routes requests to gemini-3.5-flash-lite."
   }
 ]

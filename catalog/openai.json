@@ -475,6 +475,61 @@
       }
     },
     {
+      "model": "gpt-6-cyber",
+      "apis": [
+        "openai.responses"
+      ],
+      "note": "Requires Daybreak Red access and per-model approval. Standard tier. Above 272K input tokens, input, cache read, and cache write rates double and output is 1.5x. The model page states reasoning token support but no effort ladder, so reasoning effort is left unknown. Documented 2026-12-08: https://developers.openai.com/api/docs/models/gpt-6-cyber.",
+      "qualified_at": "2026-12-08",
+      "capabilities": {
+        "features": {
+          "text": "supported",
+          "image": "supported",
+          "tool_search": "supported",
+          "tools": "supported",
+          "structured_output": "supported",
+          "max_tokens": "supported",
+          "prompt_cache": "supported"
+        },
+        "max_output_tokens": 128000,
+        "context_window": 1050000,
+        "cache_ttls": [
+          "30m",
+          "12h"
+        ]
+      },
+      "pricing": {
+        "currency": "USD",
+        "updated_at": "2026-12-08",
+        "reference": "https://developers.openai.com/api/docs/pricing.md",
+        "base": {
+          "input": "20",
+          "output": "100",
+          "cache_read": "2",
+          "cache_write": "25",
+          "cache_write_12h": "50"
+        },
+        "tiers": [
+          {
+            "min_input_tokens": 272001,
+            "rates": {
+              "input": "40",
+              "output": "150",
+              "cache_read": "4",
+              "cache_write": "50",
+              "cache_write_12h": "100"
+            }
+          }
+        ],
+        "requests": {
+          "file_search": "0.0025",
+          "mcp": "0",
+          "web_search": "0.01",
+          "web_search_preview": "0.01"
+        }
+      }
+    },
+    {
       "model": "gpt-5.6",
       "apis": [
         "openai.responses",
@@ -791,7 +846,8 @@
       "apis": [
         "openai.responses"
       ],
-      "note": "Alias currently pointing at gpt-5.6-sol; OpenAI reprices the alias to match whichever model it points at.",
+      "lifecycle": "deprecated",
+      "note": "Deprecated alias currently pointing at gpt-5.6-sol; OpenAI says to use the latest cyber model available to you and publishes no shutdown date. OpenAI reprices the alias to match whichever model it points at. Documented 2026-12-08: https://developers.openai.com/api/docs/models/gpt-daybreak-blue-latest.",
       "qualified_at": "2026-09-27",
       "capabilities": {
         "features": {
@@ -848,7 +904,8 @@
       "apis": [
         "openai.responses"
       ],
-      "note": "Alias currently pointing at gpt-5.6-cyber; OpenAI reprices the alias to match whichever model it points at.",
+      "lifecycle": "deprecated",
+      "note": "Deprecated alias currently pointing at gpt-5.6-cyber; OpenAI says to use the latest cyber model available to you and publishes no shutdown date. OpenAI reprices the alias to match whichever model it points at. Documented 2026-12-08: https://developers.openai.com/api/docs/models/gpt-daybreak-red-latest.",
       "qualified_at": "2026-09-27",
       "capabilities": {
         "features": {
@@ -1333,7 +1390,7 @@
         "openai.completions"
       ],
       "lifecycle": "deprecated",
-      "note": "Deprecated 2026-10-01; removed from the API 2027-04-01. The recommended replacement is gpt-6-sol. Documented 2026-10-07: https://developers.openai.com/api/docs/deprecations.",
+      "note": "Deprecated 2026-10-01; removed from the API 2027-04-01. The recommended replacement is gpt-6.2-sol. Documented 2026-12-08: https://developers.openai.com/api/docs/deprecations.",
       "qualified_at": "2026-09-27",
       "capabilities": {
         "features": {
@@ -1384,7 +1441,7 @@
         "openai.completions"
       ],
       "lifecycle": "deprecated",
-      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6.1-sol. Documented 2026-11-17: https://developers.openai.com/api/docs/deprecations.",
+      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6.2-sol. Documented 2026-12-08: https://developers.openai.com/api/docs/deprecations.",
       "qualified_at": "2026-09-27",
       "capabilities": {
         "features": {
@@ -1434,7 +1491,7 @@
         "openai.responses"
       ],
       "lifecycle": "deprecated",
-      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6.1-sol with reasoning mode pro. Documented 2026-11-17: https://developers.openai.com/api/docs/deprecations. OpenAI publishes no cached-input rate for the pro models, so cache reads are stated at the input rate.",
+      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6.2-sol with reasoning mode pro. Documented 2026-12-08: https://developers.openai.com/api/docs/deprecations. OpenAI publishes no cached-input rate for the pro models, so cache reads are stated at the input rate.",
       "qualified_at": "2026-09-27",
       "capabilities": {
         "features": {
@@ -1697,7 +1754,7 @@
         "openai.responses"
       ],
       "lifecycle": "deprecated",
-      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6.1-sol. Documented 2026-11-17: https://developers.openai.com/api/docs/deprecations.",
+      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6.2-sol. Documented 2026-12-08: https://developers.openai.com/api/docs/deprecations.",
       "qualified_at": "2026-09-27",
       "capabilities": {
         "features": {
@@ -1739,7 +1796,7 @@
         "openai.responses"
       ],
       "lifecycle": "deprecated",
-      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6.1-sol with reasoning mode pro. Documented 2026-11-17: https://developers.openai.com/api/docs/deprecations. OpenAI publishes no cached-input rate for the pro models, so cache reads are stated at the input rate.",
+      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6.2-sol with reasoning mode pro. Documented 2026-12-08: https://developers.openai.com/api/docs/deprecations. OpenAI publishes no cached-input rate for the pro models, so cache reads are stated at the input rate.",
       "qualified_at": "2026-09-27",
       "capabilities": {
         "features": {
@@ -1781,7 +1838,7 @@
         "openai.responses"
       ],
       "lifecycle": "deprecated",
-      "note": "Deprecated 2026-10-01; removed from the API 2027-04-01. The recommended replacement is gpt-6-sol. Documented 2026-10-07: https://developers.openai.com/api/docs/deprecations.",
+      "note": "Deprecated 2026-10-01; removed from the API 2027-04-01. The recommended replacement is gpt-6.2-sol. Documented 2026-12-08: https://developers.openai.com/api/docs/deprecations.",
       "qualified_at": "2026-09-27",
       "capabilities": {
         "features": {

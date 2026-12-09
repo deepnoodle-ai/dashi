@@ -292,6 +292,33 @@
       }
     },
     {
+      "model": "zai-glm-5-4",
+      "apis": [
+        "openai.completions"
+      ],
+      "note": "Z.ai GLM 5.4, a third-party text model, generally available since 2026-12-02. The 128K output limit is from Mistral's launch post: https://mistral.ai/news/glm-5-4/. Mistral publishes no cache-write price; cache_write is set equal to input. Documented 2026-12-08: https://docs.mistral.ai/models/zai-glm-5-4.",
+      "qualified_at": "2026-12-08",
+      "capabilities": {
+        "features": {
+          "text": "supported",
+          "max_tokens": "supported"
+        },
+        "max_output_tokens": 128000,
+        "context_window": 1048576
+      },
+      "pricing": {
+        "currency": "USD",
+        "updated_at": "2026-12-08",
+        "reference": "https://mistral.ai/pricing/api/",
+        "base": {
+          "input": "1.4",
+          "output": "4.4",
+          "cache_read": "0.14",
+          "cache_write": "1.4"
+        }
+      }
+    },
+    {
       "model": "zai-glm-5-3",
       "apis": [
         "openai.completions"
@@ -528,6 +555,8 @@
       "apis": [
         "openai.completions"
       ],
+      "lifecycle": "deprecated",
+      "note": "Codestral 25.08. Deprecated 2026-11-30; retires 2026-12-31. Mistral names no replacement and no longer lists a Codestral price. Documented 2026-12-08: https://docs.mistral.ai/models/overview.",
       "qualified_at": "2026-09-27",
       "capabilities": {
         "features": {
@@ -553,6 +582,8 @@
       "apis": [
         "openai.completions"
       ],
+      "lifecycle": "deprecated",
+      "note": "Codestral 25.08; the same model as codestral-latest. Deprecated 2026-11-30; retires 2026-12-31. Mistral names no replacement. Documented 2026-12-08: https://docs.mistral.ai/models/overview.",
       "qualified_at": "2026-09-27",
       "capabilities": {
         "features": {

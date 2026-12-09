@@ -655,7 +655,7 @@ func TestPrepareRejectsEffortOnGemini25(t *testing.T) {
 	_, _, err := prepareThinking(
 		t,
 		DefaultEndpoint,
-		"gemini-2.5-flash",
+		"gemini-2.5-flash-lite",
 		llm.ReasoningSettings{Effort: "high"},
 	)
 	failure, ok := errors.AsType[*llm.Error](err)

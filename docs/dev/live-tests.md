@@ -131,6 +131,15 @@ adjustment. One small streamed call each. The same day,
 `function_call` rebuilt from deltas and an answer, and a third, complete call
 replayed that history with no signature error. Three small paid calls.
 
+On 2026-12-08, Meta's `muse-ember-1.1` (through `meta.New`) and Mistral's
+`zai-glm-5-4` (through `mistral.New`) each passed a plain reply and
+`providertest.AgentTurn`: a streamed final reply, then a local multiplication
+tool call answered by a second model call. Plain-reply usage matched the
+catalog by hand: $0.00007133 for 14 input and 201 output tokens (190
+reasoning) on Ember 1.1, at service tier `default`, and $0.0001748 for 18
+input and 34 output tokens (22 reasoning) on GLM 5.4. Ember 1.1 is free until
+2026-12-15, so these are list-price estimates. Eight small calls in all.
+
 ## Prompt caching
 
 `TestLivePromptCache` in `./providers` sends two calls with a long shared

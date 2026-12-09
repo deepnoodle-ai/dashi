@@ -20,7 +20,7 @@ func fakeSpecs(t *testing.T) []providerSpec {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"data":[{"id":"grok-4.7"},{"id":"grok-4.6"},{"id":"grok-4.5"},{"id":"grok-4.3"},
 			{"id":"grok-4.20-0309-reasoning"},{"id":"grok-4.20-0309-non-reasoning"},
-			{"id":"grok-4.20-multi-agent-0309"},{"id":"grok-build-0.1"},
+			{"id":"grok-4.20-multi-agent-0309"},
 			{"id":"grok-9"},{"id":"grok-imagine-video"}]}`)
 	}))
 	t.Cleanup(srv.Close)
@@ -49,7 +49,7 @@ func TestTextReport(t *testing.T) {
 		t.Fatalf("exit %d: %v %s", r.ExitCode, r.Err, r.Stderr)
 	}
 	for _, want := range []string{
-		"grok: 10 listed, 8 in catalog\n",
+		"grok: 9 listed, 7 in catalog\n",
 		"  new: listed, not in catalog (1):\n    grok-9\n",
 		"  media and other (1): grok-imagine-video\n",
 		"meta: skipped, TEST_META_KEY not set\n",

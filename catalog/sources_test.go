@@ -95,6 +95,7 @@ var bedrockErgo = []string{"global.amazon.ergo-1.0", "us.amazon.ergo-1.0"}
 var (
 	claudeAll = []string{
 		"claude-fable-5-2",
+		"claude-mythos-5-2",
 		"claude-fable-5-1",
 		"claude-mythos-5-1",
 		"claude-fable-5",
@@ -115,6 +116,7 @@ var (
 	}
 	claudeAdaptiveOnly = []string{
 		"claude-fable-5-2",
+		"claude-mythos-5-2",
 		"claude-fable-5-1",
 		"claude-mythos-5-1",
 		"claude-fable-5",
@@ -173,6 +175,7 @@ var claimSources = []claimSource{
 		url: anthropicTaskBudgets,
 		models: []string{
 			"claude-fable-5-2",
+			"claude-mythos-5-2",
 			"claude-fable-5-1",
 			"claude-mythos-5-1",
 			"claude-fable-5",
@@ -198,6 +201,7 @@ var claimSources = []claimSource{
 		url: anthropicToolSearch,
 		models: append([]string{
 			"claude-fable-5-2",
+			"claude-mythos-5-2",
 			"claude-fable-5-1",
 			"claude-mythos-5-1",
 			"claude-fable-5",
@@ -221,7 +225,7 @@ var claimSources = []claimSource{
 		url: openAIToolSearch,
 		models: []string{
 			"gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol",
-			"gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna", "gpt-5.6",
+			"gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna", "gpt-6-cyber", "gpt-5.6",
 			"gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.6-cyber",
 			"gpt-daybreak-blue-latest", "gpt-daybreak-red-latest", "gpt-5.5",
 			"gpt-5.4", "gpt-5.4-pro", "gpt-5.4-mini",
@@ -236,7 +240,8 @@ var claimSources = []claimSource{
 		// 2026-12-02).
 		url: "https://dev.meta.ai/docs/tool-calling#tool-search",
 		models: []string{
-			"muse-wonder-1.0", "muse-ember-1.0", "muse-spark-1.3",
+			"muse-wonder-1.0", "muse-ember-1.1", "muse-ember-1.0",
+			"muse-spark-1.3",
 			"muse-spark-1.3-contributor", "muse-spark-1.2",
 			"muse-spark-1.2-contributor", "muse-spark-1.1",
 		},
@@ -357,7 +362,7 @@ var claimSources = []claimSource{
 		// "Sampling parameters: Omit temperature, top_p, and top_k, as on
 		// Claude Fable 5.1."
 		url:     anthropicFable52Migration,
-		models:  []string{"claude-fable-5-2"},
+		models:  []string{"claude-fable-5-2", "claude-mythos-5-2"},
 		feature: llm.FeatureTemperature,
 		support: llm.SupportUnsupported,
 	},
@@ -365,7 +370,7 @@ var claimSources = []claimSource{
 		// "Prefill: Prefilling the assistant message returns a 400 error,
 		// unchanged from Claude Fable 5.1."
 		url:     anthropicFable52Migration,
-		models:  []string{"claude-fable-5-2"},
+		models:  []string{"claude-fable-5-2", "claude-mythos-5-2"},
 		feature: llm.FeatureAssistantPrefill,
 		support: llm.SupportUnsupported,
 	},
@@ -556,7 +561,7 @@ var claimSources = []claimSource{
 		// \"max\""; "none" is "Not supported by Muse Wonder, Muse Spark, or
 		// Muse Ember" on the reasoning page.
 		url:     "https://dev.meta.ai/docs/muse-ember",
-		models:  []string{"muse-ember-1.0"},
+		models:  []string{"muse-ember-1.1", "muse-ember-1.0"},
 		feature: llm.FeatureReasoningEffort,
 		support: llm.SupportSupported,
 		efforts: []string{
@@ -573,13 +578,13 @@ var claimSources = []claimSource{
 		// sends audio understanding to Muse Spark 1.2, so audio is not
 		// claimed.
 		url:     "https://dev.meta.ai/docs/muse-ember",
-		models:  []string{"muse-ember-1.0"},
+		models:  []string{"muse-ember-1.1", "muse-ember-1.0"},
 		feature: llm.FeatureImage,
 		support: llm.SupportSupported,
 	},
 	{
 		url:     "https://dev.meta.ai/docs/muse-ember",
-		models:  []string{"muse-ember-1.0"},
+		models:  []string{"muse-ember-1.1", "muse-ember-1.0"},
 		feature: llm.FeatureDocument,
 		support: llm.SupportSupported,
 	},
@@ -588,7 +593,7 @@ var claimSources = []claimSource{
 		// structured output, and search grounding." Structured output stays
 		// unknown: the Meta route rejects a native output schema.
 		url:     "https://dev.meta.ai/docs/muse-ember",
-		models:  []string{"muse-ember-1.0"},
+		models:  []string{"muse-ember-1.1", "muse-ember-1.0"},
 		feature: llm.FeatureTools,
 		support: llm.SupportSupported,
 	},
@@ -631,8 +636,8 @@ var claimSources = []claimSource{
 		support: llm.SupportUnsupported,
 	},
 	{
-		// The thinkingBudget table gives a range for 2.5 Pro, 2.5 Flash, and
-		// 2.5 Flash Lite, and "Gemini 2.5 series models don't support
+		// The thinkingBudget table gives a range for 2.5 Flash Lite, and
+		// "Gemini 2.5 series models don't support
 		// thinkingLevel; use thinkingBudget". Gemini 3 accepts a budget only
 		// "for backwards compatibility", so it stays unknown there.
 		url:     "https://ai.google.dev/gemini-api/docs/generate-content/thinking",
@@ -769,13 +774,12 @@ var openAIFeatures = map[llm.Feature][]string{
 
 // googleFeatures lists, for each feature, the models whose page states it in
 // the "Supported data types" inputs (image, audio, PDF) or as "Supported" in
-// the capabilities row (function calling, structured outputs). The
-// gemini-2.5-flash page lists no PDF input, so its document support stays
-// unknown. Checked 2026-10-13.
+// the capabilities row (function calling, structured outputs). Checked
+// 2026-10-13.
 var googleFeatures = map[llm.Feature][]string{
 	llm.FeatureImage:            geminiAll,
 	llm.FeatureAudio:            geminiAll,
-	llm.FeatureDocument:         geminiExcept("gemini-2.5-flash"),
+	llm.FeatureDocument:         geminiAll,
 	llm.FeatureTools:            geminiAll,
 	llm.FeatureStructuredOutput: geminiAll,
 }
@@ -788,13 +792,6 @@ func openAIModelsExcept(skip ...string) []string {
 		}
 	}
 	return models
-}
-
-func geminiExcept(skip ...string) []string {
-	return slices.DeleteFunc(
-		slices.Clone(geminiAll),
-		func(m string) bool { return slices.Contains(skip, m) },
-	)
 }
 
 // geminiClaimPage is the page that states a Gemini model's data types and
@@ -843,7 +840,7 @@ var outputLimitSources = []outputLimitSource{
 	{
 		// The "At a glance" table's "Max output" row.
 		url:    "https://dev.meta.ai/docs/muse-ember",
-		models: []string{"muse-ember-1.0"},
+		models: []string{"muse-ember-1.1", "muse-ember-1.0"},
 		limit:  524_288,
 	},
 	{
@@ -888,6 +885,13 @@ var outputLimitSources = []outputLimitSource{
 		limit:  128_000,
 	},
 	{
+		// "up to 128K output tokens" in the launch post; the model page
+		// states no output limit.
+		url:    "https://mistral.ai/news/glm-5-4/",
+		models: []string{"zai-glm-5-4"},
+		limit:  128_000,
+	},
+	{
 		// The page's slug drops the ".1" that the model ID has.
 		url:    "https://docs.mistral.ai/models/deepseek-v4-flash-1017",
 		models: []string{"deepseek-v4-1-flash-1017"},
@@ -905,6 +909,7 @@ var openAIOutputLimits = map[string]int{
 	"gpt-6.1-terra":            128_000,
 	"gpt-6-sol":                128_000,
 	"gpt-6-luna":               128_000,
+	"gpt-6-cyber":              128_000,
 	"gpt-5.6":                  128_000,
 	"gpt-5.6-sol":              128_000,
 	"gpt-5.6-terra":            128_000,
@@ -947,8 +952,6 @@ var googleOutputLimits = map[string]int{
 	"gemini-3.5-flash-lite":  65_536,
 	"gemini-3.1-flash-lite":  65_536,
 	"gemini-3-flash-preview": 65_536,
-	"gemini-2.5-pro":         65_536,
-	"gemini-2.5-flash":       65_536,
 	"gemini-2.5-flash-lite":  65_536,
 }
 
@@ -1004,7 +1007,7 @@ var contextWindowSources = []contextWindowSource{
 	{
 		// The "At a glance" table's "Context window" row.
 		url:    "https://dev.meta.ai/docs/muse-ember",
-		models: []string{"muse-ember-1.0"},
+		models: []string{"muse-ember-1.1", "muse-ember-1.0"},
 		window: 1_048_576,
 	},
 	{
@@ -1038,6 +1041,7 @@ var contextWindowSources = []contextWindowSource{
 	{
 		url: mistralModels,
 		models: []string{
+			"zai-glm-5-4",
 			"zai-glm-5-3",
 			"zai-glm-5-3-flash",
 			"deepseek-v4-1-flash-1017",
@@ -1059,6 +1063,7 @@ var openAIContextWindows = map[string]int{
 	"gpt-6.1-terra":            1_050_000,
 	"gpt-6-sol":                1_050_000,
 	"gpt-6-luna":               1_050_000,
+	"gpt-6-cyber":              1_050_000,
 	"gpt-5.6":                  1_050_000,
 	"gpt-5.6-sol":              1_050_000,
 	"gpt-5.6-terra":            1_050_000,
@@ -1101,8 +1106,6 @@ var googleContextWindows = map[string]int{
 	"gemini-3.5-flash-lite":  1_048_576,
 	"gemini-3.1-flash-lite":  1_048_576,
 	"gemini-3-flash-preview": 1_048_576,
-	"gemini-2.5-pro":         1_048_576,
-	"gemini-2.5-flash":       1_048_576,
 	"gemini-2.5-flash-lite":  1_048_576,
 }
 
@@ -1110,6 +1113,7 @@ var googleContextWindows = map[string]int{
 // states ("1M tokens", "200K tokens").
 var anthropicContextWindows = map[string]int{
 	"claude-fable-5-2":          1_000_000,
+	"claude-mythos-5-2":         1_000_000,
 	"claude-fable-5-1":          1_000_000,
 	"claude-mythos-5-1":         1_000_000,
 	"claude-fable-5":            1_000_000,
@@ -1148,7 +1152,6 @@ var grokContextWindows = map[string]int{
 	"grok-4.20-0309-reasoning":     1_000_000,
 	"grok-4.20-0309-non-reasoning": 1_000_000,
 	"grok-4.20-multi-agent-0309":   1_000_000,
-	"grok-build-0.1":               256_000,
 }
 
 func grokModelPage(model string) string {
@@ -1427,7 +1430,8 @@ var reasoningByDefaultSources = []struct {
 }{
 	{anthropicThinkingByModel, []string{
 		"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5",
-		"claude-fable-5-2", "claude-fable-5-1", "claude-mythos-5-1",
+		"claude-fable-5-2", "claude-mythos-5-2", "claude-fable-5-1",
+		"claude-mythos-5-1",
 		"claude-fable-5", "claude-mythos-5", "claude-opus-5",
 		"claude-sonnet-5",
 	}},
@@ -1520,6 +1524,7 @@ var (
 		"gpt-6.1-terra",
 		"gpt-6-sol",
 		"gpt-6-luna",
+		"gpt-6-cyber",
 		"gpt-5.6",
 		"gpt-5.6-sol",
 		"gpt-5.6-terra",
@@ -1576,8 +1581,6 @@ var (
 	// gemini25 lists the Gemini 2.5 entries, whose pricing rows bill
 	// "grounded prompts" at $35 per 1,000.
 	gemini25 = []string{
-		"gemini-2.5-pro",
-		"gemini-2.5-flash",
 		"gemini-2.5-flash-lite",
 	}
 	geminiAll = slices.Concat(gemini3AndLater, gemini25)
@@ -1589,9 +1592,9 @@ var (
 		"grok-4.20-0309-reasoning",
 		"grok-4.20-0309-non-reasoning",
 		"grok-4.20-multi-agent-0309",
-		"grok-build-0.1",
 	}
 	museText = []string{
+		"muse-ember-1.1",
 		"muse-ember-1.0",
 		"muse-wonder-1.0",
 		"muse-spark-1.3",

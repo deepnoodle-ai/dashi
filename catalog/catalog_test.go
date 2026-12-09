@@ -270,17 +270,17 @@ func TestOpenAIReasoningModelPricesMatchPricingPage(t *testing.T) {
 }
 
 func TestLongContextTierReplacesEveryRate(t *testing.T) {
-	e, ok := Find("google", "gemini-2.5-pro")
+	e, ok := Find("google", "gemini-3.1-pro-preview")
 	if !ok {
-		t.Fatal("gemini-2.5-pro is missing")
+		t.Fatal("gemini-3.1-pro-preview is missing")
 	}
 	usage := &llm.Usage{InputTokens: 200_001, OutputTokens: 1_000_000}
 	cost, ok := e.Pricing.Estimate(usage)
 	if !ok {
 		t.Fatal("estimate was unavailable")
 	}
-	// 200,001 input tokens at $2.50/M plus 1M output tokens at $15/M.
-	want := money.MustParseAmount("15.5000025")
+	// 200,001 input tokens at $4/M plus 1M output tokens at $18/M.
+	want := money.MustParseAmount("18.800004")
 	if cost.Total != want {
 		t.Fatalf("total = %s, want %s", cost.Total, want)
 	}

@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **`gpt-transcribe`:** OpenAI's batch transcription and Listen take it, with
   the language hint sent as `languages`. It replaces `gpt-4o-mini-transcribe`
   and `gpt-4o-transcribe`, which keep working until their 2027-02-26 shutdown.
+- **`muse-ember-1.1`, `zai-glm-5-4`, `gpt-6-cyber`, and `claude-mythos-5-2`
+  in the catalog.** The CLI features Ember 1.1, GLM 5.4, and Mythos 5.2 in
+  place of their predecessors.
 
 ### Changed
 
@@ -23,11 +26,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   names `gemini-nano-banana-3`.
 - **Gemini image and video calls wait up to 10 minutes** without a supplied
   `Client`, up from 5, since Google asks for at least 300 s on 4K and 8K images.
+- **`catalog.Small` returns `muse-ember-1.1` for Meta and
+  `gemini-3.5-flash-lite` for Google,** the models each now recommends.
+- **`claude-sonnet-5-5` cache reads cost $0.10 per MTok,** down from $0.20
+  since 2026-10-07.
 
 ### Deprecated
 
 - **OpenAI synthesis:** `gpt-4o-mini-tts` shuts down on 2027-01-06 and OpenAI
   names no replacement on its speech endpoint; the docs now say so.
+- **`claude-opus-4-5`, `gemini-3.1-flash-lite`, `codestral-latest`,
+  `codestral-2508`, and the two `gpt-daybreak-*-latest` aliases** are marked
+  deprecated; entry notes give shutdown dates and replacements.
+
+### Removed
+
+- **`gemini-2.5-pro`, `gemini-2.5-flash`, and `grok-build-0.1` leave the
+  catalog.** Google shut the Gemini models down on 2026-12-01 and reroutes
+  them; xAI retired Grok Build on 2026-11-19.
 
 ### Fixed
 
