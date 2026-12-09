@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-08
+
 ### Added
 
 - **`gemini-nano-banana-3` images:** 1K to 8K (8K only on this model), all
