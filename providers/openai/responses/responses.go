@@ -50,7 +50,8 @@ const xaiEndpoint = "https://api.x.ai/v1/responses"
 type Config struct {
 	// Provider is the application's stable name for this destination. It
 	// defaults to "openai" for the public endpoint; custom endpoints
-	// require an explicit name.
+	// require an explicit name. Under the name "openai", any endpoint gets
+	// the system prompt as the first developer message, not instructions.
 	Provider string
 
 	// APIKey defaults to OPENAI_API_KEY, read only when Provider is "openai"
@@ -274,7 +275,12 @@ func (p *Client) Prepare(
 		"store":   false,
 		"include": []string{"reasoning.encrypted_content"},
 	}
-	if r.System != "" {
+	// OpenAI caches a leading developer message with the prefix, and asks
+	// for reusable instructions there: from GPT-6.2 the top-level
+	// instructions field follows input and is never cached. Other
+	// destinations keep the field, which they document.
+	systemMessage := r.System != "" && wire.origin.Provider == "openai"
+	if r.System != "" && !systemMessage {
 		body["instructions"] = r.System
 	}
 	p.encodePromptCache(r, body)
@@ -408,6 +414,15 @@ func (p *Client) Prepare(
 		body["tools"] = defs
 	}
 	input := make([]any, 0)
+	if systemMessage {
+		input = append(input, map[string]any{
+			"type": "message",
+			"role": llm.RoleDeveloper,
+			"content": []any{
+				map[string]any{"type": "input_text", "text": r.System},
+			},
+		})
+	}
 	for _, m := range r.Messages {
 		for _, c := range m.Content {
 			if (c.ToolCall != nil ||

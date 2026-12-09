@@ -335,6 +335,77 @@ func TestResponsesCacheKeyIsSentAsGiven(t *testing.T) {
 	}
 }
 
+// OpenAI gets the system prompt as the first developer message, so it is
+// part of the cached prefix; from GPT-6.2 the instructions field follows the
+// input and is never cached. Other Responses destinations keep the field.
+func TestResponsesSystemPromptPlacement(t *testing.T) {
+	g, err := grok.New(grok.Config{APIKey: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := newResponses(t, responses.Config{
+		Provider: "other",
+		Endpoint: "https://other.example/v1/responses",
+		APIKey:   "test",
+	})
+	openai := newResponses(t, responses.Config{APIKey: "test"})
+	for _, tc := range []struct {
+		name   string
+		client llm.Client
+		model  string
+	}{
+		{"openai gpt-6.2", openai, "gpt-6.2-sol"},
+		{"openai older model", openai, "gpt-6-luna"},
+		{"grok", g, "grok-4.7"},
+		{"other endpoint", other, "gpt-5.5"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := cacheInput(tc.model, 0)
+			in.Messages = append(
+				[]llm.Message{{
+					Role:    llm.RoleDeveloper,
+					Content: []llm.Content{llm.Text("Be kind.")},
+				}},
+				in.Messages...,
+			)
+			r, err := tc.client.Prepare(t.Context(), in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := cacheBody(t, r)
+			input, _ := body["input"].([]any)
+			roles := make([]any, len(input))
+			for i, item := range input {
+				roles[i] = item.(map[string]any)["role"]
+			}
+			if tc.client != openai {
+				if body["instructions"] != "You are terse." ||
+					!reflect.DeepEqual(roles, []any{"developer", "user"}) {
+					t.Fatalf("body: %s", r.Body())
+				}
+				return
+			}
+			first, _ := input[0].(map[string]any)
+			want := []any{map[string]any{"type": "input_text", "text": "You are terse."}}
+			if _, ok := body["instructions"]; ok ||
+				!reflect.DeepEqual(roles, []any{"developer", "developer", "user"}) ||
+				!reflect.DeepEqual(first["content"], want) {
+				t.Fatalf("body: %s", r.Body())
+			}
+		})
+	}
+	// No system prompt adds no message.
+	in := cacheInput("gpt-6.2-sol", 0)
+	in.System = ""
+	r, err := openai.Prepare(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if input := cacheBody(t, r)["input"].([]any); len(input) != 1 {
+		t.Fatalf("body: %s", r.Body())
+	}
+}
+
 func TestCompletionsOmitsCacheLifetime(t *testing.T) {
 	p, err := completions.New(completions.Config{APIKey: "test"})
 	if err != nil {

@@ -36,7 +36,7 @@ func run(ctx context.Context) error {
 	// without its text or audio, so a host can record what it is about to
 	// pay for before sending it.
 	synthesis, err := client.PrepareSynthesis(ctx, speech.SynthesizeInput{
-		Model: "gpt-4o-mini-tts",
+		Model: "gpt-4o-mini-tts", // OpenAI shuts it down on 2027-01-06
 		Text:  "Hello from Dashi.",
 	})
 	if err != nil {
@@ -55,7 +55,7 @@ func run(ctx context.Context) error {
 	}
 
 	transcription, err := client.PrepareTranscription(ctx, speech.TranscribeInput{
-		Model: "gpt-4o-mini-transcribe",
+		Model: "gpt-transcribe",
 		Audio: generated.Audio,
 	})
 	if err != nil {

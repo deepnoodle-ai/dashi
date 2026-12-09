@@ -72,7 +72,7 @@ func (c *Client) SendTranscription(ctx context.Context,
 	}
 	result := speech.Transcription{
 		Text:      resultText,
-		Requested: model.ModelRef{Provider: "openai", Model: transcribeModel},
+		Requested: model.ModelRef{Provider: "openai", Model: r.summary.Origin.Model},
 		API:       TranscriptionsAPI,
 	}
 	if err := result.Validate(); err != nil {

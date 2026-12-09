@@ -57,8 +57,9 @@ func TestLiveBatchSpeechEndpoints(t *testing.T) {
 	}
 	t.Run("Transcription", func(t *testing.T) {
 		request, err := client.PrepareTranscription(ctx, speech.TranscribeInput{
-			Model: transcribeModel,
-			Audio: generated.Audio.Clone(),
+			Model:    transcribeModel,
+			Audio:    generated.Audio.Clone(),
+			Language: "en",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -70,11 +71,12 @@ func TestLiveBatchSpeechEndpoints(t *testing.T) {
 		if result.Text == "" {
 			t.Fatal("provider returned no transcript for generated speech")
 		}
+		t.Logf("%s: %q", transcribeModel, result.Text)
 	})
 }
 
 // TestLiveListen is an explicitly opt-in, billable probe of Listen against
-// both streaming models. It streams about 3 s of synthesized speech, two
+// each streaming model. It streams about 3 s of synthesized speech, two
 // phrases apart, at real-time pace, and checks the finals, their order and
 // the usage. With DASHI_LIVE_RECORD=1 it rewrites
 // testdata/listen-<model>.jsonl with the server messages it received, which
@@ -170,9 +172,11 @@ func TestLiveListen(t *testing.T) {
 			if usage == nil || usage.AudioSeconds != want {
 				t.Fatalf("usage %+v; want %v audio seconds", usage, want)
 			}
-			// gpt-live-transcribe reports billed seconds; the others tokens.
-			if name == liveModel && (usage.Provider != nil || usage.ProviderAudioSeconds < want-1) ||
-				name != liveModel && (usage.Provider == nil || usage.ProviderAudioSeconds != 0) {
+			// gpt-live-transcribe and gpt-transcribe report billed seconds;
+			// the others tokens.
+			seconds := !voiceDetection(name)
+			if seconds && (usage.Provider != nil || usage.ProviderAudioSeconds < want-1) ||
+				!seconds && (usage.Provider == nil || usage.ProviderAudioSeconds != 0) {
 				t.Fatalf("provider usage %+v, %v s", usage.Provider, usage.ProviderAudioSeconds)
 			}
 			if os.Getenv("DASHI_LIVE_RECORD") == "1" {

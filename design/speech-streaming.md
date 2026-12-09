@@ -127,8 +127,9 @@ session:
   fake connection. Then configure the session: model, language, prompt,
   input format, and server voice activity detection to cut utterances.
 - **Models.** `gpt-4o-mini-transcribe` and `gpt-4o-transcribe`, with
-  documentation evidence for streaming. Other models are refused before
-  dialing.
+  documentation evidence for streaming, and `gpt-transcribe` (added
+  2026-12-08), which runs without voice detection like
+  `gpt-live-transcribe` below. Other models are refused before dialing.
 - **Live words: `gpt-live-transcribe`**, the recommended dictation model.
   The models above send text only once an utterance is committed, so a
   speaker who doesn't pause sees nothing for seconds (3 s and more in live
@@ -158,12 +159,14 @@ session:
   utterance of `previous_item_id` (0 when that is empty or the first commit),
   and records `item_id` → number in a map for the session. `delta`,
   `completed` and `failed` carry only `item_id`, and the adapter looks the
-  utterance up in that map. With `gpt-live-transcribe` only, a `delta`
-  arrives before its item's `committed` (for the whole take): the first
+  utterance up in that map. On the models without voice detection
+  (`gpt-live-transcribe` and `gpt-transcribe`), a `delta` may arrive before
+  its item's `committed` (`gpt-live-transcribe` streams the whole take that
+  way; `gpt-transcribe` was seen sending deltas only after it): the first
   such item becomes the open utterance, numbered after every committed one,
   and its `committed` confirms it. Any other event whose `item_id` is not in
-  the map (a delta for an uncommitted item with the other models, a delta
-  for a second uncommitted item, a `completed` or `failed`
+  the map (a delta for an uncommitted item with the voice-detection models,
+  a delta for a second uncommitted item, a `completed` or `failed`
   for an uncommitted item, a `committed` for another item while one is
   open), or a `committed` whose `previous_item_id` is not in it, ends the
   session with `ErrorProvider`. Dropping the event would lose text, and guessing a
@@ -180,7 +183,9 @@ session:
   `committed` event the audio and the commit cause, and tells the adapter it
   has seen the last utterance. The buffer is empty by then, so the clear
   discards nothing. The adapter then waits for every committed utterance to
-  be final, with a 15 s cap (`ErrorProvider` past it).
+  be final, with a 15 s cap (`ErrorProvider` past it). For `gpt-transcribe`,
+  which starts on the take only at the commit, the cap is a quarter of the
+  audio sent when that is longer.
 - **Wire shape.** OpenAI has changed the session message shapes before.
   The adapter lands with fixtures written from OpenAI's documented event
   shapes, so the live probe does not gate the merge. The opt-in live probe

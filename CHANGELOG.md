@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   14 aspect ratios, video prompts, and up to 14 reference images on Interactions.
 - **Live model choice:** `geminilive` accepts `gemini-4-live` or
   `gemini-3.8-live` in `realtime.Config.Model`; Vertex takes only 3.8 Live.
+- **`gpt-transcribe`:** OpenAI's batch transcription and Listen take it, with
+  the language hint sent as `languages`. It replaces `gpt-4o-mini-transcribe`
+  and `gpt-4o-transcribe`, which keep working until their 2027-02-26 shutdown.
 
 ### Changed
 
@@ -20,6 +23,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   names `gemini-nano-banana-3`.
 - **Gemini image and video calls wait up to 10 minutes** without a supplied
   `Client`, up from 5, since Google asks for at least 300 s on 4K and 8K images.
+
+### Deprecated
+
+- **OpenAI synthesis:** `gpt-4o-mini-tts` shuts down on 2027-01-06 and OpenAI
+  names no replacement on its speech endpoint; the docs now say so.
+
+### Fixed
+
+- **OpenAI now caches the system prompt on GPT-6.2 and later:** Responses sends
+  it as the first `developer` input message; those models never cache `instructions`.
 
 ## [0.29.0] - 2026-12-08
 

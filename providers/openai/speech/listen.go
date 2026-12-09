@@ -57,11 +57,21 @@ var listenFormat = content.AudioFormat{
 	Encoding: "pcm_s16le", SampleRateHz: 24000, Channels: 1,
 }
 
-var listenModels = []string{"gpt-4o-mini-transcribe", "gpt-4o-transcribe", liveModel}
+// listenModels are the models Listen streams. gpt-4o-mini-transcribe and
+// gpt-4o-transcribe shut down on 2027-02-26.
+var listenModels = []string{"gpt-4o-mini-transcribe", "gpt-4o-transcribe",
+	transcribeModel, liveModel}
 
 // liveModel streams words while the speaker talks. It takes no voice
 // detection: the whole take is one utterance, which Finish commits.
 const liveModel = "gpt-live-transcribe"
+
+// voiceDetection reports whether Listen asks OpenAI to cut utterances. OpenAI
+// documents gpt-live-transcribe and gpt-transcribe sessions without it: the
+// whole take is one utterance, which Finish commits.
+func voiceDetection(name string) bool {
+	return name != liveModel && name != transcribeModel
+}
 
 // listenDelays are the values of Config.ListenDelay. OpenAI documents them
 // for gpt-live-transcribe: lower gives earlier partial text, higher gives
@@ -70,9 +80,9 @@ var listenDelays = []string{"minimal", "low", "medium", "high", "xhigh"}
 
 var listenDocumentationDate = time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
 
-// listenFinishWait caps the wait for outstanding finals after Finish, and
-// listenSetupWait the wait for the session update to be acknowledged.
-// Tests shorten them.
+// listenFinishWait caps the wait for outstanding finals after Finish (see
+// finishWait for gpt-transcribe), and listenSetupWait the wait for the
+// session update to be acknowledged. Tests shorten them.
 var (
 	listenFinishWait = 15 * time.Second
 	listenSetupWait  = 20 * time.Second
@@ -97,15 +107,16 @@ func (*Client) ListenModelInfo(name string) (speech.ModelInfo, bool) {
 			Model: name, API: ListenAPI, Endpoint: listenEvidenceEndpoint,
 			Owner: "Dashi", Method: model.EvidenceDocumentation,
 			Source:      listenSource(name),
-			QualifiedAt: listenDocumentationDate,
+			QualifiedAt: listenQualifiedAt(name),
 		},
 	}, true
 }
 
 // Listen opens an OpenAI realtime transcription session. Server voice
-// activity detection cuts utterances. Everything in in is checked before
-// dialing, and Listen returns once OpenAI acknowledges the session's
-// configuration. The session never reconnects.
+// activity detection cuts utterances, except on gpt-live-transcribe and
+// gpt-transcribe, where the whole take is one utterance. Everything in in is
+// checked before dialing, and Listen returns once OpenAI acknowledges the
+// session's configuration. The session never reconnects.
 func (c *Client) Listen(ctx context.Context,
 	in speech.ListenInput) (speech.ListenSession, error) {
 	if err := ctx.Err(); err != nil {
@@ -238,11 +249,13 @@ func (s *listenSession) Info() speech.ListenInfo { return s.info }
 func (s *listenSession) setup(in speech.ListenInput) error {
 	transcription := map[string]any{"model": in.Model}
 	var turnDetection any = map[string]any{"type": "server_vad"}
-	if in.Model == liveModel {
-		// gpt-live-transcribe refuses voice detection and the singular
-		// language field.
+	if !voiceDetection(in.Model) {
+		// gpt-live-transcribe and gpt-transcribe refuse the singular
+		// language field; OpenAI documents both without voice detection.
 		turnDetection = nil
-		transcription["delay"] = s.delay
+		if in.Model == liveModel {
+			transcription["delay"] = s.delay
+		}
 		if in.Language != "" {
 			transcription["languages"] = []string{in.Language}
 		}
@@ -539,8 +552,10 @@ func (s *listenSession) Receive(ctx context.Context) (speech.ListenEvent, error)
 			continue
 		}
 		readCtx, cancel := ctx, context.CancelFunc(func() {})
+		var wait time.Duration
 		if finished {
-			readCtx, cancel = context.WithDeadline(ctx, finishAt.Add(listenFinishWait))
+			wait = s.finishWait()
+			readCtx, cancel = context.WithDeadline(ctx, finishAt.Add(wait))
 		}
 		b, err := s.conn.Read(readCtx)
 		cancel()
@@ -551,7 +566,7 @@ func (s *listenSession) Receive(ctx context.Context) (speech.ListenEvent, error)
 			case readCtx.Err() != nil:
 				err = fail(speech.ErrorProvider, fmt.Errorf(
 					"%d utterances not final %v after Finish",
-					s.committed-s.nextFinal, listenFinishWait))
+					s.committed-s.nextFinal, wait))
 			default:
 				err = fail(speech.ErrorTransport, err)
 			}
@@ -561,6 +576,24 @@ func (s *listenSession) Receive(ctx context.Context) (speech.ListenEvent, error)
 			return speech.ListenEvent{}, s.fail(err)
 		}
 	}
+}
+
+// finishWait is how long Receive waits for outstanding finals after Finish.
+// gpt-transcribe starts on the take only once Finish commits it, so its
+// final waits for all of the audio. On 2026-12-08 a 126 s take was final
+// 3.3 s after Finish, about 0.026 s per second of audio. gpt-transcribe
+// waits a quarter of the audio's length, about ten times that rate, and
+// never less than listenFinishWait (a 1 minute take or shorter; a 10 minute
+// take waits 150 s). The other models transcribe as audio arrives.
+func (s *listenSession) finishWait() time.Duration {
+	if s.info.Model != transcribeModel {
+		return listenFinishWait
+	}
+	s.mu.Lock()
+	sent := s.sentBytes + int64(s.queued)
+	s.mu.Unlock()
+	seconds := float64(sent) / listenBytesPerSecond
+	return max(listenFinishWait, time.Duration(seconds/4*float64(time.Second)))
 }
 
 type wireError struct {
@@ -602,10 +635,11 @@ func (s *listenSession) handle(b []byte) error {
 	case "input_audio_buffer.committed":
 		return s.commit(m)
 	case "conversation.item.input_audio_transcription.delta":
-		// Only gpt-live-transcribe sends deltas before the commit; for the
-		// other models an uncommitted item is unknown.
+		// gpt-live-transcribe sends deltas before the commit. Models with
+		// voice detection send them after it, so there an uncommitted item
+		// is unknown.
 		utterance := s.utterance
-		if s.info.Model == liveModel {
+		if !voiceDetection(s.info.Model) {
 			utterance = s.partialUtterance
 		}
 		n, err := utterance(m.ItemID)
@@ -782,7 +816,7 @@ func providerEventError(e *wireError) error {
 
 // listenUsage sums the usage OpenAI reports on each completed utterance:
 // tokens for the gpt-4o models, billed seconds of audio ("duration") for
-// gpt-live-transcribe. Failed utterances report none.
+// gpt-live-transcribe and gpt-transcribe. Failed utterances report none.
 type listenUsage struct {
 	usage            llm.Usage
 	text, audio      int
@@ -848,8 +882,16 @@ func (u *listenUsage) result() (*llm.Usage, float64) {
 }
 
 func listenSource(name string) string {
-	if name == liveModel {
-		return "https://developers.openai.com/api/docs/models/gpt-live-transcribe"
+	switch name {
+	case liveModel, transcribeModel:
+		return "https://developers.openai.com/api/docs/models/" + name
 	}
 	return "https://developers.openai.com/api/docs/guides/realtime-transcription"
+}
+
+func listenQualifiedAt(name string) time.Time {
+	if name == transcribeModel {
+		return transcribeDocumentationDate
+	}
+	return listenDocumentationDate
 }
