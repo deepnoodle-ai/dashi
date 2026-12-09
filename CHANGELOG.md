@@ -8,9 +8,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **`gemini-nano-banana-3` images:** 1K to 8K (8K only on this model), all
+  14 aspect ratios, video prompts, and up to 14 reference images on Interactions.
+- **Live model choice:** `geminilive` accepts `gemini-4-live` or
+  `gemini-3.8-live` in `realtime.Config.Model`; Vertex takes only 3.8 Live.
 - **`gpt-transcribe`:** OpenAI's batch transcription and Listen take it, with
   the language hint sent as `languages`. It replaces `gpt-4o-mini-transcribe`
   and `gpt-4o-transcribe`, which keep working until their 2027-02-26 shutdown.
+
+### Changed
+
+- **Gemini Live defaults to `gemini-4-live`** on the Gemini API; Vertex keeps
+  `gemini-3.8-live` (`geminilive.DefaultVertexModel`). The Imagen error now
+  names `gemini-nano-banana-3`.
+- **Gemini image and video calls wait up to 10 minutes** without a supplied
+  `Client`, up from 5, since Google asks for at least 300 s on 4K and 8K images.
 
 ### Deprecated
 

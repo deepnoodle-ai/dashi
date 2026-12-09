@@ -72,7 +72,7 @@ func TestImagenErrorNamesReplacement(t *testing.T) {
 		Prompt:    []content.Block{content.TextBlock("a teapot")},
 	})
 	if err == nil || !strings.Contains(err.Error(), "shut down") ||
-		!strings.Contains(err.Error(), "gemini-nano-banana-2.1") || sends != 0 {
+		!strings.Contains(err.Error(), "gemini-nano-banana-3") || sends != 0 {
 		t.Fatalf("error = %v, sends = %d", err, sends)
 	}
 }
@@ -113,7 +113,7 @@ func TestImageVideoPromptUsesFileData(t *testing.T) {
 		video content.Source
 		want  string
 	}{
-		{"other model", "gemini-3-pro-image", content.Source{URL: youTube}, "gemini-nano-banana-2.1"},
+		{"other model", "gemini-3-pro-image", content.Source{URL: youTube}, "gemini-nano-banana-3"},
 		{"inline bytes", "gemini-3.1-flash-image", content.Source{Data: []byte("mp4"), MIMEType: "video/mp4"}, "YouTube"},
 		{"other URL", "gemini-3.1-flash-lite-image", content.Source{URL: "https://example.test/v.mp4"}, "YouTube"},
 		{"foreign Files URI", "gemini-nano-banana-2.1", content.Source{
@@ -147,7 +147,7 @@ func TestImageVideoPromptAcceptsOwnFilesAndYouTubeCase(t *testing.T) {
 	}
 	for _, source := range []content.Source{own, {URL: "https://WWW.YouTube.com/watch?v=UTdfxFyOQTI"}} {
 		_, err := p.PrepareImage(t.Context(), media.ImageInput{
-			Model:     "gemini-nano-banana-2.1",
+			Model:     "gemini-nano-banana-3",
 			Operation: media.ImageGenerate,
 			Prompt: []content.Block{
 				content.VideoBlock(source),

@@ -213,7 +213,7 @@ func checkLiveImage(
 // TestLiveVideoToImage makes one paid image call on each route with a public
 // YouTube video as the prompt, the input Google documents for video-to-image.
 // Run with DASHI_LIVE_MEDIA_TEST=1, GEMINI_API_KEY, and GEMINI_IMAGE_MODEL set
-// to gemini-nano-banana-2.1, gemini-3.1-flash-image, or
+// to gemini-nano-banana-3, gemini-nano-banana-2.1, gemini-3.1-flash-image, or
 // gemini-3.1-flash-lite-image.
 func TestLiveVideoToImage(t *testing.T) {
 	if os.Getenv("DASHI_LIVE_MEDIA_TEST") != "1" {

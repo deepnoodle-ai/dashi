@@ -58,7 +58,8 @@ func (p *InteractionsMediaClient) PrepareImage(
 			"reference images require edit operation",
 		)
 	}
-	if (in.Model == "gemini-nano-banana-2.1" ||
+	if (in.Model == "gemini-nano-banana-3" ||
+		in.Model == "gemini-nano-banana-2.1" ||
 		in.Model == "gemini-3.1-flash-lite-image" ||
 		in.Model == "gemini-3.1-flash-image" ||
 		in.Model == "gemini-3-pro-image") && len(in.ReferenceImages) > 14 {
@@ -171,16 +172,17 @@ func (p *InteractionsMediaClient) SendImage(
 }
 
 // validateImageModelResolution applies documented limits of current image
-// models (https://aistudio.google.com/docs/image-generation, read 2026-11-17).
+// models (https://aistudio.google.com/docs/image-generation, read 2026-12-08).
 // Unknown models follow capability evidence and the capability policy.
-// gemini-3.1-flash-image is deprecated in favor of gemini-nano-banana-2.1,
+// gemini-3.1-flash-image is deprecated in favor of gemini-nano-banana-3,
 // with no shutdown date yet; gemini-2.5-flash-image shuts down 2027-03-15.
+// Of the models named here, only gemini-nano-banana-3 makes 8K images.
 func validateImageModelResolution(name, resolution string) error {
 	if resolution == "" {
 		return nil
 	}
 	switch resolution {
-	case "512", "1K", "2K", "4K":
+	case "512", "1K", "2K", "4K", "8K":
 	default:
 		return fmt.Errorf("Gemini image resolution %q", resolution)
 	}
@@ -189,12 +191,18 @@ func validateImageModelResolution(name, resolution string) error {
 		if resolution != "1K" {
 			return fmt.Errorf("%s supports only 1K image resolution", name)
 		}
-	case "gemini-3-pro-image", "gemini-nano-banana-2.1":
+	case "gemini-nano-banana-3":
 		if resolution == "512" {
 			return fmt.Errorf("%s does not support 512 image resolution", name)
 		}
+	case "gemini-3-pro-image", "gemini-nano-banana-2.1":
+		if resolution == "512" || resolution == "8K" {
+			return fmt.Errorf("%s does not support %s image resolution", name, resolution)
+		}
 	case "gemini-3.1-flash-image":
-		// All four documented sizes are available.
+		if resolution == "8K" {
+			return fmt.Errorf("%s does not support 8K image resolution", name)
+		}
 	default:
 		// Other model names rely on scoped evidence and the capability policy.
 	}

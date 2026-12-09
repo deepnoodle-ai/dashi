@@ -325,7 +325,7 @@ func doGeminiMedia(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	client := http.Client{Timeout: 5 * time.Minute}
+	client := http.Client{Timeout: 10 * time.Minute}
 	if configuredClient != nil {
 		client = *configuredClient
 	}
