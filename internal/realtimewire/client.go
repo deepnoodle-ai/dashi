@@ -119,6 +119,9 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 	if !supportedModel(c.google, in.Model) {
 		return nil, realtime.Fail(realtime.ErrorUnsupported)
 	}
+	if c.vertex != nil && in.Model != "gemini-3.8-live" {
+		return nil, realtime.Failf(realtime.ErrorUnsupported, "Vertex serves gemini-3.8-live, not %s", in.Model)
+	}
 	model = in.Model
 	input := content.AudioFormat{Encoding: "pcm_s16le", SampleRateHz: rate, Channels: 1}
 	output := content.AudioFormat{Encoding: "pcm_s16le", SampleRateHz: 24000, Channels: 1}
@@ -218,8 +221,8 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 
 // supportedModel reports the Live models whose wire protocol Dashi speaks.
 // gemini-4-live replaced gemini-3.8-live on the Gemini API on 2026-12-02 with
-// the same setup; Vertex served only gemini-3.8-live on 2026-12-08, so it is
-// the Vertex default, but either model may be named on either destination.
+// the same setup. Vertex served only gemini-3.8-live on 2026-12-08, so Connect
+// rejects gemini-4-live there.
 func supportedModel(google bool, model string) bool {
 	if google {
 		return model == "gemini-4-live" || model == "gemini-3.8-live"

@@ -8,10 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
-- **`gemini-nano-banana-3` images:** up to 14 reference images, 1K to 8K
-  (8K only on this model), all 14 aspect ratios, and video prompts.
+- **`gemini-nano-banana-3` images:** 1K to 8K (8K only on this model), all
+  14 aspect ratios, video prompts, and up to 14 reference images on Interactions.
 - **Live model choice:** `geminilive` accepts `gemini-4-live` or
-  `gemini-3.8-live` in `realtime.Config.Model`.
+  `gemini-3.8-live` in `realtime.Config.Model`; Vertex takes only 3.8 Live.
 
 ### Changed
 

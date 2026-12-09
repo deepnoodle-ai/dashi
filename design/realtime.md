@@ -42,7 +42,7 @@ interrupt generation and is reserved for seeding. Grok uses a user item.
 wrapped. Model availability varies by location: `gemini-3.8-live` connected at
 `us-central1` and was not found at `global` or `us-east4` (2026-10-23).
 Vertex does not serve `gemini-4-live` (2026-12-08), so its default stays
-`gemini-3.8-live`.
+`gemini-3.8-live`, and Connect rejects `gemini-4-live` there.
 
 Completed tool calls retain native call IDs. Results must match a pending ID and
 name. The application executes them and returns a JSON object. Grok requires a

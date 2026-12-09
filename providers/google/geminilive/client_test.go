@@ -145,8 +145,8 @@ func TestVertexTokenFailureKeepsOAuthCode(t *testing.T) {
 	}
 }
 
-// The Gemini API defaults to gemini-4-live and Vertex to gemini-3.8-live;
-// either destination accepts either model, and Info reports the one sent.
+// The Gemini API defaults to gemini-4-live and also accepts gemini-3.8-live;
+// Vertex uses gemini-3.8-live. Info reports the model sent.
 func TestLiveModelSelection(t *testing.T) {
 	vertex := &VertexConfig{Project: "p", Location: "us-central1", TokenSource: &countingTokens{}}
 	prefix := "projects/p/locations/us-central1/publishers/google/models/"
@@ -157,7 +157,6 @@ func TestLiveModelSelection(t *testing.T) {
 		{"api default", "", DefaultModel, "models/gemini-4-live", nil},
 		{"api 3.8", "gemini-3.8-live", "gemini-3.8-live", "models/gemini-3.8-live", nil},
 		{"vertex default", "", DefaultVertexModel, prefix + "gemini-3.8-live", vertex},
-		{"vertex 4", "gemini-4-live", "gemini-4-live", prefix + "gemini-4-live", vertex},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			conn := &ackConn{}
@@ -194,5 +193,22 @@ func TestLiveModelSelection(t *testing.T) {
 	var e *realtime.Error
 	if _, err := c.Connect(context.Background(), realtime.Config{Model: "gemini-4-live-translate"}); !errors.As(err, &e) || e.Category != realtime.ErrorUnsupported {
 		t.Fatalf("error %v", err)
+	}
+}
+
+// Vertex does not serve gemini-4-live, so Connect rejects it before dialing.
+func TestVertexRejectsGemini4Live(t *testing.T) {
+	dialed := false
+	c, err := New(Config{Vertex: &VertexConfig{Project: "p", Location: "us-central1", TokenSource: &countingTokens{}}, Dial: func(context.Context, string, http.Header, *http.Client) (realtime.Connection, error) {
+		dialed = true
+		return &ackConn{}, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.Connect(context.Background(), realtime.Config{Model: "gemini-4-live"})
+	var e *realtime.Error
+	if !errors.As(err, &e) || e.Category != realtime.ErrorUnsupported || !strings.Contains(err.Error(), "gemini-3.8-live") || dialed {
+		t.Fatalf("error %v, dialed %v", err, dialed)
 	}
 }
