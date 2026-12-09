@@ -109,7 +109,7 @@ func TestTranscriptionPrepareSummaryAndWire(t *testing.T) {
 		}
 		if fields["model"] != transcribeModel ||
 			fields["response_format"] != "json" ||
-			fields["language"] != "en" ||
+			fields["languages[]"] != "en" || fields["language"] != "" ||
 			fields["prompt"] != "private prompt" {
 			t.Errorf("wrong multipart fields: %v", fields)
 		}
@@ -154,6 +154,37 @@ func TestTranscriptionPrepareSummaryAndWire(t *testing.T) {
 		result.Requested.Model != transcribeModel ||
 		result.Served != (model.ModelRef{}) || result.ResponseID != "" {
 		t.Fatalf("result=%+v err=%v calls=%d", result, err, calls)
+	}
+}
+
+// gpt-4o-mini-transcribe keeps working until its 2027-02-26 shutdown, with
+// the singular language field.
+func TestLegacyTranscriptionWire(t *testing.T) {
+	c := testClient(t, func(r *http.Request) (*http.Response, error) {
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			t.Fatal(err)
+		}
+		form := r.MultipartForm.Value
+		if form["model"][0] != legacyTranscribeModel || form["language"][0] != "en" ||
+			form["languages[]"] != nil {
+			t.Errorf("wrong multipart fields: %v", form)
+		}
+		return response(200, "application/json",
+			strings.NewReader(`{"text":"hi"}`)), nil
+	})
+	in := audioInput(fixtureMP3, "audio/mpeg")
+	in.Model, in.Language = legacyTranscribeModel, "en"
+	prepared, err := c.PrepareTranscription(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info := prepared.Summary().ModelInfo; info.Evidence.Model != legacyTranscribeModel ||
+		info.Recognition == nil {
+		t.Fatalf("summary model info %+v", info)
+	}
+	result, err := c.SendTranscription(t.Context(), prepared)
+	if err != nil || result.Requested.Model != legacyTranscribeModel {
+		t.Fatalf("result=%+v err=%v", result, err)
 	}
 }
 
@@ -541,7 +572,7 @@ func TestDocumentationEvidenceAndMissingKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{transcribeModel, synthesisModel} {
+	for _, name := range []string{transcribeModel, legacyTranscribeModel, synthesisModel} {
 		info, found := c.ModelInfo(name)
 		if !found || info.Evidence.Method != model.EvidenceDocumentation ||
 			info.Evidence.Endpoint != endpoint || info.Validate() != nil {

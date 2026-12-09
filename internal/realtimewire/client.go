@@ -107,15 +107,22 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 	model, provider := "grok-voice-3.0", "grok"
 	rate := 24000
 	if c.google {
-		model, provider = "gemini-3.8-live", "google"
+		model, provider = "gemini-4-live", "google"
+		if c.vertex != nil {
+			model = "gemini-3.8-live"
+		}
 		rate = 16000
 	}
 	if in.Model == "" {
 		in.Model = model
 	}
-	if in.Model != model {
+	if !supportedModel(c.google, in.Model) {
 		return nil, realtime.Fail(realtime.ErrorUnsupported)
 	}
+	if c.vertex != nil && in.Model != "gemini-3.8-live" {
+		return nil, realtime.Failf(realtime.ErrorUnsupported, "Vertex serves gemini-3.8-live, not %s", in.Model)
+	}
+	model = in.Model
 	input := content.AudioFormat{Encoding: "pcm_s16le", SampleRateHz: rate, Channels: 1}
 	output := content.AudioFormat{Encoding: "pcm_s16le", SampleRateHz: 24000, Channels: 1}
 	if in.InputFormat != (content.AudioFormat{}) && in.InputFormat != input || in.OutputFormat != (content.AudioFormat{}) && in.OutputFormat != output {
@@ -210,6 +217,17 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 		return nil, e
 	}
 	return s, nil
+}
+
+// supportedModel reports the Live models whose wire protocol Dashi speaks.
+// gemini-4-live replaced gemini-3.8-live on the Gemini API on 2026-12-02 with
+// the same setup. Vertex served only gemini-3.8-live on 2026-12-08, so Connect
+// rejects gemini-4-live there.
+func supportedModel(google bool, model string) bool {
+	if google {
+		return model == "gemini-4-live" || model == "gemini-3.8-live"
+	}
+	return model == "grok-voice-3.0"
 }
 
 // setupTimeout bounds the wait for the provider to acknowledge setup.

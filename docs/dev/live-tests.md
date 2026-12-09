@@ -156,6 +156,20 @@ first call wrote 13,898 tokens, 13,224 of them for one hour (the system
 prompt) and 674 for five minutes (the messages); the second call, one turn
 longer, read 13,898 and wrote 14, none for one hour. Two small paid calls.
 
+On 2026-12-08, raw Responses API probes sent a 4,200-token system prompt
+twice with different user messages, once as top-level `instructions` and
+once as the first `developer` input message (cached tokens on call 2):
+
+| Model | `instructions` | `developer` message |
+|---|---|---|
+| `gpt-6.2-sol` | 0 (nothing written) | 4,192 of 4,205 |
+| `gpt-6-luna` | 4,195 of 4,208 | 4,197 of 4,210 |
+
+GPT-6.2 places `instructions` after `input`, as OpenAI documents, so Dashi
+now sends the system prompt as a developer message to OpenAI. A one-off
+Dashi pair on `gpt-6.2-sol` then read 1,560 of 1,563 input tokens from the
+cache on call 2. Ten small paid calls.
+
 On 2026-12-03, raw Messages API probes (not a Dashi test; scripts and logs
 in [#448](https://github.com/deepnoodle-ai/dashi/issues/448#issuecomment-7386238765))
 measured 1-hour history anchors: 11 calls to `claude-haiku-5-5`, about 20,000
@@ -422,6 +436,52 @@ A free Interactions request with an invalid `temperature` returned
 `invalid_request` for `gemini-omni-flash-preview`, as for
 `gemini-omni-1.2-flash`, but `not_found` for an unknown model. Google still
 recognizes the shut-down preview ID; Dashi keeps rejecting it.
+
+On 2026-12-08, `TestLiveImageGeneration` with
+`GEMINI_IMAGE_MODEL=gemini-nano-banana-3` (1K, 1:1) passed on both routes:
+GenerateContent returned a 1024x1024 JPEG in 6 s and Interactions one in
+7 s, each the requested blue cup. At $0.0336 per 1K image, about $0.07.
+
+## Realtime voice
+
+`TestLiveConversation` in `providers/google/geminilive` opens one short
+Gemini API session: two History lines, a 4 s wait, then one text question
+that needs them. It expects exactly one spoken response.
+
+```sh
+DASHI_LIVE_TEST=1 go test -tags live ./providers/google/geminilive -run '^TestLiveConversation$' -v
+```
+
+On 2026-12-08 it passed on the new default `gemini-4-live` in 6 s: the
+setup Dashi sends for 3.8 Live (prebuilt voice `Kore`, both transcriptions,
+`historyConfig`, `NON_BLOCKING` tools) was accepted, the model did not answer
+History, and it said "Your favorite color is teal." Usage: 95 input, 76
+output (45 audio, 31 thinking) tokens, under $0.001.
+
+## Speech
+
+`providers/openai/speech` has two opt-in probes (`DASHI_LIVE_SPEECH=1` and
+`OPENAI_API_KEY`): `TestLiveBatchSpeechEndpoints` synthesizes a clip with
+`gpt-4o-mini-tts` and transcribes it; `TestLiveListen` streams about 3 s of
+synthesized speech to each Listen model. `DASHI_LIVE_RECORD=1` rewrites the
+replay fixtures in `testdata/`.
+
+On 2026-12-08, both passed with `gpt-transcribe` (Listen run filtered to
+`TestLiveListen/gpt-transcribe`; two runs, about ten small calls). The batch
+call sent `languages[]=en` and returned "Hello from the Dashie Live speech
+probe." Listen sent `languages: ["en"]` with no voice detection; OpenAI
+answered the commit with eight partials and one final ("Hello, Dashie.
+Streaming works."), reported `languages` on it, and billed 4 s as `duration`
+usage. That session is `testdata/listen-gpt-transcribe.jsonl`.
+
+Later on 2026-12-08, a throwaway probe (not committed) timed a long
+`gpt-transcribe` take: a 14 s TTS paragraph looped to 126 s and sent at
+real-time pace. The first partial came 1.1 s after `Finish` and the final
+(1,719 characters) 3.3 s after; OpenAI billed 127 s, about $0.01. That rate,
+about 0.026 s per second of audio, set Listen's finish wait for this model:
+a quarter of the audio sent, at least 15 s. An earlier try that never called
+`Receive` while sending had its socket closed by OpenAI before `Finish`
+(broken pipe on write), so read events while sending.
 
 ## Coding tools
 

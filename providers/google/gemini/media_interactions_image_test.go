@@ -46,6 +46,70 @@ func TestNanoBanana21ImageLimits(t *testing.T) {
 	}
 }
 
+func TestNanoBanana3ImageLimits(t *testing.T) {
+	const name = "gemini-nano-banana-3"
+	if err := validateImageModelResolution(name, "512"); err == nil {
+		t.Fatal("gemini-nano-banana-3 accepted 512")
+	}
+	for _, resolution := range []string{"1K", "2K", "4K", "8K"} {
+		if err := validateImageModelResolution(name, resolution); err != nil {
+			t.Errorf("resolution %s: %v", resolution, err)
+		}
+	}
+	for _, other := range []string{
+		"gemini-nano-banana-2.1",
+		"gemini-3.1-flash-image",
+		"gemini-3-pro-image",
+		"gemini-3.1-flash-lite-image",
+	} {
+		if err := validateImageModelResolution(other, "8K"); err == nil {
+			t.Errorf("%s accepted 8K", other)
+		}
+	}
+	for _, ratio := range []string{
+		"1:1", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4",
+		"9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1",
+	} {
+		if err := validateImageModelAspectRatio(name, ratio); err != nil {
+			t.Errorf("aspect ratio %s: %v", ratio, err)
+		}
+	}
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+	p := newInteractionsFixture(t, server)
+	references := make([]content.Block, 15)
+	for i := range references {
+		references[i] = content.ImageBlock(content.Source{
+			Data:     []byte("png"),
+			MIMEType: "image/png",
+		})
+	}
+	in := media.ImageInput{
+		Model:           name,
+		Operation:       media.ImageEdit,
+		Prompt:          []content.Block{content.TextBlock("combine")},
+		ReferenceImages: references,
+	}
+	if _, err := p.PrepareImage(t.Context(), in); err == nil {
+		t.Fatal("gemini-nano-banana-3 accepted 15 reference images")
+	}
+	in.ReferenceImages = references[:14]
+	in.Settings = media.ImageSettings{Resolution: "8K", AspectRatio: "8:1"}
+	request, err := p.PrepareImage(t.Context(), in)
+	if err != nil {
+		t.Fatalf("14 reference images at 8K, 8:1: %v", err)
+	}
+	var body struct {
+		Format map[string]any `json:"response_format"`
+	}
+	if err := json.Unmarshal(request.Body(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Format["image_size"] != "8K" || body.Format["aspect_ratio"] != "8:1" {
+		t.Fatalf("body = %s", request.Body())
+	}
+}
+
 func TestInteractionsImageErrorIncludesModelText(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"id":"i-1","status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"I can't draw that."}]}]}`))

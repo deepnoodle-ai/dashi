@@ -41,6 +41,8 @@ interrupt generation and is reserved for seeding. Grok uses a user item.
 `projects/{p}/locations/{l}/publishers/google/models/{m}`. Token errors are not
 wrapped. Model availability varies by location: `gemini-3.8-live` connected at
 `us-central1` and was not found at `global` or `us-east4` (2026-10-23).
+Vertex does not serve `gemini-4-live` (2026-12-08), so its default stays
+`gemini-3.8-live`, and Connect rejects `gemini-4-live` there.
 
 Completed tool calls retain native call IDs. Results must match a pending ID and
 name. The application executes them and returns a JSON object. Grok requires a
@@ -72,13 +74,16 @@ as text output as in the batch Gemini provider. Detail that does not add up
 to the totals stays explicitly incomplete. A disconnect ends the session.
 The app must start a new connection explicitly and reconcile unknown tool effects.
 
-Adapters target `gemini-3.8-live` and `grok-voice-3.0`. xAI serves a different
+Adapters target `gemini-4-live` (the Gemini API default), `gemini-3.8-live`
+(the Vertex default), and `grok-voice-3.0`. 4 Live takes the 3.8 setup
+unchanged when `thinkingLevel` is omitted, as Dashi does. xAI serves a different
 model for an id it does not know, so Grok's Info.Model is the model that
 session.updated names. Gemini manual
 interruption and explicit Respond are unsupported. Grok CommandAudioEnd is
 unsupported with server VAD: mute by ceasing capture and input frames.
 
-Sources: [Gemini model](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-live),
+Sources: [Gemini 4 Live](https://aistudio.google.com/docs/models/gemini-4-live),
+[Gemini 3.8 Live](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-live),
 [Live capabilities](https://ai.google.dev/gemini-api/docs/live-api/capabilities),
 [Vertex Live API](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api),
 [Grok voice wire reference](https://docs.x.ai/developers/rest-api-reference/inference/voice),
