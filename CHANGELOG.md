@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **`gpt-transcribe`:** OpenAI's batch transcription and Listen take it, with
+  the language hint sent as `languages`. It replaces `gpt-4o-mini-transcribe`
+  and `gpt-4o-transcribe`, which keep working until their 2027-02-26 shutdown.
+
+### Deprecated
+
+- **OpenAI synthesis:** `gpt-4o-mini-tts` shuts down on 2027-01-06 and OpenAI
+  names no replacement on its speech endpoint; the docs now say so.
+
 ### Fixed
 
 - **OpenAI now caches the system prompt on GPT-6.2 and later:** Responses sends
