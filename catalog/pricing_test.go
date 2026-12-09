@@ -122,6 +122,21 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 			// 1000×8 + 500×40 + 10000×0.2 + 2000×10 + 1000×16 = 66000,
 			// plus one web search at 0.01. Cache reads are 2.5% of input.
 			provider: "anthropic",
+			model:    "claude-mythos-5-2",
+			usage: llm.Usage{
+				InputTokens:                1000,
+				OutputTokens:               500,
+				CacheReadInputTokens:       10000,
+				CacheCreationInputTokens:   3000,
+				CacheCreation1hInputTokens: 1000,
+				Requests:                   map[string]int{"web_search": 1},
+			},
+			total: "0.076",
+		},
+		{
+			// 1000×8 + 500×40 + 10000×0.2 + 2000×10 + 1000×16 = 66000,
+			// plus one web search at 0.01. Cache reads are 2.5% of input.
+			provider: "anthropic",
 			model:    "claude-fable-5-2",
 			usage: llm.Usage{
 				InputTokens:                1000,
@@ -134,8 +149,9 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 			total: "0.076",
 		},
 		{
-			// 1000×2 + 500×10 + 10000×0.2 + 2000×2.5 + 1000×4 = 18000,
-			// plus two web searches at 0.01 each.
+			// 1000×2 + 500×10 + 10000×0.1 + 2000×2.5 + 1000×4 = 17000,
+			// plus two web searches at 0.01 each. Cache reads are 5% of input
+			// since 2026-10-07.
 			provider: "anthropic",
 			model:    "claude-sonnet-5-5",
 			usage: llm.Usage{
@@ -146,7 +162,7 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 				CacheCreation1hInputTokens: 1000,
 				Requests:                   map[string]int{"web_search": 2},
 			},
-			total: "0.038",
+			total: "0.037",
 		},
 		{
 			// A 14,000-token prompt: 1000×0.1 + 500×0.5 + 10000×0.01 +
@@ -359,6 +375,19 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 			total: "0.021",
 		},
 		{
+			// One rate at any length: 190000×0.07 + 1000×0.35 + 10001×0.002 =
+			// 13670.002, plus one search query at 0.0025.
+			provider: "meta",
+			model:    "muse-ember-1.1",
+			usage: llm.Usage{
+				InputTokens:          190_000,
+				OutputTokens:         1000,
+				CacheReadInputTokens: 10_001,
+				Requests:             map[string]int{llm.MeterWebSearch: 1},
+			},
+			total: "0.016170002",
+		},
+		{
 			// 1000×0.1 + 500×0.5 + 10000×0.004 = 390, plus one search query
 			// at 0.0025.
 			provider: "meta",
@@ -408,6 +437,19 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 			total: "0.002000025",
 		},
 		{
+			// A 300,000-token prompt pays the long-context rates:
+			// 249000×40 + 20000×150 + 50000×4 + 1000×50 = 13210000
+			provider: "openai",
+			model:    "gpt-6-cyber",
+			usage: llm.Usage{
+				InputTokens:              249_000,
+				OutputTokens:             20_000,
+				CacheReadInputTokens:     50_000,
+				CacheCreationInputTokens: 1_000,
+			},
+			total: "13.21",
+		},
+		{
 			// 100000×12.5 + 20000×75 + 50000×1.25 + 1000×15.625 = 2828125
 			provider: "openai",
 			model:    "gpt-5.6-cyber",
@@ -453,7 +495,7 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 			// 2 grounded prompts at 0.035 and 5 search queries at no charge,
 			// with no tokens.
 			provider: "google",
-			model:    "gemini-2.5-flash",
+			model:    "gemini-2.5-flash-lite",
 			usage: llm.Usage{
 				Requests: map[string]int{
 					llm.MeterGroundedPrompt: 2,

@@ -110,12 +110,15 @@ func TestIsNotText(t *testing.T) {
 }
 
 func TestParseIgnore(t *testing.T) {
-	set, err := parseIgnore(ignoreJSON)
-	if err != nil {
+	if _, err := parseIgnore(ignoreJSON); err != nil {
 		t.Fatalf("checked-in ignore.json: %v", err)
 	}
-	if !set["anthropic"]["claude-mythos-5-2"] {
-		t.Error("ignore.json lost claude-mythos-5-2")
+	set, err := parseIgnore([]byte(`[{"provider":"anthropic","id":"claude-x","reason":"r"}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !set["anthropic"]["claude-x"] {
+		t.Error("parseIgnore lost an entry")
 	}
 	if _, err := parseIgnore([]byte(`[{"id":"x"}]`)); err == nil {
 		t.Error("an entry without a provider should be an error")

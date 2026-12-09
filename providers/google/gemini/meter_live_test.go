@@ -13,7 +13,7 @@ import (
 )
 
 // Run with DASHI_LIVE_TEST=1 and GEMINI_API_KEY; GEMINI_MODEL overrides the
-// default gemini-2.5-flash. The blocking and streaming subtests each make one
+// default gemini-2.5-flash-lite. The blocking and streaming subtests each make one
 // paid call grounded with Google Search, which is billed per grounded prompt
 // or per query depending on the model.
 func TestLiveGroundedSearchMeters(t *testing.T) {
@@ -26,7 +26,7 @@ func TestLiveGroundedSearchMeters(t *testing.T) {
 	}
 	modelName := os.Getenv("GEMINI_MODEL")
 	if modelName == "" {
-		modelName = "gemini-2.5-flash"
+		modelName = "gemini-2.5-flash-lite"
 	}
 	client, err := New(Config{
 		APIKey:           key,

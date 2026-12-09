@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **`muse-ember-1.1`, `zai-glm-5-4`, `gpt-6-cyber`, and `claude-mythos-5-2`
+  in the catalog.** The CLI features Ember 1.1, GLM 5.4, and Mythos 5.2 in
+  place of their predecessors.
+
+### Changed
+
+- **`catalog.Small` returns `muse-ember-1.1` for Meta and
+  `gemini-3.5-flash-lite` for Google,** the models each now recommends.
+- **`claude-sonnet-5-5` cache reads cost $0.10 per MTok,** down from $0.20
+  since 2026-10-07.
+
+### Deprecated
+
+- **`claude-opus-4-5`, `gemini-3.1-flash-lite`, `codestral-latest`,
+  `codestral-2508`, and the two `gpt-daybreak-*-latest` aliases** are marked
+  deprecated; entry notes give shutdown dates and replacements.
+
+### Removed
+
+- **`gemini-2.5-pro`, `gemini-2.5-flash`, and `grok-build-0.1` leave the
+  catalog.** Google shut the Gemini models down on 2026-12-01 and reroutes
+  them; xAI retired Grok Build on 2026-11-19.
+
 ## [0.29.0] - 2026-12-08
 
 ### Added

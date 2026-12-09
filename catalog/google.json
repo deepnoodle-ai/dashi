@@ -2,7 +2,7 @@
   "provider": "google",
   "source": "https://ai.google.dev/api/models",
   "default": "gemini-4-hydrogen",
-  "small": "gemini-3.1-flash-lite",
+  "small": "gemini-3.5-flash-lite",
   "priced_service_tiers": [""],
   "destinations": [
     {
@@ -554,7 +554,8 @@
         "google.generate_content",
         "google.interactions"
       ],
-      "note": "text/image/video ($0.50 audio) Public summary request documented 2026-09-30: https://ai.google.dev/gemini-api/docs/generate-content/thinking#thought-summaries.",
+      "lifecycle": "deprecated",
+      "note": "The deprecations page lists a 2027-05-07 shutdown and names gemini-3.5-flash-lite as the replacement; the model page shows no date. Documented 2026-12-08: https://aistudio.google.com/docs/deprecations. text/image/video ($0.50 audio) Public summary request documented 2026-09-30: https://ai.google.dev/gemini-api/docs/generate-content/thinking#thought-summaries.",
       "qualified_at": "2026-09-30",
       "capabilities": {
         "features": {
@@ -660,110 +661,6 @@
         }
       },
       "note": "Public summary request documented 2026-09-30: https://ai.google.dev/gemini-api/docs/generate-content/thinking#thought-summaries."
-    },
-    {
-      "model": "gemini-2.5-pro",
-      "apis": [
-        "google.generate_content"
-      ],
-      "lifecycle": "deprecated",
-      "note": "Deprecated 2026-11-02; API access is limited to existing users, and from the 2026-12-01 shutdown date Google routes API requests for gemini-2.5-pro to gemini-3.8-flash, the replacement, billed at Gemini 3.8 Flash rates. Documented 2026-11-17: https://ai.google.dev/gemini-api/docs/deprecations. Input $1.25 up to 200K tokens, $2.50 above; output $10.00 up to 200K tokens, $15.00 above. Public summary request documented 2026-09-30: https://ai.google.dev/gemini-api/docs/generate-content/thinking#thought-summaries.",
-      "qualified_at": "2026-09-30",
-      "capabilities": {
-        "features": {
-          "text": "supported",
-          "image": "supported",
-          "document": "supported",
-          "audio": "supported",
-          "tools": "supported",
-          "structured_output": "supported",
-          "reasoning_budget": "supported",
-          "max_tokens": "supported",
-          "reasoning_summary": "supported",
-          "reasoning_effort": "unsupported"
-        },
-        "max_output_tokens": 65536,
-        "context_window": 1048576
-      },
-      "pricing": {
-        "currency": "USD",
-        "updated_at": "2026-07-21",
-        "reference": "https://ai.google.dev/gemini-api/docs/pricing",
-        "base": {
-          "input": "1.25",
-          "output": "10",
-          "cache_read": "0.125",
-          "cache_write": "1.25"
-        },
-        "tiers": [
-          {
-            "min_input_tokens": 200001,
-            "rates": {
-              "input": "2.5",
-              "output": "15",
-              "cache_read": "0.25",
-              "cache_write": "2.5"
-            }
-          }
-        ],
-        "requests": {
-          "code_execution": "0",
-          "file_search": "0",
-          "grounded_prompt": "0.035",
-          "url_context": "0",
-          "web_search": "0"
-        }
-      }
-    },
-    {
-      "model": "gemini-2.5-flash",
-      "apis": [
-        "google.generate_content"
-      ],
-      "lifecycle": "deprecated",
-      "qualified_at": "2026-09-30",
-      "capabilities": {
-        "features": {
-          "text": "supported",
-          "image": "supported",
-          "audio": "supported",
-          "tools": "supported",
-          "structured_output": "supported",
-          "reasoning_budget": "supported",
-          "max_tokens": "supported",
-          "reasoning_summary": "supported",
-          "reasoning_effort": "unsupported"
-        },
-        "max_output_tokens": 65536,
-        "context_window": 1048576
-      },
-      "pricing": {
-        "currency": "USD",
-        "updated_at": "2026-07-21",
-        "reference": "https://ai.google.dev/gemini-api/docs/pricing",
-        "base": {
-          "input": "0.3",
-          "output": "2.5",
-          "cache_read": "0.03",
-          "cache_write": "0.3"
-        },
-        "modality": {
-          "audio": {
-            "input": "1",
-            "output": "2.5",
-            "cache_read": "0.1",
-            "cache_write": "1"
-          }
-        },
-        "requests": {
-          "code_execution": "0",
-          "file_search": "0",
-          "grounded_prompt": "0.035",
-          "url_context": "0",
-          "web_search": "0"
-        }
-      },
-      "note": "Deprecated 2026-11-02; API access is limited to existing users, and from the 2026-12-01 shutdown date Google routes API requests for gemini-2.5-flash to gemini-3.5-flash-lite, the replacement, billed at Gemini 3.5 Flash-Lite rates. Documented 2026-11-17: https://ai.google.dev/gemini-api/docs/deprecations. Public summary request documented 2026-09-30: https://ai.google.dev/gemini-api/docs/generate-content/thinking#thought-summaries."
     },
     {
       "model": "gemini-2.5-flash-lite",
