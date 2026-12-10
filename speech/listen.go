@@ -25,8 +25,10 @@ type ListenInput struct {
 	Model string `json:"model"`
 	// Language is empty to detect the language, or an ISO 639-1 code.
 	Language string `json:"language,omitempty"`
-	// Prompt is a vocabulary hint.
+	// Prompt is a free-text hint, such as the topic or expected terms.
 	Prompt string `json:"prompt,omitempty"`
+	// Vocabulary lists words and phrases the recognizer should favor.
+	Vocabulary []string `json:"vocabulary,omitempty"`
 	// Format describes the raw frames Send takes. Adapters list the formats
 	// they accept; the caller resamples.
 	Format content.AudioFormat `json:"format"`

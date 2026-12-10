@@ -236,9 +236,9 @@ func (c *Client) PrepareTranscription(ctx context.Context,
 		return nil, fail(speech.ErrorInvalidRequest, err)
 	}
 	if (in.Model != transcribeModel && in.Model != legacyTranscribeModel) ||
-		in.Granularity != "" || in.Diarization {
+		in.Granularity != "" || in.Diarization || len(in.Vocabulary) > 0 {
 		return nil, fail(speech.ErrorUnsupported,
-			errors.New("model, timestamps, or diarization unsupported by this route"))
+			errors.New("model, timestamps, diarization, or vocabulary unsupported by this route; put terms in Prompt"))
 	}
 	source := in.Audio.Audio.Source
 	if source.Data == nil || in.Audio.Audio.Format != nil {

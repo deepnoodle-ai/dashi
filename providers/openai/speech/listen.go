@@ -129,6 +129,10 @@ func (c *Client) Listen(ctx context.Context,
 		return nil, fail(speech.ErrorUnsupported,
 			fmt.Errorf("model %q does not stream on this route", in.Model))
 	}
+	if len(in.Vocabulary) > 0 {
+		return nil, fail(speech.ErrorUnsupported,
+			errors.New("vocabulary is unsupported on this route; put terms in Prompt"))
+	}
 	if in.Format != listenFormat {
 		return nil, fail(speech.ErrorUnsupported,
 			errors.New("listen takes only PCM16 little-endian mono at 24 kHz"))

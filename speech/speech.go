@@ -28,10 +28,13 @@ const (
 // TranscribeInput keeps speech audio separate from linguistic hints. A client
 // must reject hints the selected model or API cannot encode during Prepare.
 type TranscribeInput struct {
-	Model       string               `json:"model"`
-	Audio       content.Block        `json:"audio"`
-	Language    string               `json:"language,omitempty"`
-	Prompt      string               `json:"prompt,omitempty"`
+	Model    string        `json:"model"`
+	Audio    content.Block `json:"audio"`
+	Language string        `json:"language,omitempty"`
+	Prompt   string        `json:"prompt,omitempty"`
+	// Vocabulary lists words and phrases, such as names and jargon, that
+	// the recognizer should favor.
+	Vocabulary  []string             `json:"vocabulary,omitempty"`
 	Granularity TimestampGranularity `json:"granularity,omitempty"`
 	Diarization bool                 `json:"diarization,omitempty"`
 }
@@ -51,9 +54,10 @@ func (in TranscribeInput) Validate() error {
 	return nil
 }
 
-// Clone detaches audio bytes and source expiry.
+// Clone detaches audio bytes, source expiry, and vocabulary.
 func (in TranscribeInput) Clone() TranscribeInput {
 	in.Audio = in.Audio.Clone()
+	in.Vocabulary = slices.Clone(in.Vocabulary)
 	return in
 }
 
