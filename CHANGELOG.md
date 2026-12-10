@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-10
+
 ### Added
 
 - **Gemini Transcribe:** `gemini.NewTranscription` transcribes recordings with
@@ -14,6 +16,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Gemini live transcription:** `geminilive.Client.Listen` streams to
   `gemini-transcribe-live-1` on the Gemini API and Vertex (`us`, `eu`), and
   moves to a new connection at a pause before Gemini's 10-minute limit.
+- **`speech` vocabulary:** `TranscribeInput.Vocabulary` and
+  `ListenInput.Vocabulary` list terms to favor; OpenAI rejects them (use `Prompt`).
+
+### Fixed
+
+- **Gemini Live on Vertex `us` and `eu`:** `geminilive.Connect` now dials the
+  multi-region host those locations need.
 
 ## [0.30.0] - 2026-12-08
 
