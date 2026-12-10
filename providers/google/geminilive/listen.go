@@ -738,9 +738,9 @@ func (s *listenSession) queueEnd() {
 		speech.ListenEvent{Kind: speech.ListenEventDone})
 }
 
-// retire closes c, the oldest connection, settling an utterance it left
-// open as a failed final that keeps the last partial text, then handles the
-// messages held for the next one.
+// retire closes c, the oldest connection. It stops speech c left started,
+// settles an utterance c left open as a failed final that keeps the last
+// partial text, then handles the messages held for the next one.
 func (s *listenSession) retire(c *liveConn) error {
 	s.mu.Lock()
 	c.retired = true
@@ -748,10 +748,14 @@ func (s *listenSession) retire(c *liveConn) error {
 	if s.current == c {
 		s.current = nil
 	}
-	partial := c.partial
+	partial, active, speaking := c.partial, c.active, c.speech
 	c.partial, c.active = false, false
 	s.mu.Unlock()
 	c.conn.Close()
+	if active {
+		s.events = append(s.events, speech.ListenEvent{
+			Kind: speech.ListenEventSpeechStopped, Utterance: speaking})
+	}
 	if partial {
 		s.events = append(s.events, speech.ListenEvent{
 			Kind: speech.ListenEventFinal, Utterance: s.utterance, Text: s.text, Failed: true})

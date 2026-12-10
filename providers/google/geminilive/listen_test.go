@@ -665,6 +665,26 @@ func TestListenFinishGivesUpWithFailedFinal(t *testing.T) {
 	}
 }
 
+func TestListenFinishStopsSpeechWithoutText(t *testing.T) {
+	fastTimings(t)
+	listenFinishWait = 50 * time.Millisecond
+	conn := newFakeListenConn(nil)
+	session := openListen(t, conn)
+	conn.push(`{"serverContent":{},"voiceActivity":{"type":"ACTIVITY_START"}}`)
+	if err := session.Finish(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var kinds []speech.ListenEventKind
+	for _, e := range receiveAll(t, session) {
+		kinds = append(kinds, e.Kind)
+	}
+	want := []speech.ListenEventKind{speech.ListenEventSpeechStarted,
+		speech.ListenEventSpeechStopped, speech.ListenEventUsage, speech.ListenEventDone}
+	if !slices.Equal(kinds, want) {
+		t.Fatalf("events %v, want %v", kinds, want)
+	}
+}
+
 func TestListenDroppedConnection(t *testing.T) {
 	conn := newFakeListenConn(nil)
 	session := openListen(t, conn)
