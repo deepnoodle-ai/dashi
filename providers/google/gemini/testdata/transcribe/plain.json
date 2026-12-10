@@ -1,0 +1,38 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "Hello, this is Dashi calling about the Kubernetes migration. Thanks, let's schedule it for Thursday afternoon.",
+            "audioTranscription": {
+              "text": "Hello, this is Dashi calling about the Kubernetes migration. Thanks, let's schedule it for Thursday afternoon.",
+              "languageCode": "en"
+            }
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 208,
+    "candidatesTokenCount": 23,
+    "totalTokenCount": 231,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 1
+      },
+      {
+        "modality": "AUDIO",
+        "tokenCount": 207
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-transcribe-1",
+  "responseId": "gOEaa4ybKfPiytMPkvDskAg"
+}

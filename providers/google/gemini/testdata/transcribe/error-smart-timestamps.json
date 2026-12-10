@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": 400,
+    "message": "Transcription mode SMART is incompatible with word timestamps.",
+    "status": "INVALID_ARGUMENT"
+  }
+}

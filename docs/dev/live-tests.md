@@ -483,6 +483,24 @@ a quarter of the audio sent, at least 15 s. An earlier try that never called
 `Receive` while sending had its socket closed by OpenAI before `Finish`
 (broken pipe on write), so read events while sending.
 
+`providers/google/gemini` has `TestLiveTranscription` (`-tags live`,
+`DASHI_LIVE_SPEECH=1`, `GEMINI_API_KEY`; `DASHI_LIVE_VERTEX_TEST=1` and
+`GOOGLE_CLOUD_PROJECT` add Vertex). It sends an 8 s, two-voice WAV
+(`testdata/transcribe/dialog.wav`, made with macOS `say`) with an `en-US`
+hint, vocabulary, segment timing, and diarization to each model.
+
+On 2026-12-10 it passed for `gemini-transcribe-1` and `gemini-3.5-transcribe`
+on the Gemini API and on Vertex (`us`): four calls, two speaker segments
+each. Gemini API usage was 208 input and 23 output tokens, a list-price
+estimate of $0.0004325 on Transcribe 1 and $0.000692 on 3.5 Transcribe; Vertex
+counted 241 and 250 input tokens. Vertex Transcribe 1 heard "Dashi" as
+"Tashi" on this 8 kHz clip despite the vocabulary. Probes the same day found
+that v1 refuses `audioTranscriptionConfig` (v1beta and Vertex v1 accept it),
+that Google returns one part per speaker turn with `speakerLabel` (`spk:0`)
+and words with `"0.080s"` offsets, that Transcribe 1 returns `languageCode`
+only when no hint was sent (3.5 Transcribe returned none), and that SMART with word timestamps is a 400. The fixtures
+in `testdata/transcribe/` are those responses.
+
 ## Coding tools
 
 `workspace/live_test.go` runs an OpenAI agent that fixes a failing test in a
