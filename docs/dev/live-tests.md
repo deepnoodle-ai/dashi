@@ -519,6 +519,13 @@ sent no handles in a transcription session, so Listen moves to a fresh
 connection instead; finals may start with a space; and a given language
 code is not echoed back.
 
+On 2026-12-10 a one-off 10.5-minute run on the Gemini API streamed that clip
+on a loop to `gemini-transcribe-live-1` to try the connection handover. At
+9:00 Listen moved to a new connection; finals kept arriving every 3.5 s with
+no gap and none failed, past the 10-minute limit, and Finish ended with usage
+and done (118 finals, 607 s of audio). Gemini merged some looped repeats into
+one final, sometimes without spaces between them, before the handover too.
+
 ## Coding tools
 
 `workspace/live_test.go` runs an OpenAI agent that fixes a failing test in a
