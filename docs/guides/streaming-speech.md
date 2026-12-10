@@ -67,7 +67,8 @@ the other two don't. OpenAI shuts both down on 2027-02-26.
 
 `geminilive.Client.Listen` streams to `gemini-transcribe-live-1` (or the
 older, costlier `gemini-3.5-transcribe-live`) on the Gemini API or on Vertex
-AI in the `us` or `eu` location. Frames are 16 kHz PCM16 mono. `Vocabulary`
+AI in the `us` or `eu` multi-region (a `global` or `us-*` location becomes
+`us`, a `europe-*` location `eu`). Frames are 16 kHz PCM16 mono. `Vocabulary`
 (up to 1,000 terms) biases recognition; `Prompt` is `ErrorUnsupported`.
 
 ```go
@@ -85,7 +86,7 @@ speech by about 0.3 s, and each final came within 0.3 s of the pause.
 Gemini sends nothing to confirm the end of the stream, so after `Finish`
 the session waits until the connection has been quiet for 1 s, adding that
 second before `usage`. An utterance with no final 15 s after `Finish`
-becomes a final with `Failed`.
+becomes a final with `Failed` that keeps the last partial text.
 
 Gemini ends a connection after 10 minutes. After 9 minutes the session
 opens a new one and moves the audio to it at the next pause (at 9 min 40 s,
@@ -106,7 +107,8 @@ output (25 audio tokens per second at $2.50 per million; text at $15).
   partial; never append to it.
 - Finals arrive in utterance order, even when the provider completes them out
   of order. No partial follows its utterance's final. A final with `Failed`
-  means the provider could not transcribe that utterance.
+  means the provider could not transcribe that utterance; its `Text` holds
+  the last partial, if any, and may be incomplete.
 - `speech_started` and `speech_stopped` report the provider's voice
   detection for the utterance being cut. Models without voice detection,
   such as `gpt-live-transcribe`, never send them.

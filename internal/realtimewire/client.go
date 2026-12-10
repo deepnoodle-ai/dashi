@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/deepnoodle-ai/dashi/content"
+	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/realtime"
 	"golang.org/x/oauth2"
 )
@@ -27,6 +29,8 @@ type Client struct {
 	config Config
 	google bool
 	vertex *Vertex
+	// vertexHost marks an endpoint derived from the Vertex location.
+	vertexHost bool
 }
 
 // Vertex selects Gemini Live on Vertex AI: a regional endpoint, an OAuth
@@ -46,16 +50,9 @@ func NewVertex(config Config, vertex Vertex) (*Client, error) {
 	if vertex.TokenSource == nil || config.APIKey != "" || !vertexName.MatchString(vertex.Project) || !vertexName.MatchString(vertex.Location) || strings.ContainsAny(vertex.Location, ".:") {
 		return nil, realtime.Failf(realtime.ErrorInvalidRequest, "vertex needs a project, a location and a token source, and no API key")
 	}
-	if config.Endpoint == "" {
-		host := vertex.Location + "-aiplatform.googleapis.com"
-		switch vertex.Location {
-		case "global":
-			host = "aiplatform.googleapis.com"
-		case "us", "eu":
-			// Multi-regions have their own host, as in the genai SDK.
-			host = "aiplatform." + vertex.Location + ".rep.googleapis.com"
-		}
-		config.Endpoint = "wss://" + host + "/ws/google.cloud.aiplatform.v1.LlmBidiService/BidiGenerateContent"
+	defaultHost := config.Endpoint == ""
+	if defaultHost {
+		config.Endpoint = vertexEndpoint(vertex.Location)
 	}
 	if !validEndpoint(config.Endpoint) {
 		return nil, realtime.Fail(realtime.ErrorInvalidRequest)
@@ -63,7 +60,37 @@ func NewVertex(config Config, vertex Vertex) (*Client, error) {
 	if config.Dial == nil {
 		config.Dial = Dial
 	}
-	return &Client{config: config, google: true, vertex: &vertex}, nil
+	return &Client{config: config, google: true, vertex: &vertex, vertexHost: defaultHost}, nil
+}
+
+// vertexEndpoint is the Live endpoint for a Vertex location.
+func vertexEndpoint(location string) string {
+	host := location + "-aiplatform.googleapis.com"
+	switch location {
+	case "global":
+		host = "aiplatform.googleapis.com"
+	case "us", "eu":
+		// Multi-regions have their own host, as in the genai SDK.
+		host = "aiplatform." + location + ".rep.googleapis.com"
+	}
+	return "wss://" + host + "/ws/google.cloud.aiplatform.v1.LlmBidiService/BidiGenerateContent"
+}
+
+// WithVertexLocation returns a copy of c that targets location on Vertex,
+// moving to that location's endpoint unless the caller set one. Off Vertex
+// it returns c.
+func WithVertexLocation(c *Client, location string) *Client {
+	if c.vertex == nil || c.vertex.Location == location {
+		return c
+	}
+	copied := *c
+	vertex := *c.vertex
+	vertex.Location = location
+	copied.vertex = &vertex
+	if c.vertexHost {
+		copied.config.Endpoint = vertexEndpoint(location)
+	}
+	return &copied
 }
 
 func validEndpoint(endpoint string) bool {
@@ -138,7 +165,7 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 	var conn realtime.Connection
 	var e error
 	if c.google {
-		conn, e = c.DialGoogle(ctx)
+		conn, e = DialGoogle(ctx, c)
 	} else {
 		headers := http.Header{}
 		if c.config.APIKey != "" {
@@ -164,7 +191,7 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 		for _, t := range in.Tools {
 			tools = append(tools, map[string]any{"name": t.Name, "description": t.Description, "parameters": t.Schema, "behavior": "NON_BLOCKING"})
 		}
-		body := map[string]any{"model": c.GoogleModelName(model), "generationConfig": map[string]any{"responseModalities": []string{"AUDIO"}, "speechConfig": map[string]any{"voiceConfig": map[string]any{"prebuiltVoiceConfig": map[string]any{"voiceName": in.Voice}}}}, "inputAudioTranscription": map[string]any{}, "outputAudioTranscription": map[string]any{}}
+		body := map[string]any{"model": GoogleModelName(c, model), "generationConfig": map[string]any{"responseModalities": []string{"AUDIO"}, "speechConfig": map[string]any{"voiceConfig": map[string]any{"prebuiltVoiceConfig": map[string]any{"voiceName": in.Voice}}}}, "inputAudioTranscription": map[string]any{}, "outputAudioTranscription": map[string]any{}}
 		if in.Instructions != "" {
 			body["systemInstruction"] = map[string]any{"parts": []any{map[string]any{"text": in.Instructions}}}
 		}
@@ -206,15 +233,19 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 	return s, nil
 }
 
-// DialGoogle opens a Gemini Live socket at the client's endpoint with its
+// The Google helpers below are package functions, not methods, so they stay
+// out of the method sets of the public clients that embed *Client.
+
+// DialGoogle opens a Gemini Live socket at c's endpoint with its
 // credentials: a fresh Vertex token per call, or the API key. Failures are
 // *realtime.Error and never carry a credential.
-func (c *Client) DialGoogle(ctx context.Context) (realtime.Connection, error) {
+func DialGoogle(ctx context.Context, c *Client) (realtime.Connection, error) {
 	if !c.google {
 		return nil, realtime.Fail(realtime.ErrorUnsupported)
 	}
 	if c.vertex == nil && c.config.APIKey == "" && c.config.Endpoint == defaultEndpoint(true) {
-		return nil, realtime.Fail(realtime.ErrorAuthentication)
+		return nil, &realtime.Error{Category: realtime.ErrorAuthentication,
+			Cause: fmt.Errorf("%w: set GEMINI_API_KEY or GOOGLE_API_KEY or Config.APIKey", llm.ErrNoAPIKey)}
 	}
 	headers := http.Header{}
 	if c.vertex != nil {
@@ -252,25 +283,25 @@ func (c *Client) dial(ctx context.Context, endpoint string, headers http.Header)
 
 // GoogleModelName is the setup message's model resource name: models/NAME
 // on the Gemini API, the project-scoped publisher model on Vertex.
-func (c *Client) GoogleModelName(model string) string {
+func GoogleModelName(c *Client, model string) string {
 	if c.vertex != nil {
 		return "projects/" + c.vertex.Project + "/locations/" + c.vertex.Location + "/publishers/google/models/" + model
 	}
 	return "models/" + model
 }
 
-// VertexLocation is the Vertex location, or empty on the Gemini API.
-func (c *Client) VertexLocation() string {
+// VertexLocation is c's Vertex location, or empty on the Gemini API.
+func VertexLocation(c *Client) string {
 	if c.vertex == nil {
 		return ""
 	}
 	return c.vertex.Location
 }
 
-// Scope identifies the destination and credential without revealing it: a
-// hash of the endpoint and API key, or of the endpoint, project and
-// location on Vertex, whose tokens rotate.
-func (c *Client) Scope() string {
+// CredentialHash identifies c's destination and credential without
+// revealing them: a SHA-256 hash of the endpoint and API key, or of the
+// endpoint, project and location on Vertex, whose tokens rotate.
+func CredentialHash(c *Client) string {
 	parts := []string{c.config.Endpoint, c.config.APIKey}
 	if c.vertex != nil {
 		parts = []string{c.config.Endpoint, c.vertex.Project, c.vertex.Location}

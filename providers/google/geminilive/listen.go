@@ -16,6 +16,7 @@ import (
 
 	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/internal/realtimewire"
+	"github.com/deepnoodle-ai/dashi/internal/transcribelocation"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/model"
 	"github.com/deepnoodle-ai/dashi/realtime"
@@ -148,9 +149,16 @@ func (c *Client) Listen(ctx context.Context, in speech.ListenInput) (speech.List
 	if err := validVocabulary(in.Vocabulary); err != nil {
 		return nil, fail(speech.ErrorInvalidRequest, err)
 	}
-	if loc := c.VertexLocation(); loc != "" && loc != "us" && loc != "eu" {
-		return nil, fail(speech.ErrorUnsupported,
-			errors.New("Vertex serves Gemini Transcribe Live in the us and eu locations"))
+	// Gemini Transcribe runs only in the us and eu multi-regions; map the
+	// client's location the way the batch client does.
+	wire := c.Client
+	if loc := realtimewire.VertexLocation(wire); loc != "" {
+		region, ok := transcribelocation.MultiRegion(loc)
+		if !ok {
+			return nil, fail(speech.ErrorUnsupported, fmt.Errorf(
+				"Gemini Transcribe Live runs only in the us and eu locations; Location is %q", loc))
+		}
+		wire = realtimewire.WithVertexLocation(wire, region)
 	}
 	transcription := map[string]any{}
 	if in.Language != "" {
@@ -160,17 +168,17 @@ func (c *Client) Listen(ctx context.Context, in speech.ListenInput) (speech.List
 		transcription["customVocabulary"] = in.Vocabulary
 	}
 	s := &listenSession{
-		client:  c,
+		wire:    wire,
 		ctx:     ctx,
 		timings: currentTimings(),
 		setup: map[string]any{"setup": map[string]any{
-			"model":                   c.GoogleModelName(in.Model),
+			"model":                   realtimewire.GoogleModelName(wire, in.Model),
 			"generationConfig":        map[string]any{"responseModalities": []string{"TEXT"}},
 			"inputAudioTranscription": transcription,
 		}},
 		info: speech.ListenInfo{
 			Provider: "google", Model: in.Model, Format: listenFormat,
-			Origin: content.Origin{Provider: "google", API: ListenAPI, Model: in.Model, Scope: c.Scope()},
+			Origin: content.Origin{Provider: "google", API: ListenAPI, Model: in.Model, Scope: realtimewire.CredentialHash(wire)},
 		},
 		done:     make(chan struct{}),
 		work:     make(chan struct{}, 1),
@@ -226,8 +234,9 @@ func validVocabulary(terms []string) error {
 }
 
 // speechError turns a realtimewire failure into a *speech.Error. The cause
-// is kept only for a provider close, whose reason says what Gemini refused;
-// it never holds a credential or audio.
+// is kept only for a provider close, whose reason says what Gemini refused,
+// and for a missing API key, which names the variables to set; it never
+// holds a credential or audio.
 func speechError(ctx context.Context, err error, what string) error {
 	if ctx.Err() != nil {
 		return fail(speech.ErrorCanceled, ctx.Err())
@@ -244,7 +253,7 @@ func speechError(ctx context.Context, err error, what string) error {
 		return fail(speech.ErrorTransport, errors.New(what))
 	}
 	cause := errors.New(what)
-	if r.Cause != nil && strings.HasPrefix(r.Code, "close_") {
+	if r.Cause != nil && (strings.HasPrefix(r.Code, "close_") || errors.Is(r.Cause, llm.ErrNoAPIKey)) {
 		cause = fmt.Errorf("%s: %w", what, r.Cause)
 	}
 	category := speech.ErrorCategory(r.Category)
@@ -292,7 +301,8 @@ type listenWrite struct {
 }
 
 type listenSession struct {
-	client  *Client
+	// wire is the client at the location Listen dials.
+	wire    *realtimewire.Client
 	ctx     context.Context
 	timings listenTimings
 	setup   any
@@ -339,7 +349,7 @@ func (s *listenSession) Info() speech.ListenInfo { return s.info }
 
 // open dials a connection and waits for setupComplete.
 func (s *listenSession) open(ctx context.Context) (*liveConn, error) {
-	conn, err := s.client.DialGoogle(ctx)
+	conn, err := realtimewire.DialGoogle(ctx, s.wire)
 	if err != nil {
 		return nil, speechError(ctx, err, "gemini live connect failed")
 	}
@@ -729,7 +739,8 @@ func (s *listenSession) queueEnd() {
 }
 
 // retire closes c, the oldest connection, settling an utterance it left
-// open as a failed final, then handles the messages held for the next one.
+// open as a failed final that keeps the last partial text, then handles the
+// messages held for the next one.
 func (s *listenSession) retire(c *liveConn) error {
 	s.mu.Lock()
 	c.retired = true
@@ -743,7 +754,7 @@ func (s *listenSession) retire(c *liveConn) error {
 	c.conn.Close()
 	if partial {
 		s.events = append(s.events, speech.ListenEvent{
-			Kind: speech.ListenEventFinal, Utterance: s.utterance, Failed: true})
+			Kind: speech.ListenEventFinal, Utterance: s.utterance, Text: s.text, Failed: true})
 		s.utterance++
 		s.text = ""
 	}

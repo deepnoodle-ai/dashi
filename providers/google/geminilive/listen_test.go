@@ -19,6 +19,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/deepnoodle-ai/dashi/content"
+	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/realtime"
 	"github.com/deepnoodle-ai/dashi/speech"
 )
@@ -421,7 +422,10 @@ func TestListenSetupWire(t *testing.T) {
 
 func TestListenVertex(t *testing.T) {
 	fastTimings(t)
-	for location, host := range map[string]string{"us": "aiplatform.us.rep.googleapis.com", "eu": "aiplatform.eu.rep.googleapis.com"} {
+	// Listen maps a location to its multi-region the way the batch client
+	// does, so one client serves Connect in a region and Listen.
+	for location, region := range map[string]string{"us": "us", "eu": "eu", "us-central1": "us", "global": "us", "europe-west4": "eu"} {
+		host := "aiplatform." + region + ".rep.googleapis.com"
 		conn := newFakeListenConn(nil)
 		var url string
 		c, err := New(Config{Vertex: &VertexConfig{Project: "p1", Location: location, TokenSource: &countingTokens{}},
@@ -444,7 +448,7 @@ func TestListenVertex(t *testing.T) {
 			t.Fatalf("url %s", url)
 		}
 		model := conn.waitWrite(t, "setup")["setup"].(map[string]any)["model"]
-		if want := "projects/p1/locations/" + location + "/publishers/google/models/gemini-transcribe-live-1"; model != want {
+		if want := "projects/p1/locations/" + region + "/publishers/google/models/gemini-transcribe-live-1"; model != want {
 			t.Fatalf("model %v", model)
 		}
 	}
@@ -490,7 +494,7 @@ func TestListenRefusesBeforeDialing(t *testing.T) {
 	if dialed {
 		t.Fatal("dialed for refused input")
 	}
-	vertex, err := New(Config{Vertex: &VertexConfig{Project: "p", Location: "us-central1", TokenSource: &countingTokens{}}, Dial: dial})
+	vertex, err := New(Config{Vertex: &VertexConfig{Project: "p", Location: "asia-northeast1", TokenSource: &countingTokens{}}, Dial: dial})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -504,6 +508,9 @@ func TestListenRefusesBeforeDialing(t *testing.T) {
 	}
 	_, err = keyless.Listen(t.Context(), listenInput("gemini-transcribe-live-1"))
 	wantCategory(t, err, speech.ErrorAuthentication)
+	if !errors.Is(err, llm.ErrNoAPIKey) || !strings.Contains(err.Error(), "GEMINI_API_KEY") {
+		t.Fatalf("missing-key error does not name the key: %v", err)
+	}
 	if dialed {
 		t.Fatal("dialed for refused input")
 	}
@@ -651,7 +658,9 @@ func TestListenFinishGivesUpWithFailedFinal(t *testing.T) {
 			final = e
 		}
 	}
-	if !final.Failed || final.Utterance != 0 || events[len(events)-1].Kind != speech.ListenEventDone {
+	// The failed final keeps the partial the user already saw.
+	if !final.Failed || final.Utterance != 0 || final.Text != "Never" ||
+		events[len(events)-1].Kind != speech.ListenEventDone {
 		t.Fatalf("events %+v", events)
 	}
 }
