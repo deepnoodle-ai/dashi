@@ -40,7 +40,7 @@ func (c *countingTokens) Token() (*oauth2.Token, error) {
 }
 
 func TestVertexDialsRegionalEndpointWithBearerToken(t *testing.T) {
-	for location, host := range map[string]string{"us-central1": "us-central1-aiplatform.googleapis.com", "global": "aiplatform.googleapis.com"} {
+	for location, host := range map[string]string{"us-central1": "us-central1-aiplatform.googleapis.com", "global": "aiplatform.googleapis.com", "us": "aiplatform.us.rep.googleapis.com", "eu": "aiplatform.eu.rep.googleapis.com"} {
 		tokens := &countingTokens{}
 		var url string
 		var headers http.Header

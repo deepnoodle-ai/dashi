@@ -501,6 +501,24 @@ and words with `"0.080s"` offsets, that Transcribe 1 returns `languageCode`
 only when no hint was sent (3.5 Transcribe returned none), and that SMART with word timestamps is a 400. The fixtures
 in `testdata/transcribe/` are those responses.
 
+`TestLiveListen` in `providers/google/geminilive` (`-tags live`,
+`DASHI_LIVE_SPEECH=1`, `GEMINI_API_KEY`; add `DASHI_LIVE_VERTEX_TEST=1`,
+ADC and `GOOGLE_CLOUD_PROJECT` for Vertex in `us`) streams
+`testdata/listen-speech.pcm` (3.4 s, "Hello, Dashi.", a pause, "Streaming
+works.") at real-time pace to both Listen models. `DASHI_LIVE_RECORD=1`
+rewrites the replay recordings.
+
+On 2026-12-10 it passed on all four routes (two runs, eight sessions, under
+$0.01). `gemini-transcribe-live-1` cut two utterances, each final within
+0.3 s of its pause; `gemini-3.5-transcribe-live` kept one. Vertex reported
+86 audio input and 8 text output tokens; the Gemini API reported no usage.
+Earlier raw probes found: no message confirms `audioStreamEnd` (nor a text
+or `clientContent` fence), so Listen waits for 1 s of quiet; Gemini API
+setup refuses `sessionResumption.transparent`, and plain `sessionResumption`
+sent no handles in a transcription session, so Listen moves to a fresh
+connection instead; finals may start with a space; and a given language
+code is not echoed back.
+
 ## Coding tools
 
 `workspace/live_test.go` runs an OpenAI agent that fixes a failing test in a

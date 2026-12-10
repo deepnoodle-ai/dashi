@@ -1,0 +1,19 @@
+{"setupComplete":{"sessionId":"fa2f2594-3520-439d-9390-e217c2ed6113"}}
+{"voiceActivity":{"type":"ACTIVITY_START","audioOffset":"0.200s"}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello,"}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, 'Dashi'"}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, 'Dashi'."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, 'Dashi'."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, 'Dashi'."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, 'Dashi'."}}}
+{"serverContent":{"inputTranscription":{"text":"Hello, Dashi."}},"usageMetadata":{"promptTokenCount":56,"candidatesTokenCount":5,"totalTokenCount":61,"promptTokensDetails":[{"modality":"AUDIO","tokenCount":56}],"candidatesTokensDetails":[{"modality":"TEXT","tokenCount":5}]}}
+{"serverContent":{"generationComplete":true}}
+{"voiceActivity":{"type":"ACTIVITY_END","audioOffset":"2.240s"}}
+{"voiceActivity":{"type":"ACTIVITY_START","audioOffset":"2.560s"}}
+{"serverContent":{"interimInputTranscription":{"text":" Streaming"}}}
+{"serverContent":{"interimInputTranscription":{"text":" Streaming works."}}}
+{"serverContent":{"inputTranscription":{"text":" Streaming works."}},"usageMetadata":{"promptTokenCount":30,"candidatesTokenCount":3,"totalTokenCount":33,"promptTokensDetails":[{"modality":"AUDIO","tokenCount":30}],"candidatesTokensDetails":[{"modality":"TEXT","tokenCount":3}]}}
+{"serverContent":{"generationComplete":true}}
+{"voiceActivity":{"type":"ACTIVITY_END","audioOffset":"3.412812500s"}}
