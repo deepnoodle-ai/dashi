@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/deepnoodle-ai/dashi/content"
+	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/model"
 )
 
@@ -28,10 +29,13 @@ const (
 // TranscribeInput keeps speech audio separate from linguistic hints. A client
 // must reject hints the selected model or API cannot encode during Prepare.
 type TranscribeInput struct {
-	Model       string               `json:"model"`
-	Audio       content.Block        `json:"audio"`
-	Language    string               `json:"language,omitempty"`
-	Prompt      string               `json:"prompt,omitempty"`
+	Model    string        `json:"model"`
+	Audio    content.Block `json:"audio"`
+	Language string        `json:"language,omitempty"`
+	Prompt   string        `json:"prompt,omitempty"`
+	// Vocabulary lists words and phrases, such as names and jargon, that
+	// the recognizer should favor.
+	Vocabulary  []string             `json:"vocabulary,omitempty"`
 	Granularity TimestampGranularity `json:"granularity,omitempty"`
 	Diarization bool                 `json:"diarization,omitempty"`
 }
@@ -51,9 +55,10 @@ func (in TranscribeInput) Validate() error {
 	return nil
 }
 
-// Clone detaches audio bytes and source expiry.
+// Clone detaches audio bytes, source expiry, and vocabulary.
 func (in TranscribeInput) Clone() TranscribeInput {
 	in.Audio = in.Audio.Clone()
+	in.Vocabulary = slices.Clone(in.Vocabulary)
 	return in
 }
 
@@ -129,6 +134,12 @@ type Transcription struct {
 	Served      model.ModelRef       `json:"served"`
 	API         string               `json:"api"`
 	ResponseID  string               `json:"response_id,omitempty"`
+	// Usage is the token usage the provider reported, or nil when it
+	// reported none.
+	Usage *llm.Usage `json:"usage,omitempty"`
+	// Cost is a list-price estimate from Usage when the client knows the
+	// model's price at its endpoint, or nil when it does not.
+	Cost *llm.Cost `json:"cost,omitempty"`
 }
 
 // Validate checks record shape and segment ordering without claiming the
@@ -157,9 +168,16 @@ func (r Transcription) Validate() error {
 	return nil
 }
 
-// Clone detaches segment storage.
+// Clone detaches segment storage, usage, and cost.
 func (r Transcription) Clone() Transcription {
 	r.Segments = slices.Clone(r.Segments)
+	if r.Usage != nil {
+		r.Usage = r.Usage.Clone()
+	}
+	if r.Cost != nil {
+		cost := r.Cost.Clone()
+		r.Cost = &cost
+	}
 	return r
 }
 

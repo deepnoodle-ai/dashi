@@ -1,0 +1,119 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "Hello, this is Dashi calling about the Kubernetes migration. Thanks. Let' schedule it for Thursday afternoon.",
+            "audioTranscription": {
+              "text": "Hello, this is Dashi calling about the Kubernetes migration. Thanks. Let' schedule it for Thursday afternoon.",
+              "words": [
+                {
+                  "word": "Hello,",
+                  "startOffset": "0.100s",
+                  "endOffset": "0.700s"
+                },
+                {
+                  "word": "this",
+                  "startOffset": "0.800s",
+                  "endOffset": "1s"
+                },
+                {
+                  "word": "is",
+                  "startOffset": "1s",
+                  "endOffset": "1.100s"
+                },
+                {
+                  "word": "Dashi",
+                  "startOffset": "1.100s",
+                  "endOffset": "1.400s"
+                },
+                {
+                  "word": "calling",
+                  "startOffset": "1.400s",
+                  "endOffset": "1.800s"
+                },
+                {
+                  "word": "about",
+                  "startOffset": "1.800s",
+                  "endOffset": "2.200s"
+                },
+                {
+                  "word": "the",
+                  "startOffset": "2.200s",
+                  "endOffset": "2.300s"
+                },
+                {
+                  "word": "Kubernetes",
+                  "startOffset": "2.300s",
+                  "endOffset": "2.900s"
+                },
+                {
+                  "word": "migration.",
+                  "startOffset": "2.900s",
+                  "endOffset": "3.600s"
+                },
+                {
+                  "word": "Thanks.",
+                  "startOffset": "4.300s",
+                  "endOffset": "5.100s"
+                },
+                {
+                  "word": "Let'",
+                  "startOffset": "5.200s",
+                  "endOffset": "5.400s"
+                },
+                {
+                  "word": "schedule",
+                  "startOffset": "5.400s",
+                  "endOffset": "5.900s"
+                },
+                {
+                  "word": "it",
+                  "startOffset": "5.900s",
+                  "endOffset": "6.100s"
+                },
+                {
+                  "word": "for",
+                  "startOffset": "6.100s",
+                  "endOffset": "6.300s"
+                },
+                {
+                  "word": "Thursday",
+                  "startOffset": "6.300s",
+                  "endOffset": "6.800s"
+                },
+                {
+                  "word": "afternoon.",
+                  "startOffset": "6.800s",
+                  "endOffset": "7.500s"
+                }
+              ]
+            }
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 208,
+    "candidatesTokenCount": 22,
+    "totalTokenCount": 230,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 1
+      },
+      {
+        "modality": "AUDIO",
+        "tokenCount": 207
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-transcribe",
+  "responseId": "geEaa43DDtOkiLMPuveGoQQ"
+}

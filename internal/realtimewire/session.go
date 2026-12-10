@@ -752,3 +752,8 @@ func truncate(v string, n int) string {
 	}
 	return v[:n]
 }
+
+// ReadError classifies an error from Connection.Read or Write: a canceled
+// ctx, io.EOF for a normal close, a provider close with its status code and
+// reason, or a transport failure.
+func ReadError(ctx context.Context, e error) error { return classify(ctx, e) }

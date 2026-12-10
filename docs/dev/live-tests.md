@@ -483,6 +483,49 @@ a quarter of the audio sent, at least 15 s. An earlier try that never called
 `Receive` while sending had its socket closed by OpenAI before `Finish`
 (broken pipe on write), so read events while sending.
 
+`providers/google/gemini` has `TestLiveTranscription` (`-tags live`,
+`DASHI_LIVE_SPEECH=1`, `GEMINI_API_KEY`; `DASHI_LIVE_VERTEX_TEST=1` and
+`GOOGLE_CLOUD_PROJECT` add Vertex). It sends an 8 s, two-voice WAV
+(`testdata/transcribe/dialog.wav`, made with macOS `say`) with an `en-US`
+hint, vocabulary, segment timing, and diarization to each model.
+
+On 2026-12-10 it passed for `gemini-transcribe-1` and `gemini-3.5-transcribe`
+on the Gemini API and on Vertex (`us`): four calls, two speaker segments
+each. Gemini API usage was 208 input and 23 output tokens, a list-price
+estimate of $0.0004325 on Transcribe 1 and $0.000692 on 3.5 Transcribe; Vertex
+counted 241 and 250 input tokens. Vertex Transcribe 1 heard "Dashi" as
+"Tashi" on this 8 kHz clip despite the vocabulary. Probes the same day found
+that v1 refuses `audioTranscriptionConfig` (v1beta and Vertex v1 accept it),
+that Google returns one part per speaker turn with `speakerLabel` (`spk:0`)
+and words with `"0.080s"` offsets, that Transcribe 1 returns `languageCode`
+only when no hint was sent (3.5 Transcribe returned none), and that SMART with word timestamps is a 400. The fixtures
+in `testdata/transcribe/` are those responses.
+
+`TestLiveListen` in `providers/google/geminilive` (`-tags live`,
+`DASHI_LIVE_SPEECH=1`, `GEMINI_API_KEY`; add `DASHI_LIVE_VERTEX_TEST=1`,
+ADC and `GOOGLE_CLOUD_PROJECT` for Vertex in `us`) streams
+`testdata/listen-speech.pcm` (3.4 s, "Hello, Dashi.", a pause, "Streaming
+works.") at real-time pace to both Listen models. `DASHI_LIVE_RECORD=1`
+rewrites the replay recordings.
+
+On 2026-12-10 it passed on all four routes (two runs, eight sessions, under
+$0.01). `gemini-transcribe-live-1` cut two utterances, each final within
+0.3 s of its pause; `gemini-3.5-transcribe-live` kept one. Vertex reported
+86 audio input and 8 text output tokens; the Gemini API reported no usage.
+Earlier raw probes found: no message confirms `audioStreamEnd` (nor a text
+or `clientContent` fence), so Listen waits for 1 s of quiet; Gemini API
+setup refuses `sessionResumption.transparent`, and plain `sessionResumption`
+sent no handles in a transcription session, so Listen moves to a fresh
+connection instead; finals may start with a space; and a given language
+code is not echoed back.
+
+On 2026-12-10 a one-off 10.5-minute run on the Gemini API streamed that clip
+on a loop to `gemini-transcribe-live-1` to try the connection handover. At
+9:00 Listen moved to a new connection; finals kept arriving every 3.5 s with
+no gap and none failed, past the 10-minute limit, and Finish ended with usage
+and done (118 finals, 607 s of audio). Gemini merged some looped repeats into
+one final, sometimes without spaces between them, before the handover too.
+
 ## Coding tools
 
 `workspace/live_test.go` runs an OpenAI agent that fixes a failing test in a

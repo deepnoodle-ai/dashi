@@ -1,5 +1,6 @@
-// Package geminilive implements native Gemini Live audio conversations without
-// coupling the application to the optional batch Gemini SDK module.
+// Package geminilive implements native Gemini Live audio conversations
+// (Connect) and live speech recognition (Listen) without coupling the
+// application to the optional batch Gemini SDK module.
 package geminilive
 
 import (
@@ -37,7 +38,10 @@ type Config struct {
 // cloud-platform scope. Connect takes one token per connection and never
 // logs it; a failure reports only the OAuth error code. Token takes no
 // context, so the token source must bound its own fetch time. The model must
-// be available to the project in that location.
+// be available to the project in that location. Gemini Transcribe runs only
+// in the us and eu multi-regions, so Listen, like gemini.NewTranscription,
+// uses "us" for "global" and us-* regions and "eu" for europe-* regions, and
+// refuses other locations; Connect uses Location as given.
 type VertexConfig struct {
 	Project, Location string
 	TokenSource       oauth2.TokenSource

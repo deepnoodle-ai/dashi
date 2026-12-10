@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Gemini Transcribe:** `gemini.NewTranscription` transcribes recordings with
+  `gemini-transcribe-1` on the Gemini API and Vertex AI: word or segment timing,
+  speakers, and `Vocabulary`. `speech.Transcription` gains `Usage` and `Cost`.
+- **Gemini live transcription:** `geminilive.Client.Listen` streams to
+  `gemini-transcribe-live-1` on the Gemini API and Vertex (`us`, `eu`), and
+  moves to a new connection at a pause before Gemini's 10-minute limit.
+
 ## [0.30.0] - 2026-12-08
 
 ### Added

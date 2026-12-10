@@ -1,0 +1,19 @@
+{"setupComplete":{}}
+{"serverContent":{},"voiceActivity":{"type":"ACTIVITY_START","audioOffset":"0.200s"}}
+{"serverContent":{"interimInputTranscription":{"text":"Dashi"}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello,"}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, Dashi."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, Dashi."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, Dashi."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, Dashi."}}}
+{"serverContent":{"inputTranscription":{"text":"Hello, Dashi."}}}
+{"serverContent":{"generationComplete":true}}
+{"serverContent":{},"voiceActivity":{"type":"ACTIVITY_END","audioOffset":"2.240s"}}
+{"serverContent":{},"voiceActivity":{"type":"ACTIVITY_START","audioOffset":"2.560s"}}
+{"serverContent":{"interimInputTranscription":{"text":" Streaming"}}}
+{"serverContent":{"interimInputTranscription":{"text":" Streaming works."}}}
+{"serverContent":{"inputTranscription":{"text":" Streaming works."}}}
+{"serverContent":{"generationComplete":true}}
+{"serverContent":{},"voiceActivity":{"type":"ACTIVITY_END","audioOffset":"3.412812500s"}}

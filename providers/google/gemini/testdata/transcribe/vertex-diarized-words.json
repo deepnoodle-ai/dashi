@@ -1,0 +1,135 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "Hello, this is Dashi calling about the Kubernetes migration.",
+            "audioTranscription": {
+              "text": "Hello, this is Dashi calling about the Kubernetes migration.",
+              "speakerLabel": "spk:0",
+              "words": [
+                {
+                  "word": "Hello,",
+                  "startOffset": "0.080s",
+                  "endOffset": "0.720s"
+                },
+                {
+                  "word": "this",
+                  "startOffset": "0.720s",
+                  "endOffset": "0.920s"
+                },
+                {
+                  "word": "is",
+                  "startOffset": "0.920s",
+                  "endOffset": "1.120s"
+                },
+                {
+                  "word": "Dashi",
+                  "startOffset": "1.120s",
+                  "endOffset": "1.480s"
+                },
+                {
+                  "word": "calling",
+                  "startOffset": "1.480s",
+                  "endOffset": "1.920s"
+                },
+                {
+                  "word": "about",
+                  "startOffset": "1.920s",
+                  "endOffset": "2.120s"
+                },
+                {
+                  "word": "the",
+                  "startOffset": "2.120s",
+                  "endOffset": "2.280s"
+                },
+                {
+                  "word": "Kubernetes",
+                  "startOffset": "2.280s",
+                  "endOffset": "2.920s"
+                },
+                {
+                  "word": "migration.",
+                  "startOffset": "2.920s",
+                  "endOffset": "4.360s"
+                }
+              ]
+            }
+          },
+          {
+            "text": "Thanks, let's schedule it for Thursday afternoon.",
+            "audioTranscription": {
+              "text": "Thanks, let's schedule it for Thursday afternoon.",
+              "speakerLabel": "spk:1",
+              "words": [
+                {
+                  "word": "Thanks,",
+                  "startOffset": "4.360s",
+                  "endOffset": "5.200s"
+                },
+                {
+                  "word": "let's",
+                  "startOffset": "5.200s",
+                  "endOffset": "5.480s"
+                },
+                {
+                  "word": "schedule",
+                  "startOffset": "5.480s",
+                  "endOffset": "5.960s"
+                },
+                {
+                  "word": "it",
+                  "startOffset": "5.960s",
+                  "endOffset": "6.080s"
+                },
+                {
+                  "word": "for",
+                  "startOffset": "6.080s",
+                  "endOffset": "6.400s"
+                },
+                {
+                  "word": "Thursday",
+                  "startOffset": "6.400s",
+                  "endOffset": "6.840s"
+                },
+                {
+                  "word": "afternoon.",
+                  "startOffset": "6.840s",
+                  "endOffset": "7.400s"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "finishReason": "STOP"
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 241,
+    "candidatesTokenCount": 23,
+    "totalTokenCount": 264,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 34
+      },
+      {
+        "modality": "AUDIO",
+        "tokenCount": 207
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 23
+      }
+    ]
+  },
+  "modelVersion": "gemini-transcribe-1",
+  "createTime": "2026-12-10T17:30:51.936591Z",
+  "responseId": "y-Eaa4-VOY-V0ekPwPObyA8"
+}
