@@ -2,6 +2,9 @@ package realtimewire
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -45,8 +48,12 @@ func NewVertex(config Config, vertex Vertex) (*Client, error) {
 	}
 	if config.Endpoint == "" {
 		host := vertex.Location + "-aiplatform.googleapis.com"
-		if vertex.Location == "global" {
+		switch vertex.Location {
+		case "global":
 			host = "aiplatform.googleapis.com"
+		case "us", "eu":
+			// Multi-regions have their own host, as in the genai SDK.
+			host = "aiplatform." + vertex.Location + ".rep.googleapis.com"
 		}
 		config.Endpoint = "wss://" + host + "/ws/google.cloud.aiplatform.v1.LlmBidiService/BidiGenerateContent"
 	}
@@ -128,35 +135,19 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 	if in.InputFormat != (content.AudioFormat{}) && in.InputFormat != input || in.OutputFormat != (content.AudioFormat{}) && in.OutputFormat != output {
 		return nil, realtime.Fail(realtime.ErrorUnsupported)
 	}
-	headers := http.Header{}
-	endpoint := c.config.Endpoint
-	if c.vertex != nil {
-		// A fresh token per Connect; the token source caches and refreshes.
-		// Only an OAuth error code passes through, never the error's text.
-		token, e := c.vertex.TokenSource.Token()
-		if e != nil || !token.Valid() || token.AccessToken != strings.TrimSpace(token.AccessToken) {
-			fail := &realtime.Error{Category: realtime.ErrorAuthentication, Cause: errors.New("vertex token source gave no usable token")}
-			var retrieve *oauth2.RetrieveError
-			if errors.As(e, &retrieve) {
-				fail.Code = truncate(retrieve.ErrorCode, 128)
-			}
-			return nil, fail
-		}
-		headers.Set("Authorization", "Bearer "+token.AccessToken)
-	} else if c.google {
-		headers.Set("x-goog-api-key", c.config.APIKey)
+	var conn realtime.Connection
+	var e error
+	if c.google {
+		conn, e = c.DialGoogle(ctx)
 	} else {
+		headers := http.Header{}
 		if c.config.APIKey != "" {
 			headers.Set("Authorization", "Bearer "+c.config.APIKey)
 		}
-		endpoint += "?model=" + url.QueryEscape(model)
+		conn, e = c.dial(ctx, c.config.Endpoint+"?model="+url.QueryEscape(model), headers)
 	}
-	conn, e := c.config.Dial(ctx, endpoint, headers, c.config.Client)
 	if e != nil {
-		if _, ok := e.(*realtime.Error); ok {
-			return nil, e
-		}
-		return nil, realtime.Fail(realtime.ErrorTransport)
+		return nil, e
 	}
 	s := NewSession(ctx, conn, realtime.SessionInfo{Provider: provider, Model: model, InputFormat: input, OutputFormat: output, NeedsResponseAfterTools: !c.google})
 	for _, t := range in.Tools {
@@ -173,11 +164,7 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 		for _, t := range in.Tools {
 			tools = append(tools, map[string]any{"name": t.Name, "description": t.Description, "parameters": t.Schema, "behavior": "NON_BLOCKING"})
 		}
-		name := "models/" + model
-		if c.vertex != nil {
-			name = "projects/" + c.vertex.Project + "/locations/" + c.vertex.Location + "/publishers/google/models/" + model
-		}
-		body := map[string]any{"model": name, "generationConfig": map[string]any{"responseModalities": []string{"AUDIO"}, "speechConfig": map[string]any{"voiceConfig": map[string]any{"prebuiltVoiceConfig": map[string]any{"voiceName": in.Voice}}}}, "inputAudioTranscription": map[string]any{}, "outputAudioTranscription": map[string]any{}}
+		body := map[string]any{"model": c.GoogleModelName(model), "generationConfig": map[string]any{"responseModalities": []string{"AUDIO"}, "speechConfig": map[string]any{"voiceConfig": map[string]any{"prebuiltVoiceConfig": map[string]any{"voiceName": in.Voice}}}}, "inputAudioTranscription": map[string]any{}, "outputAudioTranscription": map[string]any{}}
 		if in.Instructions != "" {
 			body["systemInstruction"] = map[string]any{"parts": []any{map[string]any{"text": in.Instructions}}}
 		}
@@ -217,6 +204,80 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 		return nil, e
 	}
 	return s, nil
+}
+
+// DialGoogle opens a Gemini Live socket at the client's endpoint with its
+// credentials: a fresh Vertex token per call, or the API key. Failures are
+// *realtime.Error and never carry a credential.
+func (c *Client) DialGoogle(ctx context.Context) (realtime.Connection, error) {
+	if !c.google {
+		return nil, realtime.Fail(realtime.ErrorUnsupported)
+	}
+	if c.vertex == nil && c.config.APIKey == "" && c.config.Endpoint == defaultEndpoint(true) {
+		return nil, realtime.Fail(realtime.ErrorAuthentication)
+	}
+	headers := http.Header{}
+	if c.vertex != nil {
+		// A fresh token per Connect; the token source caches and refreshes.
+		// Only an OAuth error code passes through, never the error's text.
+		token, e := c.vertex.TokenSource.Token()
+		if e != nil || !token.Valid() || token.AccessToken != strings.TrimSpace(token.AccessToken) {
+			fail := &realtime.Error{Category: realtime.ErrorAuthentication, Cause: errors.New("vertex token source gave no usable token")}
+			var retrieve *oauth2.RetrieveError
+			if errors.As(e, &retrieve) {
+				fail.Code = truncate(retrieve.ErrorCode, 128)
+			}
+			return nil, fail
+		}
+		headers.Set("Authorization", "Bearer "+token.AccessToken)
+	} else {
+		headers.Set("x-goog-api-key", c.config.APIKey)
+	}
+	return c.dial(ctx, c.config.Endpoint, headers)
+}
+
+func (c *Client) dial(ctx context.Context, endpoint string, headers http.Header) (realtime.Connection, error) {
+	conn, e := c.config.Dial(ctx, endpoint, headers, c.config.Client)
+	if e != nil {
+		if _, ok := e.(*realtime.Error); ok {
+			return nil, e
+		}
+		return nil, realtime.Fail(realtime.ErrorTransport)
+	}
+	if conn == nil {
+		return nil, realtime.Failf(realtime.ErrorTransport, "dialer returned no connection")
+	}
+	return conn, nil
+}
+
+// GoogleModelName is the setup message's model resource name: models/NAME
+// on the Gemini API, the project-scoped publisher model on Vertex.
+func (c *Client) GoogleModelName(model string) string {
+	if c.vertex != nil {
+		return "projects/" + c.vertex.Project + "/locations/" + c.vertex.Location + "/publishers/google/models/" + model
+	}
+	return "models/" + model
+}
+
+// VertexLocation is the Vertex location, or empty on the Gemini API.
+func (c *Client) VertexLocation() string {
+	if c.vertex == nil {
+		return ""
+	}
+	return c.vertex.Location
+}
+
+// Scope identifies the destination and credential without revealing it: a
+// hash of the endpoint and API key, or of the endpoint, project and
+// location on Vertex, whose tokens rotate.
+func (c *Client) Scope() string {
+	parts := []string{c.config.Endpoint, c.config.APIKey}
+	if c.vertex != nil {
+		parts = []string{c.config.Endpoint, c.vertex.Project, c.vertex.Location}
+	}
+	b, _ := json.Marshal(parts)
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 // supportedModel reports the Live models whose wire protocol Dashi speaks.

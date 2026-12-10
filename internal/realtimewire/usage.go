@@ -199,3 +199,7 @@ func googleDetails(m map[string]any, key string, d *modalities, bucket func(*llm
 	}
 	return nil
 }
+
+// GoogleUsage reads one Gemini Live usageMetadata object. It returns nil
+// without error when the object lacks the prompt or response totals.
+func GoogleUsage(m map[string]any) (*llm.Usage, error) { return googleUsage(m) }
