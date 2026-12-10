@@ -1,5 +1,6 @@
-// Package geminilive implements native Gemini Live audio conversations without
-// coupling the application to the optional batch Gemini SDK module.
+// Package geminilive implements native Gemini Live audio conversations
+// (Connect) and live speech recognition (Listen) without coupling the
+// application to the optional batch Gemini SDK module.
 package geminilive
 
 import (

@@ -1,0 +1,13 @@
+{"setupComplete":{"sessionId":"53aae5af-e853-45ea-8a7f-5d5930c6974a"}}
+{"voiceActivity":{"type":"ACTIVITY_START","audioOffset":"0.200s"}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello,"}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, Dashi."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, Dashi."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, Dashi."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, Dashi."}}}
+{"serverContent":{"interimInputTranscription":{"text":"Hello, Dashi."}}}
+{"serverContent":{"inputTranscription":{"text":"Hello, Dashi. Streaming works."}},"usageMetadata":{"promptTokenCount":86,"candidatesTokenCount":8,"totalTokenCount":94,"promptTokensDetails":[{"modality":"AUDIO","tokenCount":86}],"candidatesTokensDetails":[{"modality":"TEXT","tokenCount":8}]}}
+{"serverContent":{"generationComplete":true}}
+{"voiceActivity":{"type":"ACTIVITY_END","audioOffset":"3.412812500s"}}
