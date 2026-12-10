@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/deepnoodle-ai/dashi/internal/providerhttp"
 	"github.com/deepnoodle-ai/dashi/llm"
@@ -127,17 +129,27 @@ func transportFailure(ctx context.Context, status int, err error) error {
 	}
 }
 
-// googleErrorWire is Google's error envelope. Only the status name and retry
-// delay are kept; the message stays out of errors.
+// googleErrorWire is Google's error envelope. The status name, the
+// ErrorInfo reason, the retry delay, and a cleaned message are kept.
 type googleErrorWire struct {
 	Error struct {
 		Status  string `json:"status"`
+		Message string `json:"message"`
 		Details []struct {
 			Type       string `json:"@type"`
 			RetryDelay string `json:"retryDelay"`
+			Reason     string `json:"reason"`
 		} `json:"details"`
 	} `json:"error"`
 }
+
+// maxGoogleMessage bounds the part of Google's error message kept in an
+// error. maxGoogleMessageWord is the longest unbroken run kept; an API key
+// is 39 bytes.
+const (
+	maxGoogleMessage     = 200
+	maxGoogleMessageWord = 32
+)
 
 func httpFailure(response *http.Response, raw []byte) error {
 	truncated := len(raw) > maxTranscriptionError
@@ -148,12 +160,28 @@ func httpFailure(response *http.Response, raw []byte) error {
 	code := safeGoogleCode(envelope.Error.Status)
 	retryAfter, _ := providerhttp.NewError(response.StatusCode, "",
 		providerhttp.WithErrorHeader(response.Header)).RetryAfter()
+	var reason string
 	for _, detail := range envelope.Error.Details {
 		if strings.HasSuffix(detail.Type, "google.rpc.RetryInfo") && retryAfter == 0 {
 			if delay, err := time.ParseDuration(detail.RetryDelay); err == nil && delay > 0 {
 				retryAfter = delay
 			}
 		}
+		if strings.HasSuffix(detail.Type, "google.rpc.ErrorInfo") && reason == "" {
+			reason = safeGoogleCode(detail.Reason)
+		}
+	}
+	// The cause says what Google refused: HTTP 400 INVALID_ARGUMENT
+	// (REASON): message.
+	cause := fmt.Sprintf("HTTP %d", response.StatusCode)
+	if code != "" {
+		cause += " " + code
+	}
+	if reason != "" && reason != code {
+		cause += " (" + reason + ")"
+	}
+	if message := safeGoogleMessage(envelope.Error.Message); message != "" {
+		cause += ": " + message
 	}
 	category := speech.ErrorProvider
 	switch response.StatusCode {
@@ -172,7 +200,45 @@ func httpFailure(response *http.Response, raw []byte) error {
 		Retryable: !truncated &&
 			providerhttp.RetryableStatus(response.StatusCode, code),
 		RemoteOutcomeUnknown: response.StatusCode >= 500,
+		Cause:                errors.New(cause),
 	}
+}
+
+// safeGoogleMessage keeps the first line of Google's message, bounded, with
+// quoted values and long unbroken runs replaced by "…": Google quotes the
+// values it rejects, which can be request data such as base64 audio, and an
+// API key or base64 is one long run. Keys and audio never appear.
+func safeGoogleMessage(message string) string {
+	message, _, _ = strings.Cut(message, "\n")
+	var b strings.Builder
+	quoted := false
+	for _, r := range message {
+		switch {
+		case r == '"':
+			if !quoted {
+				b.WriteString(`"…"`)
+			}
+			quoted = !quoted
+		case quoted:
+		case unicode.IsPrint(r):
+			b.WriteRune(r)
+		}
+	}
+	fields := strings.Fields(b.String())
+	for i, field := range fields {
+		if len(field) > maxGoogleMessageWord {
+			fields[i] = "…"
+		}
+	}
+	cleaned := strings.Join(fields, " ")
+	if len(cleaned) > maxGoogleMessage {
+		cut := maxGoogleMessage
+		for cut > 0 && !utf8.RuneStart(cleaned[cut]) {
+			cut--
+		}
+		cleaned = cleaned[:cut] + "…"
+	}
+	return cleaned
 }
 
 // safeGoogleCode keeps a Google status name such as RESOURCE_EXHAUSTED.
@@ -322,7 +388,7 @@ func decodeTranscription(raw []byte, r *preparedGeminiTranscription) (speech.Tra
 				})
 			}
 		} else {
-			result.Segments = groupWords(words, noSpaceLanguage(result.Language))
+			result.Segments = groupWords(words, noSpaceWords(result.Language, r.summary.Language, words))
 		}
 	}
 	if err := result.Validate(); err != nil {
@@ -357,6 +423,25 @@ func groupWords(words []timedWord, noSpace bool) []speech.Segment {
 		segments[len(segments)-1].Text = strings.Join(text, separator)
 	}
 	return segments
+}
+
+// noSpaceWords reports whether segment text joins words without spaces. It
+// uses the language Google reports, then the requested language (Transcribe 1
+// omits the reported language when the request names one, and 3.5 never
+// reports it), then the script most words are written in.
+func noSpaceWords(reported, requested string, words []timedWord) bool {
+	if language := cmp.Or(reported, requested); language != "" {
+		return noSpaceLanguage(language)
+	}
+	count := 0
+	for _, w := range words {
+		r, _ := utf8.DecodeRuneInString(w.text)
+		if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Thai,
+			unicode.Lao, unicode.Khmer, unicode.Myanmar) {
+			count++
+		}
+	}
+	return count*2 > len(words)
 }
 
 // noSpaceLanguage reports languages written without spaces between words,

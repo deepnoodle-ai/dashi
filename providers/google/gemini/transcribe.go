@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/deepnoodle-ai/dashi/content"
+	"github.com/deepnoodle-ai/dashi/internal/transcribelocation"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/model"
 	"github.com/deepnoodle-ai/dashi/money"
@@ -193,11 +194,11 @@ func transcriptionLocation(configured string) (string, error) {
 		}
 		value, source = os.Getenv(name), name
 	}
-	switch {
-	case value == "", value == "global", value == "us", strings.HasPrefix(value, "us-"):
+	if value == "" {
 		return "us", nil
-	case value == "eu", strings.HasPrefix(value, "europe-"):
-		return "eu", nil
+	}
+	if region, ok := transcribelocation.MultiRegion(value); ok {
+		return region, nil
 	}
 	return "", fmt.Errorf(
 		"gemini: Gemini Transcribe runs only in the us and eu locations; %s is %q",

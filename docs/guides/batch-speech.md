@@ -54,7 +54,8 @@ request. Do not automatically retry it.
 An explicit HTTP rejection carries `Status`, a bounded provider `Code`, a
 positive `RetryAfter` hint when sent, and advisory `Retryable`. OpenAI may use
 429 for both temporary throttling and `insufficient_quota`; the latter has
-`Retryable=false`. Error strings omit the provider response body.
+`Retryable=false`. Error strings omit the provider response body; Gemini's
+add a cleaned message (see below).
 
 Transcription accepts inline MP3 or WAV up to 25,000,000 file bytes. Dashi
 identifies the bytes, checks any declared MIME type, and makes an upload
@@ -96,7 +97,9 @@ for _, s := range result.Segments { fmt.Println(s.Start, s.Speaker, s.Text) }
 - **Timing.** `TimestampWord` gives one segment per word. `TimestampSegment`,
   or `Diarization` alone, gives one segment per stretch of speech: Dashi
   starts a new one at each speaker change and at each pause of 500 ms or more.
-  Both ask Google for word timestamps. With neither, there are no segments.
+  Japanese, Chinese, Thai, and similar languages join words without spaces;
+  Dashi uses the language Google reports, then `Language`, then the words'
+  script. Both ask Google for word timestamps. With neither, there are no segments.
 - **Speakers.** Labels such as `spk:0` are local to one result. Google
   diarizes up to 8 speakers in recordings under 15 minutes; word timestamps
   work up to 8 hours.
@@ -112,7 +115,11 @@ for _, s := range result.Segments { fmt.Println(s.Start, s.Speaker, s.Text) }
 - **Vertex location.** Gemini Transcribe runs only in the `us` and `eu`
   multi-regions. `Location` (or `GOOGLE_CLOUD_LOCATION`) of `global` or a
   `us-*` region becomes `us`, a `europe-*` region becomes `eu`, and other
-  values fail at construction.
+  values fail at construction. `geminilive.Client.Listen` maps locations
+  the same way.
+- **Errors.** A rejection's text names Google's status, its reason, and its
+  message with quoted values removed, such as `HTTP 400 INVALID_ARGUMENT:
+  Transcription mode SMART is incompatible with word timestamps.`
 - **Spend.** `result.Usage` holds Google's token counts. On the Gemini API,
   `result.Cost` is a list-price estimate: $1.25 per million input tokens and
   $7.50 per million output tokens for `gemini-transcribe-1` (about $0.19 an

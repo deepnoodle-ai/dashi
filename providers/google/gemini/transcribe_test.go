@@ -214,6 +214,41 @@ func TestTranscribeSegments(t *testing.T) {
 			t.Fatalf("cost = %+v", result.Cost)
 		}
 	})
+	t.Run("requested language", func(t *testing.T) {
+		// Transcribe 1 omits the language when the request names one; 3.5
+		// never reports it. Segment text still joins Japanese words.
+		for _, model := range []string{transcribeModel, legacyTranscribeModel} {
+			server := newTranscribeServer(t, 200, "")
+			server.fixture = []byte(japaneseWords)
+			result, err := transcribe(t, newDefaultTranscription(t, server), speech.TranscribeInput{
+				Model: model, Language: "ja", Granularity: speech.TimestampSegment,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(result.Segments) != 1 || result.Segments[0].Text != "こんにちは世界" {
+				t.Fatalf("%s segments = %+v", model, result.Segments)
+			}
+		}
+	})
+	t.Run("no language", func(t *testing.T) {
+		// With no language at all, the words' script decides.
+		server := newTranscribeServer(t, 200, "")
+		server.fixture = []byte(japaneseWords)
+		result, err := transcribe(t, newDefaultTranscription(t, server), speech.TranscribeInput{
+			Model: legacyTranscribeModel, Granularity: speech.TimestampSegment,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Segments) != 1 || result.Segments[0].Text != "こんにちは世界" {
+			t.Fatalf("segments = %+v", result.Segments)
+		}
+		latin := []timedWord{{text: "Hello"}, {text: "世界"}, {text: "again"}}
+		if noSpaceWords("", "", latin) || !noSpaceWords("", "th", latin) || noSpaceWords("en", "ja", latin) {
+			t.Fatal("noSpaceWords ignored the reported or requested language")
+		}
+	})
 	t.Run("no spaces", func(t *testing.T) {
 		words := []timedWord{
 			{text: "こんにちは", end: time.Second, partStart: true},
@@ -224,6 +259,12 @@ func TestTranscribeSegments(t *testing.T) {
 		}
 	})
 }
+
+// japaneseWords is a response with word timing and no languageCode.
+const japaneseWords = `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"audioTranscription":{` +
+	`"text":"こんにちは世界","words":[` +
+	`{"word":"こんにちは","startOffset":"0.1s","endOffset":"0.9s"},` +
+	`{"word":"世界","startOffset":"0.9s","endOffset":"1.4s"}]}}]}}]}`
 
 func TestTranscribePlain(t *testing.T) {
 	server := newTranscribeServer(t, 200, "plain.json")
@@ -421,16 +462,35 @@ func TestSendTranscriptionErrors(t *testing.T) {
 		_, err := transcribe(t, newDefaultTranscription(t, server), speech.TranscribeInput{})
 		failure, ok := errors.AsType[*speech.Error](err)
 		if !ok || failure.Category != speech.ErrorInvalidRequest || failure.Code != "INVALID_ARGUMENT" ||
-			failure.Retryable || failure.RemoteOutcomeUnknown || strings.Contains(err.Error(), "SMART") {
+			failure.Retryable || failure.RemoteOutcomeUnknown {
 			t.Fatalf("err = %#v", err)
+		}
+		want := "speech: invalid_request: HTTP 400 INVALID_ARGUMENT: " +
+			"Transcription mode SMART is incompatible with word timestamps."
+		if err.Error() != want {
+			t.Fatalf("err = %q\nwant %q", err, want)
+		}
+	})
+	t.Run("quoted values removed", func(t *testing.T) {
+		server := newTranscribeServer(t, 400, "")
+		audio := strings.Repeat("UklGRiQAAABXQVZF", 8)
+		server.fixture = []byte(`{"error":{"code":400,"status":"INVALID_ARGUMENT","message":` +
+			`"Invalid value at 'contents[0].parts[0].inline_data.data' (TYPE_BYTES), ` +
+			`Base64 decoding failed for \"` + audio + `\" key AIzaSyA0123456789abcdefghijklmnopqrstu\nsecond line"}}`)
+		_, err := transcribe(t, newDefaultTranscription(t, server), speech.TranscribeInput{})
+		text := err.Error()
+		if strings.Contains(text, "UklGR") || strings.Contains(text, "AIza") ||
+			strings.Contains(text, "second line") || !strings.Contains(text, "Base64 decoding failed") {
+			t.Fatalf("err = %q", text)
 		}
 	})
 	t.Run("permission", func(t *testing.T) {
 		server := newTranscribeServer(t, 403, "error-permission-denied.json")
 		_, err := transcribe(t, newDefaultTranscription(t, server), speech.TranscribeInput{})
 		failure, ok := errors.AsType[*speech.Error](err)
-		if !ok || failure.Category != speech.ErrorAuthentication || failure.Code != "PERMISSION_DENIED" {
-			t.Fatalf("err = %#v", err)
+		if !ok || failure.Category != speech.ErrorAuthentication || failure.Code != "PERMISSION_DENIED" ||
+			!strings.Contains(err.Error(), "HTTP 403 PERMISSION_DENIED (ACCESS_DENIED): Permission denied") {
+			t.Fatalf("err = %v", err)
 		}
 	})
 	t.Run("rate limited", func(t *testing.T) {
