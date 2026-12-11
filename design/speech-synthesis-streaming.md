@@ -10,16 +10,14 @@
 
 A voice agent speaks its reply while the model is still writing it. Today
 `speech.Synthesizer` takes complete text, so the first sound waits for the
-whole reply, then for the whole synthesis. Providers now take text a few
-words at a time and return audio in about 100 ms (ElevenLabs Flash and v4
-Turbo, Cartesia Sonic). The agent also needs to stop talking the moment the
-user does, and drop audio it has not played.
+whole reply and its whole synthesis. Providers now take text a few words at a
+time and return audio in about 100 ms (ElevenLabs Flash and v4 Turbo,
+Cartesia Sonic). The agent must also stop talking the moment the user does.
 
 The [media and speech proposal](media-and-speech-proposal.md) plans this as
-the **Stream** shape: text in, audio chunks out. `realtime` does not fit. A
-live model session speaks words it generates itself, with tools and history.
-Synthesis must speak the given text exactly, from any model, with none of
-that.
+the **Stream** shape: text in, audio chunks out. `realtime` does not fit: a
+live model session speaks its own words, while synthesis must speak the given
+text exactly, from any model.
 
 ## Proposal
 
@@ -73,82 +71,67 @@ type SpeakUsage struct {
 }
 ```
 
-The name reuses `SynthesisCapabilities.IncrementalText`, the flag adapters
-already report. `Speaker` would pair with `Listener` but is taken:
-`Segment.Speaker` means the person talking.
+The name reuses the `SynthesisCapabilities.IncrementalText` flag.
 
 Rules every `IncrementalSynthesizer` keeps:
 
 - **Text passes through.** `Send` takes a fragment as the model wrote it,
   mid-word included: 1 to `MaxSpeakTextBytes` (16 KiB) of valid UTF-8. The
-  adapter does no sentence splitting; the provider buffers until it has
-  enough text to sound natural (ElevenLabs: `chunk_length_schedule`, default
-  120 characters before the first audio; Cartesia: `max_buffer_delay_ms`,
-  default 3 s). `Send` refuses other text with `ErrorInvalidRequest` and the
-  session goes on. `Send` is not called concurrently with itself; `Send`
-  and `Receive` may run on different goroutines.
-- **Flush** says "speak what you have now", without ending the session: at
-  the end of a sentence, before a tool call, or when the model pauses. It
-  maps to ElevenLabs `flush: true` and Cartesia `flush: true`. Where the
-  provider has no flush (Google `StreamingSynthesize` speaks as text arrives),
-  it is a no-op, not an error.
+  adapter does no sentence splitting; the provider buffers until the text
+  sounds natural. `Send` refuses other text with `ErrorInvalidRequest` and
+  the session goes on.
+- **Goroutines.** `Send`, `Flush` and `Finish` are called from one goroutine
+  at a time. `Interrupt`, `Receive` and `Close` are safe from any goroutine,
+  during `Send` included.
+- **Flush** says "speak what you have now" without ending the session, as
+  before a tool call. It maps to each provider's `flush: true`.
 - **Audio in order.** Audio events arrive in text order, in `Info().Format`.
-  Word timings (`Speaker` empty), when asked for, follow the audio they
-  describe. Their `Start` and `End` are positions in the audio this session
-  has delivered, so a player maps them to its playback clock. Adapters convert:
-  ElevenLabs gives per-character times per chunk; Cartesia gives words in
-  seconds.
+  Word timings, when asked for, follow the audio they describe; their
+  `Start` and `End` are positions in the audio this session has delivered.
 - **Interrupt.** `Interrupt` drops the text the provider has not spoken and
-  the audio not yet read. `Receive` then returns one `interrupted` event, and
-  no audio for text sent before `Interrupt` follows it. A player clears its
-  queue on `interrupted`, whichever goroutine read the stale chunks. The
-  session stays open for the next reply. ElevenLabs uses its multi-context
-  socket (`close_context`, then a new `context_id`), Cartesia `cancel: true`
-  and a new `context_id`. Both keep the connection, so the next reply keeps
-  the low first-audio latency. Late chunks for the old context are dropped
-  by context ID.
+  the audio not yet read. `Receive` then returns one `interrupted` event, even
+  when nothing was queued, and no audio for text sent before `Interrupt`
+  follows it. A player clears its queue on `interrupted`. The session stays
+  open: the adapter cancels the provider context and starts a new
+  `context_id` on the same connection, so the next reply keeps the low
+  first-audio latency. Late chunks for the old context are dropped.
 - **Finish.** `Finish` says no more text comes. The session speaks the rest,
   then sends one `usage` event, then `done`. After `done`, `Receive` returns
-  `io.EOF`.
+  `io.EOF`. `Interrupt` after `Finish` but before `done` drops the rest:
+  `interrupted`, `usage`, `done`.
+- **Late calls never fail the caller.** After `Finish`, `Flush` and `Finish`
+  are no-ops; after `done` or `Close`, so is `Interrupt`. Only `Send` errs,
+  since its text will not be spoken: `ErrorInvalidRequest`, or the
+  `ErrorTransport` that ended the session.
 - **Bounded receiving.** The session queues at most 2 s of audio. When the
   queue is full it stops reading the socket, so a slow consumer slows the
-  provider rather than growing memory. Adapters keep an idle session open
-  (ElevenLabs closes after 20 s without text; the adapter sends its
-  keep-alive) so an agent waiting on the user does not lose its connection.
+  provider rather than growing memory. Adapters send keep-alives so an idle
+  session stays open while the agent waits on the user.
 - **Errors, cancellation, no reconnect, capabilities** are as `Listener`:
   `*speech.Error`; validation before dialing; a dropped socket ends the
   session; ending `ctx` closes it; `Close` is safe at any time and more than
-  once. An adapter reports `SynthesisCapabilities.IncrementalText:
-  SupportSupported` with evidence for the models it streams. `Streaming`
-  alone already means "audio streams out of complete text" (OpenAI
-  `gpt-4o-mini-tts`), which stays on `Synthesizer`.
+  once. An adapter reports `SynthesisCapabilities.IncrementalText` for the
+  models it streams; `Streaming` alone (audio out of complete text) stays on
+  `Synthesizer`.
 
-Rejected: a method on `Synthesizer`, a prepare step, and reusing
-`realtime.Session`, for the reasons `Listener` gives. Rejected: an
-`iter.Seq2` of events. `Receive` matches `ListenSession`, and the loop runs
-beside `Send` on its own goroutine, where an iterator adds nothing.
+Rejected, as for `Listener`: a method on `Synthesizer`, a prepare step,
+reusing `realtime.Session`, and an `iter.Seq2` of events.
 
 ### Audio format
 
-`Format` is raw frames only: `pcm_s16le` at the rates the provider serves,
-mono, and μ-law at 8 kHz for telephony. The zero value takes the adapter's
-default (PCM16 mono 24 kHz for ElevenLabs and Cartesia), reported in
-`Info().Format`; a zero-value `SpeakInput{Model: m}` works. A format the
-provider cannot produce is refused before dialing; Dashi does not resample.
+`Format` is raw mono frames only: `pcm_s16le` at the provider's rates, and
+μ-law at 8 kHz for telephony. The zero value takes the adapter's default
+(PCM16 24 kHz), reported in `Info().Format`. A format the provider cannot
+produce is refused before dialing; Dashi does not resample.
 
 ### Usage and cost
 
-Streaming providers bill characters of text, not tokens, and their sockets
-report no usage. The session therefore measures: `TextRunes` counts every
-rune `Send` accepted, including text later dropped by `Interrupt` (the
-provider may have started on it, so this errs toward overstating cost).
-`AudioSeconds` is what was delivered. `Provider` is set only by a provider
-that reports token usage.
-
+Streaming providers bill characters and their sockets report no usage, so
+the session measures. `TextRunes` counts every rune `Send` accepted,
+including text `Interrupt` later dropped (erring toward overstating cost).
 `llm.Pricing` has no per-character rate, and a speech session is not a model
-call in a Turn, so this proposal adds no `Cost` and nothing reaches `Spend`
-or `MaxCost` on its own. An application prices `TextRunes` itself and checks
-its own budget. See open question 2.
+call in a Turn, so nothing reaches `Spend` or `MaxCost`; an application
+prices `TextRunes` itself. See open question 2.
 
 ### Pairing with a Turn
 
@@ -157,58 +140,65 @@ No engine coupling: the root package does not know about speech. An example,
 `llm.DeltaText` delta's text, calls `Flush` when a `model_call_finished`
 step arrives (so text before a tool call is spoken while the tool runs), and
 `Finish` when the final `RunResult` arrives. With a `Listener` beside it,
-`ListenEventSpeechStarted` calls `Interrupt` and steers the turn. Deltas are
-previews: text already spoken cannot be unsaid if the model call later
-fails, which the example handles by speaking an apology, not by replay.
+`ListenEventSpeechStarted` calls `Interrupt` and steers the turn. Deltas of
+the cancelled model call can still arrive before the steer takes effect, so
+the example drops deltas with that `Event.ModelCallID` until the next
+`model_call_started` step. Text already spoken cannot be unsaid if a model
+call later fails; the example speaks an apology rather than replay.
 
 ### First adapter: `providers/elevenlabs/speech`
 
-ElevenLabs' `/v1/text-to-speech/{voice_id}/multi-stream-input` socket, even
-for one voice, because only the multi-context socket can interrupt without
-reconnecting. It uses the `realtime.DialFunc` seam for fake-wire tests, as
-the OpenAI `Listener` does, and the `coder/websocket` dependency Dashi
-already has, with no vendor SDK. Text-to-dialogue (several voices in one
-stream) is out of scope. A Cartesia adapter follows to prove the interface
-is not ElevenLabs-shaped; its `context_id`, `continue`, `flush`, `cancel`
-and `chunk`/`timestamps`/`done` events map onto the rules above unchanged.
+ElevenLabs' `multi-stream-input` socket, even for one voice, because only
+it can interrupt without reconnecting. It uses the `realtime.DialFunc` seam
+for fake-wire tests, as the OpenAI `Listener` does, and the existing
+`coder/websocket` dependency, with no vendor SDK. A Cartesia adapter follows
+to prove the interface is not ElevenLabs-shaped; its `context_id`, `flush`,
+`cancel` and `chunk`/`timestamps`/`done` events map onto the rules above.
 
 ### Not in scope
 
-Sentence splitting and endpointing (the voice-agent runtime's job, per the
-media proposal); playback and devices; compressed stream output (MP3, Opus);
-multi-voice dialogue; resampling; OpenAI and Gemini, which stream audio only
-from complete text or speak through a live model session.
+Sentence splitting and endpointing; playback; compressed output (MP3,
+Opus); multi-voice dialogue; resampling; OpenAI and Gemini, which stream
+audio only from complete text or through a live model session.
 
 ## Acceptance
 
-1. An `Example` test on a fake ElevenLabs socket sends three fragments,
-   flushes, receives audio and word timings, calls `Finish`, and receives
-   `usage` and `done`.
-2. `Interrupt` mid-reply: audio the fake sends for the old context after the
-   `interrupted` event never reaches `Receive`; the next reply's audio does.
-3. Refused before dialing: an unknown model, an unsupported `Format`,
-   `WordTimings` on a model without them, a bad language, a missing key.
-4. Empty, invalid UTF-8 and oversized `Send` text return
-   `ErrorInvalidRequest`, and the next valid fragment is sent.
-5. A dropped connection makes `Receive` return `ErrorTransport`, and the
-   next `Send` returns it. `Close` twice is fine.
-6. An opt-in live probe streams model-like deltas, records fixtures, and
-   reports time to first audio. It gates release, not merge.
+All on a fake ElevenLabs socket unless noted.
+
+1. An `Example` sends three fragments, flushes, receives audio and word
+   timings, calls `Finish`, and receives `usage` and `done`.
+2. `Interrupt` mid-reply: old-context audio after `interrupted` never
+   reaches `Receive`; the next reply's audio does. `Interrupt` with nothing
+   queued still yields `interrupted`.
+3. `Interrupt` from one goroutine while another calls `Send` (race
+   detector on): no audio for pre-`Interrupt` text follows `interrupted`,
+   and post-`Interrupt` audio arrives in text order.
+4. With `Receive` not called, the adapter stops reading the socket once 2 s
+   of audio is queued, and resumes when `Receive` drains it.
+5. Refused before dialing: unknown model, unsupported `Format`, unsupported
+   `WordTimings`, bad language, missing key. Bad `Send` text returns
+   `ErrorInvalidRequest` and the next fragment is sent.
+6. A dropped connection makes `Receive` and the next `Send` return
+   `ErrorTransport`; late calls follow the rule above; `Close` twice is fine.
+7. The voice-agent example speaks no delta of an interrupted model call.
+8. An opt-in live probe records fixtures and reports time to first audio.
+   It gates release, not merge.
 
 ## Open questions
 
-1. **Interface name.** Review needed: `IncrementalSynthesizer` passed the
-   naming check; `Speaker` (taken by `Segment.Speaker`), `Talker`,
-   `StreamSynthesizer` and `LiveSynthesizer` ("stream" and "live" already
-   mean other things) did not. Confirm, or pick a shorter name.
+1. **Names.** Decision needed: `IncrementalSynthesizer` passed the naming
+   check; `Speaker` (taken by `Segment.Speaker`), `StreamSynthesizer` and
+   `LiveSynthesizer` did not. Review noted that `Speak`, `SpeakInput` and
+   `SpeakSession` add a second word for synthesis; `Synthesize` would match
+   the batch side but its `SynthesizeInput` is taken. Keep `Speak…`, or pick
+   other method and type names.
 2. **Cost into Spend.** Decision needed: ship measure-only (recommended), or
    first add a per-character rate to `llm.Pricing` and a way for an
    application to charge speech cost against a Turn's `MaxCost`, as Decide's
    spend now counts.
-3. **Latency control.** Decision needed: keep provider buffering knobs
-   (`chunk_length_schedule`, `auto_mode`, `max_buffer_delay_ms`) in each
-   adapter's `Config` (recommended, defaults tuned for first audio), or add a
-   portable `SpeakInput` field.
+3. **Latency control.** Decision needed: keep provider buffering knobs in
+   each adapter's `Config` (recommended), or add a portable `SpeakInput`
+   field.
 4. **Flush acknowledgement.** Cartesia reports `flush_done`; ElevenLabs does
    not. Decision needed: whether players need a `flushed` event to know a
    sentence's audio is complete, or whether `WordTimings` and `done` suffice.
