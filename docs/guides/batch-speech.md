@@ -155,8 +155,11 @@ request, err := client.PrepareTranscription(ctx, speech.TranscribeInput{
   Transcription: `scribe_v3` and `scribe_v2`.
 - **Eleven v4.** ElevenLabs serves `eleven_v4` only through Text to Dialogue,
   so Dashi sends it there as a one-speaker dialogue; the input is the same as
-  for other models. `eleven_v4_turbo` is served only over a websocket and is
-  refused.
+  for other models, capped at 10,000 characters. ElevenLabs advises: "For
+  reliable generation, keep the total character count … at or below 2,000
+  characters per request. Longer requests can terminate early in streaming
+  responses or return a validation error." `eleven_v4_turbo` is served only
+  over a websocket and is refused.
 - **Refused, not ignored.** `Instructions` (v3 and v4 read audio tags such as
   `[whispers]` in `Text`); `Speed` other than 1.0 on v3 and v4; speed outside
   0.7–1.2; `Language` on `eleven_multilingual_v2`; and transcription
@@ -167,8 +170,8 @@ request, err := client.PrepareTranscription(ctx, speech.TranscribeInput{
   audio or video that Dashi recognizes or that has a declared MIME type, or
   16 kHz mono `pcm_s16le` with `Format`. The whole reply is held in memory:
   long PCM at high sample rates can reach several hundred MB per call
-  (about 640 MB for 100,000 characters of `eleven_v4` at 48 kHz), so prefer
-  MP3 or split long texts.
+  (about 380 MB for 40,000 characters of `eleven_flash_v2_5` at 48 kHz), so
+  prefer MP3 or split long texts.
 - **Timing.** `Granularity` and `Diarization` work as for Gemini: one segment
   per word, or segments split at each speaker change and each pause of 500 ms
   or more. Speakers are labeled `speaker_0`, `speaker_1`, and so on.

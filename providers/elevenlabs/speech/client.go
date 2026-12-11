@@ -96,7 +96,10 @@ var synthesisModels = map[string]synthesisModel{
 	// eleven_turbo_v2_5 is deprecated in favor of eleven_flash_v2_5.
 	"eleven_turbo_v2_5": {TextToSpeechAPI, 40_000, true, true},
 	"eleven_v3":         {TextToSpeechAPI, 5_000, false, true},
-	"eleven_v4":         {TextToDialogueAPI, 100_000, false, true},
+	// ElevenLabs' models page lists 100,000 characters for eleven_v4, but its
+	// pricing page (elevenlabs.io/pricing/api, "Maximum request size") and its
+	// Go SDK README both say 10,000; Dashi uses the smaller figure.
+	"eleven_v4": {TextToDialogueAPI, 10_000, false, true},
 }
 
 var transcribeModels = []string{"scribe_v3", "scribe_v2"}
@@ -711,13 +714,24 @@ func httpFailure(response *http.Response, raw []byte) error {
 	var detail struct {
 		Code   string `json:"code"`
 		Status string `json:"status"`
+		Param  string `json:"param"`
+	}
+	// A 422 from request validation lists the rejected fields by location.
+	var fields []struct {
+		Loc []any `json:"loc"`
 	}
 	if !truncated && json.Unmarshal(raw, &envelope) == nil {
-		_ = json.Unmarshal(envelope.Detail, &detail)
+		if json.Unmarshal(envelope.Detail, &detail) != nil {
+			_ = json.Unmarshal(envelope.Detail, &fields)
+		}
 	}
 	code := safeProviderCode(detail.Code)
 	if code == "" {
 		code = safeProviderCode(detail.Status)
+	}
+	param := safeProviderCode(detail.Param)
+	if param == "" && len(fields) > 0 {
+		param = fieldLocation(fields[0].Loc)
 	}
 	retryAfter, _ := providerhttp.NewError(response.StatusCode, "",
 		providerhttp.WithErrorHeader(response.Header)).RetryAfter()
@@ -732,8 +746,19 @@ func httpFailure(response *http.Response, raw []byte) error {
 		category = speech.ErrorInvalidRequest
 	case http.StatusUnauthorized, http.StatusForbidden:
 		category = speech.ErrorAuthentication
-	case http.StatusTooManyRequests:
+	case http.StatusPaymentRequired, http.StatusTooManyRequests:
+		// 402 is insufficient_credits: quota exhaustion, as for OpenAI's 429.
 		category = speech.ErrorRateLimited
+	}
+	// The cause says what ElevenLabs refused: HTTP 400 code (param name).
+	// It holds only codes and field names, never request data or the
+	// provider's free-form message.
+	cause := fmt.Sprintf("HTTP %d", response.StatusCode)
+	if code != "" {
+		cause += " " + code
+	}
+	if param != "" {
+		cause += " (param " + param + ")"
 	}
 	return &speech.Error{
 		Category:             category,
@@ -742,7 +767,33 @@ func httpFailure(response *http.Response, raw []byte) error {
 		RetryAfter:           retryAfter,
 		Retryable:            retryable,
 		RemoteOutcomeUnknown: response.StatusCode >= 500,
+		Cause:                errors.New(cause),
 	}
+}
+
+// fieldLocation joins a validation error's location, such as
+// ["body", "model_id"], into "model_id", dropping the leading "body" and
+// any part that is not a plain field name or index.
+func fieldLocation(loc []any) string {
+	var parts []string
+	for i, part := range loc {
+		switch v := part.(type) {
+		case string:
+			if i == 0 && v == "body" {
+				continue
+			}
+			name := safeProviderCode(v)
+			if name == "" {
+				return strings.Join(parts, ".")
+			}
+			parts = append(parts, name)
+		case float64:
+			parts = append(parts, strconv.Itoa(int(v)))
+		default:
+			return strings.Join(parts, ".")
+		}
+	}
+	return strings.Join(parts, ".")
 }
 
 func safeProviderCode(code string) string {

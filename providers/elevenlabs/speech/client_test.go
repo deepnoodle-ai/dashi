@@ -536,7 +536,7 @@ func TestSendTranscriptionFailureClasses(t *testing.T) {
 			speech.ErrorRateLimited, "daily_generation_limit_reached", false, false},
 		{"credits", 402, "application/json",
 			`{"detail":{"code":"insufficient_credits"}}`, nil,
-			speech.ErrorProvider, "insufficient_credits", false, false},
+			speech.ErrorRateLimited, "insufficient_credits", false, false},
 		{"server error", 503, "application/json",
 			`{"detail":{"code":"maintenance"}}`, nil,
 			speech.ErrorProvider, "maintenance", true, true},
@@ -564,6 +564,31 @@ func TestSendTranscriptionFailureClasses(t *testing.T) {
 				speechErr.RemoteOutcomeUnknown != tc.outcomeUnknown ||
 				strings.Contains(err.Error(), "private") {
 				t.Fatalf("err=%v calls=%d detail=%+v", err, calls, speechErr)
+			}
+		})
+	}
+}
+
+func TestRejectionsSayWhatWentWrong(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, want string
+	}{
+		{"too long", `{"detail":{"code":"text_too_long","param":"text","message":"secret text"}}`,
+			"speech: invalid_request: HTTP 400 text_too_long (param text)"},
+		{"bad voice", `{"detail":{"code":"invalid_voice_id","param":"voice_id"}}`,
+			"speech: invalid_request: HTTP 400 invalid_voice_id (param voice_id)"},
+		{"validation", `{"detail":[{"loc":["body","inputs",0,"text"],"msg":"secret text"}]}`,
+			"speech: invalid_request: HTTP 400 (param inputs.0.text)"},
+		{"unsafe param", `{"detail":{"code":"bad","param":"secret text"}}`,
+			"speech: invalid_request: HTTP 400 bad"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := testClient(t, func(*http.Request) (*http.Response, error) {
+				return response(400, "application/json", strings.NewReader(tc.body)), nil
+			})
+			_, err := send(t, c, audioInput(fixtureMP3, "audio/mpeg"))
+			if err == nil || err.Error() != tc.want {
+				t.Fatalf("err = %v, want %q", err, tc.want)
 			}
 		})
 	}
@@ -686,10 +711,10 @@ func TestSynthesisCapFitsLargestLegalOutput(t *testing.T) {
 		format *content.AudioFormat
 		want   int64
 	}{
-		// 100,000 characters at 10 per second is 10,000 s of audio.
-		{"eleven_v4", nil, 10_000*16_000 + synthesisMarginBytes},
+		// 10,000 characters at 10 per second is 1,000 s of audio.
+		{"eleven_v4", nil, 1_000*16_000 + synthesisMarginBytes},
 		{"eleven_v4", &content.AudioFormat{Encoding: "pcm_s16le", SampleRateHz: 48000, Channels: 1},
-			10_000*96_000 + synthesisMarginBytes},
+			1_000*96_000 + synthesisMarginBytes},
 		{"eleven_flash_v2_5", &content.AudioFormat{Encoding: "pcm_s16le", SampleRateHz: 16000, Channels: 1},
 			4_000*32_000 + synthesisMarginBytes},
 		{"eleven_v3", nil, 500*16_000 + synthesisMarginBytes},
