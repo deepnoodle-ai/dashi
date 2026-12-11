@@ -118,9 +118,12 @@ batch transcription and synthesis for two named OpenAI models.
 Streaming, other providers, and paid live qualification remain open. **Size:** M.
 **Difficulty:** Medium. **Reference:** [media and speech proposal](media-and-speech-proposal.md)
 and [batch guide](../docs/guides/batch-speech.md). **Next:** Run the opt-in
-live probes, then design streaming and qualify additional providers.
+live probes and qualify additional providers; streaming synthesis is
+proposed in [its design](speech-synthesis-streaming.md).
 
 **Packet:** [source research](roadmap-research/08-speech-transport-research.md) · [PRD](roadmap-research/08-speech-transport-prd.md).
+
+**Streaming:** [recognition](speech-streaming.md) (implemented) · [synthesis](speech-synthesis-streaming.md) (proposed).
 
 ### 9. Nullable typed-tool arguments
 
