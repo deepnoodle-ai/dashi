@@ -95,9 +95,9 @@ func TestPricingEstimate(t *testing.T) {
 		{"unpriced seconds", Pricing{Currency: "USD", UpdatedAt: "2026-12-11",
 			PerTextRune: rate("1")}, &Usage{ProviderAudioSeconds: 1}, ""},
 		{"tokens", sheet(), &Usage{TextRunes: 1,
-			Provider: &llm.Usage{InputTokens: 3}}, ""},
+			ProviderTokens: &llm.Usage{InputTokens: 3}}, ""},
 		{"empty tokens", sheet(), &Usage{TextRunes: 1000,
-			Provider: &llm.Usage{}}, "0.08"},
+			ProviderTokens: &llm.Usage{}}, "0.08"},
 		{"invalid sheet", Pricing{Currency: "USD", PerTextRune: rate("1")},
 			&Usage{TextRunes: 1}, ""},
 		{"negative runes", sheet(), &Usage{TextRunes: -1}, ""},
@@ -129,10 +129,10 @@ func TestUsageClone(t *testing.T) {
 	if nilUsage.Clone() != nil {
 		t.Fatal("nil clone")
 	}
-	u := &Usage{TextRunes: 1, Provider: &llm.Usage{InputTokens: 2}}
+	u := &Usage{TextRunes: 1, ProviderTokens: &llm.Usage{InputTokens: 2}}
 	c := u.Clone()
-	c.Provider.InputTokens = 9
-	if u.Provider.InputTokens != 2 {
+	c.ProviderTokens.InputTokens = 9
+	if u.ProviderTokens.InputTokens != 2 {
 		t.Fatal("clone shares token usage")
 	}
 }

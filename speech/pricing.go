@@ -17,8 +17,10 @@ import (
 
 // Usage measures one speech call in the units speech APIs bill by: text
 // length, audio duration, and tokens. A nil *Usage means nothing was
-// measured. A zero count means the call used none of that unit or the
-// adapter could not measure it; each adapter documents which units it fills.
+// measured. A zero count means the call used none of that unit: an adapter
+// that cannot measure the unit a model is billed by leaves Usage nil, or
+// leaves Cost nil, so an unknown amount is never priced as free. Each
+// adapter documents which units it fills.
 type Usage struct {
 	// TextRunes is the text sent for synthesis in Unicode code points,
 	// counted by Dashi as SynthesisSummary.TextRunes counts it. Providers
@@ -28,9 +30,9 @@ type Usage struct {
 	// ProviderAudioSeconds is the audio duration the provider reported, for
 	// models priced by duration.
 	ProviderAudioSeconds float64 `json:"provider_audio_seconds,omitempty"`
-	// Provider is the token usage the provider reported, or nil when it
+	// ProviderTokens is the token usage the provider reported, or nil when it
 	// reported none.
-	Provider *llm.Usage `json:"provider,omitempty"`
+	ProviderTokens *llm.Usage `json:"provider_tokens,omitempty"`
 }
 
 // maxAudioSeconds bounds a reported duration (about 115 days) so a cost
@@ -46,8 +48,8 @@ func (u Usage) Validate() error {
 		u.ProviderAudioSeconds > maxAudioSeconds {
 		return errors.New("speech: usage audio seconds out of range")
 	}
-	if u.Provider != nil {
-		return u.Provider.Validate()
+	if u.ProviderTokens != nil {
+		return u.ProviderTokens.Validate()
 	}
 	return nil
 }
@@ -58,8 +60,8 @@ func (u *Usage) Clone() *Usage {
 		return nil
 	}
 	cp := *u
-	if u.Provider != nil {
-		cp.Provider = u.Provider.Clone()
+	if u.ProviderTokens != nil {
+		cp.ProviderTokens = u.ProviderTokens.Clone()
 	}
 	return &cp
 }
@@ -67,7 +69,7 @@ func (u *Usage) Clone() *Usage {
 // Pricing is one price sheet for speech billed by text length or audio
 // duration rather than tokens. Its caller qualifies the model, endpoint, and
 // options (such as a vocabulary surcharge) to which it applies. Token-billed
-// speech uses llm.Pricing on Usage.Provider instead.
+// speech uses llm.Pricing on Usage.ProviderTokens instead.
 //
 // A nil rate means unknown, never free; a zero rate means free.
 type Pricing struct {
@@ -152,8 +154,8 @@ func (p Pricing) Estimate(u *Usage) (llm.Cost, bool) {
 	if u == nil || p.Validate() != nil || u.Validate() != nil {
 		return llm.Cost{}, false
 	}
-	if u.Provider != nil &&
-		(u.Provider.TotalInputTokens() > 0 || u.Provider.OutputTokens > 0) {
+	if u.ProviderTokens != nil &&
+		(u.ProviderTokens.TotalInputTokens() > 0 || u.ProviderTokens.OutputTokens > 0) {
 		return llm.Cost{}, false
 	}
 	total := new(big.Rat)

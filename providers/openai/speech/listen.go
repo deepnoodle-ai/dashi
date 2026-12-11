@@ -549,7 +549,7 @@ func (s *listenSession) Receive(ctx context.Context) (speech.ListenEvent, error)
 			s.events = append(s.events,
 				speech.ListenEvent{Kind: speech.ListenEventUsage, Usage: &speech.ListenUsage{
 					AudioSeconds:         float64(sent) / listenBytesPerSecond,
-					Provider:             provider,
+					ProviderTokens:       provider,
 					ProviderAudioSeconds: seconds,
 				}},
 				speech.ListenEvent{Kind: speech.ListenEventDone})

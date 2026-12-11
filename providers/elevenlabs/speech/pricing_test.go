@@ -74,24 +74,14 @@ func TestSynthesisUsageAndCost(t *testing.T) {
 	}
 }
 
-func TestUnpricedSynthesisModelHasUsageButNoCost(t *testing.T) {
-	saved := synthesisPrices["eleven_v3"]
-	delete(synthesisPrices, "eleven_v3")
-	t.Cleanup(func() { synthesisPrices["eleven_v3"] = saved })
-	c := testClient(t, func(*http.Request) (*http.Response, error) {
-		return response(200, "audio/mpeg", bytes.NewReader(fixtureFrameMP3)), nil
-	})
-	request, err := c.PrepareSynthesis(t.Context(),
-		speech.SynthesizeInput{Model: "eleven_v3", Text: "hello"})
-	if err != nil {
-		t.Fatal(err)
+func TestUnpricedSynthesisModelHasNoCost(t *testing.T) {
+	usage := &speech.Usage{TextRunes: 5}
+	prices := map[string]speech.Pricing{"eleven_v4": synthesisPrices["eleven_v4"]}
+	if cost := synthesisCost(prices, "eleven_v3", usage); cost != nil {
+		t.Fatalf("unpriced model cost = %+v", cost)
 	}
-	result, err := c.SendSynthesis(t.Context(), request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.Usage == nil || result.Usage.TextRunes != 5 || result.Cost != nil {
-		t.Fatalf("usage %+v, cost %+v", result.Usage, result.Cost)
+	if cost := synthesisCost(prices, "eleven_v4", usage); cost == nil {
+		t.Fatal("priced model has no cost")
 	}
 }
 
@@ -108,6 +98,7 @@ func TestTranscriptionUsageAndCost(t *testing.T) {
 		{"keyterms", `{"text":"hi","audio_duration_secs":2.8}`, []string{"Dashi"}, 2.8, "0.000194444"},
 		{"one hour", `{"text":"hi","audio_duration_secs":3600}`, nil, 3600, "0.2"},
 		{"absent", `{"text":"hi"}`, nil, 0, ""},
+		{"zero", `{"text":"hi","audio_duration_secs":0}`, nil, 0, ""},
 		{"negative", `{"text":"hi","audio_duration_secs":-1}`, nil, 0, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

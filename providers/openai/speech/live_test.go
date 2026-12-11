@@ -164,7 +164,7 @@ func TestLiveListen(t *testing.T) {
 				}
 				return -1
 			}, strings.Join(finals, ""))
-			t.Logf("%d partials, finals %q, usage %+v provider %+v", partials, finals, usage, usage.Provider)
+			t.Logf("%d partials, finals %q, usage %+v provider %+v", partials, finals, usage, usage.ProviderTokens)
 			if !strings.HasPrefix(text, "hello") || !strings.HasSuffix(text, "streamingworks") {
 				t.Fatalf("finals %q miss the spoken words", finals)
 			}
@@ -175,9 +175,9 @@ func TestLiveListen(t *testing.T) {
 			// gpt-live-transcribe and gpt-transcribe report billed seconds;
 			// the others tokens.
 			seconds := !voiceDetection(name)
-			if seconds && (usage.Provider != nil || usage.ProviderAudioSeconds < want-1) ||
-				!seconds && (usage.Provider == nil || usage.ProviderAudioSeconds != 0) {
-				t.Fatalf("provider usage %+v, %v s", usage.Provider, usage.ProviderAudioSeconds)
+			if seconds && (usage.ProviderTokens != nil || usage.ProviderAudioSeconds < want-1) ||
+				!seconds && (usage.ProviderTokens == nil || usage.ProviderAudioSeconds != 0) {
+				t.Fatalf("provider usage %+v, %v s", usage.ProviderTokens, usage.ProviderAudioSeconds)
 			}
 			if os.Getenv("DASHI_LIVE_RECORD") == "1" {
 				var b bytes.Buffer
