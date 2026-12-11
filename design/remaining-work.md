@@ -121,6 +121,7 @@ and [batch guide](../docs/guides/batch-speech.md). **Next:** Run the opt-in
 live probes, then design streaming and qualify additional providers.
 
 **Packet:** [source research](roadmap-research/08-speech-transport-research.md) · [PRD](roadmap-research/08-speech-transport-prd.md).
+**Streaming:** [recognition](speech-streaming.md) (implemented) · [synthesis](speech-synthesis-streaming.md) (proposed).
 
 ### 9. Nullable typed-tool arguments
 
