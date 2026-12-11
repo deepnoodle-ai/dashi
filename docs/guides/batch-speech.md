@@ -165,7 +165,10 @@ request, err := client.PrepareTranscription(ctx, speech.TranscribeInput{
 - **Audio.** Synthesis returns MP3 at 44.1 kHz, or raw `audio/pcm` when
   `Format` asks for mono `pcm_s16le` at 8–48 kHz. Transcription takes inline
   audio or video that Dashi recognizes or that has a declared MIME type, or
-  16 kHz mono `pcm_s16le` with `Format`.
+  16 kHz mono `pcm_s16le` with `Format`. The whole reply is held in memory:
+  long PCM at high sample rates can reach several hundred MB per call
+  (about 640 MB for 100,000 characters of `eleven_v4` at 48 kHz), so prefer
+  MP3 or split long texts.
 - **Timing.** `Granularity` and `Diarization` work as for Gemini: one segment
   per word, or segments split at each speaker change and each pause of 500 ms
   or more. Speakers are labeled `speaker_0`, `speaker_1`, and so on.
