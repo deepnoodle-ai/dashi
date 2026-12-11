@@ -290,10 +290,10 @@ func TestListenReplaysRecordedSessions(t *testing.T) {
 			}
 			// gpt-live-transcribe and gpt-transcribe report billed seconds.
 			if !voiceDetection(name) {
-				if usage.Usage.Provider != nil || usage.Usage.ProviderAudioSeconds == 0 {
+				if usage.Usage.ProviderTokens != nil || usage.Usage.ProviderAudioSeconds == 0 {
 					t.Fatalf("provider usage %+v", usage.Usage)
 				}
-			} else if p := usage.Usage.Provider; p == nil || p.InputTokens == 0 ||
+			} else if p := usage.Usage.ProviderTokens; p == nil || p.InputTokens == 0 ||
 				p.ModalityTokens["audio"].InputTokens == 0 {
 				t.Fatalf("provider usage %+v", p)
 			}
@@ -533,7 +533,7 @@ func TestListenIgnoresCommitEmptyAfterFinish(t *testing.T) {
 	}
 	events := receiveAll(t, session)
 	if len(events) != 2 || events[0].Kind != speech.ListenEventUsage ||
-		events[0].Usage.Provider != nil {
+		events[0].Usage.ProviderTokens != nil {
 		t.Fatalf("events %+v", events)
 	}
 	if got := conn.types(); got[len(got)-2] != "input_audio_buffer.commit" {

@@ -122,7 +122,7 @@ for _, s := range result.Segments { fmt.Println(s.Start, s.Speaker, s.Text) }
 - **Errors.** A rejection's text names Google's status, its reason, and its
   message with quoted values removed, such as `HTTP 400 INVALID_ARGUMENT:
   Transcription mode SMART is incompatible with word timestamps.`
-- **Spend.** `result.Usage.Provider` holds Google's token counts. On the Gemini API,
+- **Spend.** `result.Usage.ProviderTokens` holds Google's token counts. On the Gemini API,
   `result.Cost` is a list-price estimate: $1.25 per million input tokens and
   $7.50 per million output tokens for `gemini-transcribe-1` (about $0.19 an
   hour of audio), $2 and $12 for `gemini-3.5-transcribe`. Vertex prices are

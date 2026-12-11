@@ -115,9 +115,9 @@ type ListenEvent struct {
 type ListenUsage struct {
 	// AudioSeconds is the audio sent, computed from bytes and Format.
 	AudioSeconds float64 `json:"audio_seconds"`
-	// Provider is the token usage the provider reported, or nil when it
+	// ProviderTokens is the token usage the provider reported, or nil when it
 	// reported none it could read.
-	Provider *llm.Usage `json:"provider,omitempty"`
+	ProviderTokens *llm.Usage `json:"provider_tokens,omitempty"`
 	// ProviderAudioSeconds is the audio the provider reported billing, for
 	// models priced by duration; zero when it reported tokens or nothing.
 	ProviderAudioSeconds float64 `json:"provider_audio_seconds,omitempty"`

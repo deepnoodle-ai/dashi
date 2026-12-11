@@ -1,6 +1,7 @@
 package speech
 
 import (
+	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/money"
 	"github.com/deepnoodle-ai/dashi/speech"
 )
@@ -27,11 +28,30 @@ var synthesisPrices = map[string]speech.Pricing{
 
 // scribeHourPrice is batch Scribe v3 and v2: $0.20 per hour of audio.
 // keytermHourPrice is the keyterm prompting add-on, charged per hour of
-// audio when Vocabulary is sent.
+// audio when Vocabulary is sent. The sources conflict on a minimum: the
+// pricing page bills keyterms per second with no minimum, while the SDK's
+// keyterms field doc says more than 100 keyterms carries a 20-second minimum
+// billable duration. Dashi follows the pricing page; recheck both when
+// updating this sheet.
 var (
 	scribeHourPrice  = money.MustParseAmount("0.20")
 	keytermHourPrice = money.MustParseAmount("0.05")
 )
+
+// synthesisCost prices usage for model from prices, or returns nil when the
+// table has no price for the model or cannot price the usage.
+func synthesisCost(prices map[string]speech.Pricing, model string,
+	usage *speech.Usage) *llm.Cost {
+	pricing, ok := prices[model]
+	if !ok {
+		return nil
+	}
+	cost, ok := pricing.Estimate(usage)
+	if !ok {
+		return nil
+	}
+	return &cost
+}
 
 func textPricing(perRune string) speech.Pricing {
 	rate := money.MustParseAmount(perRune)

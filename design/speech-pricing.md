@@ -15,7 +15,7 @@ place for its units and so no cost.
 
 - **`speech.Usage`** measures one call: `TextRunes` (input text in Unicode
   code points, counted by Dashi), `ProviderAudioSeconds` (duration the
-  provider reported), and `Provider` (reported tokens, `*llm.Usage`).
+  provider reported), and `ProviderTokens` (reported tokens, `*llm.Usage`).
   `Synthesis.Usage` and `Transcription.Usage` are `*speech.Usage`. The names
   follow `ListenUsage` and the planned streaming `SpeakUsage`: a `Provider`
   prefix marks a value the provider reported; others are measured by Dashi.
@@ -58,6 +58,6 @@ once per call, as Dashi rounds every final cost.
 - Counting speech cost in a Turn's `Spend` and `MaxCost`: decide spend's
   `SideModelCall` will carry the `llm.Cost`.
 - Token-and-unit mixed sheets; token-billed speech keeps `llm.Pricing` on
-  `Usage.Provider`.
+  `Usage.ProviderTokens`.
 - Plan credits, subscription discounts, and the streaming `SpeakUsage` (it
   can reuse `speech.Usage`, adding a Dashi-measured `AudioSeconds`).

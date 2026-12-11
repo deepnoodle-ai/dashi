@@ -130,15 +130,15 @@ func TestLiveListen(t *testing.T) {
 					return -1
 				}, strings.Join(finals, ""))
 				t.Logf("%d partials, %d speech starts, finals %q, usage %+v provider %+v",
-					partials, started, finals, usage, usage.Provider)
+					partials, started, finals, usage, usage.ProviderTokens)
 				if !strings.HasPrefix(text, "hello") || !strings.HasSuffix(text, "streamingworks") {
 					t.Fatalf("finals %q miss the spoken words", finals)
 				}
 				if want := float64(len(pcm)) / listenBytesPerSecond; usage == nil || usage.AudioSeconds != want {
 					t.Fatalf("usage %+v; want %v audio seconds", usage, want)
 				}
-				if d.vertex != nil && (usage.Provider == nil || usage.Provider.InputTokens == 0) {
-					t.Fatalf("vertex reported no usage: %+v", usage.Provider)
+				if d.vertex != nil && (usage.ProviderTokens == nil || usage.ProviderTokens.InputTokens == 0) {
+					t.Fatalf("vertex reported no usage: %+v", usage.ProviderTokens)
 				}
 				if os.Getenv("DASHI_LIVE_RECORD") == "1" {
 					var b bytes.Buffer

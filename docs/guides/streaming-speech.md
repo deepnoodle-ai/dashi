@@ -93,8 +93,8 @@ opens a new one and moves the audio to it at the next pause (at 9 min 40 s,
 or when Gemini warns it will close, even mid-utterance); no audio is sent
 twice, so no text repeats, and events stay in order.
 
-Vertex reports tokens with each final, summed into `usage.Provider`; the
-Gemini API reports none, so `Provider` is nil there. Price
+Vertex reports tokens with each final, summed into `usage.ProviderTokens`; the
+Gemini API reports none, so `ProviderTokens` is nil there. Price
 `usage.AudioSeconds` instead: on 2026-12-10 `gemini-transcribe-live-1`
 listed $0.0038 per minute of audio plus about $0.0026 per minute of text
 output (25 audio tokens per second at $2.50 per million; text at $15).
@@ -118,7 +118,7 @@ output (25 audio tokens per second at $2.50 per million; text at $15).
   transcribe a tail under 100 ms after the last cut.
 
 `usage.AudioSeconds` is the audio sent, computed from bytes and format.
-`usage.Provider` sums the token counts OpenAI reports per utterance for the
+`usage.ProviderTokens` sums the token counts OpenAI reports per utterance for the
 gpt-4o models, or is nil when OpenAI reported none it could read.
 `gpt-live-transcribe` and `gpt-transcribe` are priced by duration instead:
 `usage.ProviderAudioSeconds`

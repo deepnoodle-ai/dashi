@@ -15,6 +15,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   tokens; `speech.Pricing` prices runes and audio hours. `Synthesis` gains
   `Usage` and `Cost`; ElevenLabs results carry both.
 
+### Changed
+
+- **`speech` usage:** `Transcription.Usage` is now `*speech.Usage`, not
+  `*llm.Usage`; Gemini token counts moved to `Usage.ProviderTokens`.
+  `ListenUsage.Provider` is renamed `ProviderTokens` (`provider_tokens`).
+
 ## [0.31.0] - 2026-12-10
 
 ### Added
