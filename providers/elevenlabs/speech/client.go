@@ -5,6 +5,11 @@
 // Eleven v4 (eleven_v4) is served only by ElevenLabs' Text to Dialogue API.
 // The client sends it there as a one-speaker dialogue, so callers use the same
 // SynthesizeInput for every model; Synthesis.API says which API was used.
+//
+// The default HTTP timeout is one hour and covers the upload plus ElevenLabs'
+// processing, so large Scribe uploads fit. Shorten it with a ctx deadline or
+// Config.Client. A timeout after the upload leaves the outcome unknown: the
+// call may have been billed.
 package speech
 
 import (
@@ -51,16 +56,25 @@ const (
 	liveOnlyModel = "eleven_v4_turbo"
 
 	// maxUploadBytes: ElevenLabs takes files under 5.0 GB.
-	maxUploadBytes   = 5_000_000_000 - 1
-	maxFormOverhead  = 256 << 10
-	maxResponseBytes = 64 << 20
-	maxJSONBytes     = 32 << 20
-	maxErrorBytes    = 64 << 10
-	maxKeyterms      = 1000
-	maxKeytermRunes  = 50
-	maxKeytermWords  = 5
-	minSpeed         = 0.7
-	maxSpeed         = 1.2
+	maxUploadBytes  = 5_000_000_000 - 1
+	maxFormOverhead = 256 << 10
+	maxJSONBytes    = 32 << 20
+	maxErrorBytes   = 64 << 10
+	maxKeyterms     = 1000
+	maxKeytermRunes = 50
+	maxKeytermWords = 5
+	minSpeed        = 0.7
+	maxSpeed        = 1.2
+
+	// defaultTimeout covers a whole call, upload and processing included.
+	defaultTimeout = time.Hour
+	// slowestCharsPerSecond is a conservative speaking rate: long, slow
+	// speech still fits the synthesis response cap.
+	slowestCharsPerSecond = 10
+	// synthesisMarginBytes covers ID3 tags and frame padding.
+	synthesisMarginBytes = 1 << 20
+	// mp3BytesPerSecond is the byte rate of mp3_44100_128.
+	mp3BytesPerSecond = 128_000 / 8
 )
 
 var documentationDate = time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
@@ -95,6 +109,10 @@ var pcmRates = []int{8000, 16000, 22050, 24000, 32000, 44100, 48000}
 type Config struct {
 	// APIKey falls back to ELEVENLABS_API_KEY.
 	APIKey string
+	// Client is the HTTP client to use. Its Timeout covers the upload plus
+	// ElevenLabs' processing; zero means one hour, long enough for a large
+	// Scribe upload. Use a shorter Timeout or a ctx deadline to fail sooner.
+	// A timeout after the upload leaves the outcome unknown.
 	Client *http.Client
 }
 
@@ -124,11 +142,11 @@ func New(config Config) (*Client, error) {
 	if strings.TrimSpace(key) != key {
 		return nil, errors.New("speech: API key has surrounding whitespace")
 	}
-	httpClient := http.Client{Timeout: 5 * time.Minute}
+	httpClient := http.Client{Timeout: defaultTimeout}
 	if config.Client != nil {
 		httpClient = *config.Client
 		if httpClient.Timeout <= 0 {
-			httpClient.Timeout = 5 * time.Minute
+			httpClient.Timeout = defaultTimeout
 		}
 	}
 	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error {
@@ -226,6 +244,9 @@ type preparedSynthesis struct {
 	path   string
 	body   []byte
 	format *content.AudioFormat
+	// maxBytes caps the audio reply: the largest legal output for this
+	// model and output format.
+	maxBytes int64
 }
 
 func (*preparedSynthesis) String() string {
@@ -425,6 +446,10 @@ func (c *Client) PrepareSynthesis(ctx context.Context,
 	if err != nil {
 		return nil, err
 	}
+	bytesPerSecond := mp3BytesPerSecond
+	if format != nil {
+		bytesPerSecond = format.SampleRateHz * 2
+	}
 
 	var path string
 	var body []byte
@@ -463,12 +488,20 @@ func (c *Client) PrepareSynthesis(ctx context.Context,
 	info, _ := c.ModelInfo(in.Model)
 	return &preparedSynthesis{
 		client: c, path: path, body: body, format: format,
+		maxBytes: synthesisCap(m.maxRunes, bytesPerSecond),
 		summary: speech.SynthesisSummary{
 			Origin:         c.origin(m.api, in.Model),
 			OutputMIMEType: outputMIME, TextRunes: utf8.RuneCountInString(in.Text),
 			Voice: voice, Speed: speed, ModelInfo: info,
 		},
 	}, nil
+}
+
+// synthesisCap bounds the reply for maxRunes of text spoken at
+// slowestCharsPerSecond in a format of bytesPerSecond.
+func synthesisCap(maxRunes, bytesPerSecond int) int64 {
+	seconds := int64(maxRunes+slowestCharsPerSecond-1) / slowestCharsPerSecond
+	return seconds*int64(bytesPerSecond) + synthesisMarginBytes
 }
 
 // synthesisOutput maps the requested media type and layout to an ElevenLabs

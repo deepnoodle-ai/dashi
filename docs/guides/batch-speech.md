@@ -171,6 +171,9 @@ request, err := client.PrepareTranscription(ctx, speech.TranscribeInput{
   or more. Speakers are labeled `speaker_0`, `speaker_1`, and so on.
 - **Spend.** ElevenLabs bills characters and audio duration, not tokens, so
   `Usage` and `Cost` are nil.
+- **Timeout.** The default one-hour timeout covers upload plus processing;
+  shorten it with a `ctx` deadline or your own `Config.Client`, and note that
+  a timeout after the upload leaves the outcome (and billing) unknown.
 
 To run the paid probe, set `ELEVENLABS_API_KEY` and `DASHI_LIVE_SPEECH=1`,
 then run `go test ./providers/elevenlabs/speech -run TestLive -count=1`.

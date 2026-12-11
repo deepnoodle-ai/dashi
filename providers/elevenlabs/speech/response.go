@@ -214,7 +214,7 @@ func (c *Client) SendSynthesis(ctx context.Context,
 				errors.New("speech response media type conflicts with the requested output"))
 		}
 	}
-	body, err := readBounded(response.Body, maxResponseBytes)
+	body, err := readBounded(response.Body, r.maxBytes)
 	if err != nil {
 		return speech.Synthesis{}, responseError(ctx, err)
 	}

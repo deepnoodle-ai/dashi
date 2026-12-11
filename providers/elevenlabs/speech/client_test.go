@@ -32,15 +32,6 @@ var fixtureMP3 = []byte{'I', 'D', '3', 4, 0, 0, 0, 0, 0, 0}
 var fixtureFrameMP3 = append([]byte{0xff, 0xfb, 0x90, 0x64}, make([]byte, 413)...)
 var fixtureWAV = []byte{'R', 'I', 'F', 'F', 4, 0, 0, 0, 'W', 'A', 'V', 'E'}
 
-type repeatingReader struct{}
-
-func (repeatingReader) Read(p []byte) (int, error) {
-	for i := range p {
-		p[i] = 'x'
-	}
-	return len(p), nil
-}
-
 func testClient(t *testing.T, f roundTripFunc) *Client {
 	t.Helper()
 	c, err := New(Config{APIKey: "test-key", Client: &http.Client{Transport: f}})
@@ -658,7 +649,6 @@ func TestSendSynthesisRejectsWrongBodyAndBoundsResponse(t *testing.T) {
 		{"ID3 only", "audio/mpeg", nil, bytes.NewReader(fixtureMP3)},
 		{"MP3 for PCM", "audio/mpeg", pcm, bytes.NewReader(fixtureFrameMP3)},
 		{"odd PCM", "application/octet-stream", pcm, strings.NewReader("abc")},
-		{"too large", "audio/mpeg", nil, io.LimitReader(repeatingReader{}, maxResponseBytes+1)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := testClient(t, func(*http.Request) (*http.Response, error) {
@@ -687,5 +677,93 @@ func TestSendSynthesisRejectsWrongBodyAndBoundsResponse(t *testing.T) {
 		speech.SynthesizeInput{Model: "eleven_multilingual_v2", Text: "hello"})
 	if _, err := c.SendSynthesis(t.Context(), request); err != nil {
 		t.Fatalf("tagged MP3: %v", err)
+	}
+}
+
+func TestSynthesisCapFitsLargestLegalOutput(t *testing.T) {
+	for _, tc := range []struct {
+		model  string
+		format *content.AudioFormat
+		want   int64
+	}{
+		// 100,000 characters at 10 per second is 10,000 s of audio.
+		{"eleven_v4", nil, 10_000*16_000 + synthesisMarginBytes},
+		{"eleven_v4", &content.AudioFormat{Encoding: "pcm_s16le", SampleRateHz: 48000, Channels: 1},
+			10_000*96_000 + synthesisMarginBytes},
+		{"eleven_flash_v2_5", &content.AudioFormat{Encoding: "pcm_s16le", SampleRateHz: 16000, Channels: 1},
+			4_000*32_000 + synthesisMarginBytes},
+		{"eleven_v3", nil, 500*16_000 + synthesisMarginBytes},
+	} {
+		request, err := noNetwork(t).PrepareSynthesis(t.Context(), speech.SynthesizeInput{
+			Model: tc.model, Text: "hello", Format: tc.format,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := request.(*preparedSynthesis).maxBytes; got != tc.want {
+			t.Errorf("%s %v: cap %d, want %d", tc.model, tc.format, got, tc.want)
+		}
+	}
+}
+
+func TestSendSynthesisEnforcesPreparedCap(t *testing.T) {
+	// A small cap stands in for the real one, which is hundreds of MB.
+	const limit = 4096
+	for _, tc := range []struct {
+		name string
+		size int
+		ok   bool
+	}{
+		{"just under", limit, true},
+		{"just over", limit + 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := append(slices.Clone(fixtureFrameMP3),
+				make([]byte, tc.size-len(fixtureFrameMP3))...)
+			c := testClient(t, func(*http.Request) (*http.Response, error) {
+				return response(200, "audio/mpeg", bytes.NewReader(body)), nil
+			})
+			request, err := c.PrepareSynthesis(t.Context(), speech.SynthesizeInput{
+				Model: "eleven_flash_v2_5", Text: "hello",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			request.(*preparedSynthesis).maxBytes = limit
+			_, err = c.SendSynthesis(t.Context(), request)
+			var speechErr *speech.Error
+			switch {
+			case tc.ok && err != nil:
+				t.Fatalf("body at cap refused: %v", err)
+			case !tc.ok && (!errors.As(err, &speechErr) ||
+				speechErr.Category != speech.ErrorProtocol ||
+				!speechErr.RemoteOutcomeUnknown):
+				t.Fatalf("body over cap: err=%v", err)
+			}
+		})
+	}
+}
+
+func TestNewDefaultTimeout(t *testing.T) {
+	c, err := New(Config{APIKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.http.Timeout != time.Hour {
+		t.Fatalf("default timeout %v", c.http.Timeout)
+	}
+	c, err = New(Config{APIKey: "k", Client: &http.Client{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.http.Timeout != time.Hour {
+		t.Fatalf("zero caller timeout became %v", c.http.Timeout)
+	}
+	c, err = New(Config{APIKey: "k", Client: &http.Client{Timeout: 30 * time.Second}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.http.Timeout != 30*time.Second {
+		t.Fatalf("caller timeout became %v", c.http.Timeout)
 	}
 }
