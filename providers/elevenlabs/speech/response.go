@@ -35,11 +35,15 @@ type scribeResponse struct {
 	LanguageCode    string       `json:"language_code"`
 	Words           []scribeWord `json:"words"`
 	TranscriptionID string       `json:"transcription_id"`
+	// AudioDurationSecs is the input's duration, which Scribe bills.
+	AudioDurationSecs *float64 `json:"audio_duration_secs"`
 }
 
 // SendTranscription makes one upload attempt and returns a completed result.
-// A transport failure can leave the remote outcome unknown. Usage and Cost
-// stay nil: ElevenLabs bills audio duration, not tokens.
+// A transport failure can leave the remote outcome unknown. Usage holds the
+// audio duration Scribe reported (audio_duration_secs) and Cost its list
+// price, including the keyterm add-on when Vocabulary was sent; both are nil
+// when the response has no valid duration.
 func (c *Client) SendTranscription(ctx context.Context,
 	request speech.TranscriptionRequest) (speech.Transcription, error) {
 	r, ok := request.(*preparedTranscription)
@@ -86,6 +90,15 @@ func (c *Client) SendTranscription(ctx context.Context,
 		Requested:   model.ModelRef{Provider: provider, Model: r.summary.Origin.Model},
 		API:         SpeechToTextAPI,
 		ResponseID:  safeProviderCode(wire.TranscriptionID),
+	}
+	if d := wire.AudioDurationSecs; d != nil {
+		usage := &speech.Usage{ProviderAudioSeconds: *d}
+		if usage.Validate() == nil {
+			result.Usage = usage
+			if cost, ok := transcriptionPricing(r.keyterms).Estimate(usage); ok {
+				result.Cost = &cost
+			}
+		}
 	}
 	if !r.diarize {
 		// Speaker labels were not asked for; do not report them.
@@ -187,7 +200,9 @@ func seconds(value float64) (time.Duration, error) {
 
 // SendSynthesis makes one synthesis attempt and returns inline audio: MP3, or
 // raw audio/pcm carrying the requested Format. ResponseID is ElevenLabs'
-// request-id header when present.
+// request-id header when present. Usage counts the input text in runes,
+// measured by Dashi, because ElevenLabs reports credits rather than
+// characters; Cost is that count at the model's list price.
 func (c *Client) SendSynthesis(ctx context.Context,
 	request speech.SynthesisRequest) (speech.Synthesis, error) {
 	r, ok := request.(*preparedSynthesis)
@@ -239,6 +254,12 @@ func (c *Client) SendSynthesis(ctx context.Context,
 		Requested:  model.ModelRef{Provider: provider, Model: r.summary.Origin.Model},
 		API:        r.summary.Origin.API,
 		ResponseID: safeProviderCode(response.Header.Get("request-id")),
+		Usage:      &speech.Usage{TextRunes: r.summary.TextRunes},
+	}
+	if pricing, ok := synthesisPrices[r.summary.Origin.Model]; ok {
+		if cost, ok := pricing.Estimate(result.Usage); ok {
+			result.Cost = &cost
+		}
 	}
 	if err := result.Validate(); err != nil {
 		return speech.Synthesis{}, protocolError(err)

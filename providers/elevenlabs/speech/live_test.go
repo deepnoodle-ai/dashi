@@ -42,8 +42,12 @@ func TestLiveBatchSpeechEndpoints(t *testing.T) {
 		if err := generated.Validate(); err != nil {
 			t.Fatal(err)
 		}
-		t.Logf("%s: %d bytes, request %q", generated.API,
-			len(generated.Audio.Audio.Source.Data), generated.ResponseID)
+		if generated.Usage == nil || generated.Cost == nil {
+			t.Fatalf("synthesis has no usage or cost: %+v %+v", generated.Usage, generated.Cost)
+		}
+		t.Logf("%s: %d bytes, request %q, %d runes, cost %s", generated.API,
+			len(generated.Audio.Audio.Source.Data), generated.ResponseID,
+			generated.Usage.TextRunes, generated.Cost)
 	})
 	if generated.Audio.Audio == nil {
 		t.Fatal("synthesis did not yield audio for transcription probe")
@@ -66,6 +70,10 @@ func TestLiveBatchSpeechEndpoints(t *testing.T) {
 		if result.Text == "" || len(result.Segments) == 0 {
 			t.Fatalf("provider returned no transcript for generated speech: %+v", result)
 		}
-		t.Logf("scribe_v3: %q (%d segments)", result.Text, len(result.Segments))
+		if result.Usage == nil || result.Usage.ProviderAudioSeconds <= 0 || result.Cost == nil {
+			t.Fatalf("transcription has no duration or cost: %+v %+v", result.Usage, result.Cost)
+		}
+		t.Logf("scribe_v3: %q (%d segments), %.2f s, cost %s", result.Text,
+			len(result.Segments), result.Usage.ProviderAudioSeconds, result.Cost)
 	})
 }
