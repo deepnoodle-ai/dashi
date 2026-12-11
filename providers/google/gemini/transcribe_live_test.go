@@ -72,7 +72,7 @@ func TestLiveTranscription(t *testing.T) {
 					result.Segments[0].Speaker == result.Segments[len(result.Segments)-1].Speaker {
 					t.Errorf("want two speakers' segments, got %+v", result.Segments)
 				}
-				if result.Usage == nil || result.Usage.InputTokens == 0 {
+				if result.Usage == nil || result.Usage.Provider == nil || result.Usage.Provider.InputTokens == 0 {
 					t.Errorf("usage = %+v", result.Usage)
 				}
 				if name == "gemini" && result.Cost == nil {

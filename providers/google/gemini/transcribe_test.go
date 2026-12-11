@@ -161,7 +161,7 @@ func TestTranscribeWordsWithSpeakers(t *testing.T) {
 		result.API != TranscriptionAPI || result.Requested.Provider != "google" {
 		t.Fatalf("origin = %+v %+v %q %q", result.Requested, result.Served, result.API, result.ResponseID)
 	}
-	if result.Usage == nil || result.Usage.InputTokens != 208 || result.Usage.OutputTokens != 23 {
+	if result.Usage == nil || result.Usage.Provider.InputTokens != 208 || result.Usage.Provider.OutputTokens != 23 {
 		t.Fatalf("usage = %+v", result.Usage)
 	}
 	// 208 × $1.25 + 23 × $7.50 per million tokens.
@@ -323,7 +323,7 @@ func TestTranscribeVertex(t *testing.T) {
 	if server.header.Get("Authorization") != "" || server.header.Get("X-Goog-Api-Key") != "" {
 		t.Fatal("a configured Client got a credential from Dashi")
 	}
-	if len(result.Segments) != 16 || result.Usage.InputTokens != 241 || result.Cost != nil {
+	if len(result.Segments) != 16 || result.Usage.Provider.InputTokens != 241 || result.Cost != nil {
 		t.Fatalf("segments %d, usage %+v, cost %+v", len(result.Segments), result.Usage, result.Cost)
 	}
 }

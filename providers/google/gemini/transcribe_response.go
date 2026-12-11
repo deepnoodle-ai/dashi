@@ -309,7 +309,7 @@ func decodeTranscription(raw []byte, r *preparedGeminiTranscription) (speech.Tra
 		if err != nil {
 			return speech.Transcription{}, err
 		}
-		result.Usage = usage
+		result.Usage = &speech.Usage{Provider: usage}
 		if pricing, ok := transcribePrices[origin.Model]; ok &&
 			r.client.config.Provider == "google" &&
 			r.client.config.Endpoint == DefaultTranscriptionEndpoint &&
