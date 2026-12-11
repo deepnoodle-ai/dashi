@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **ElevenLabs speech:** `providers/elevenlabs/speech` synthesizes speech
+  (Eleven v4 through Text to Dialogue, v3, Flash, Multilingual) and transcribes
+  with Scribe v3 and v2, with speakers, word timing, and `Vocabulary`.
+
 ## [0.31.0] - 2026-12-10
 
 ### Added
