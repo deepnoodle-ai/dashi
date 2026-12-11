@@ -11,6 +11,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **ElevenLabs speech:** `providers/elevenlabs/speech` synthesizes speech
   (Eleven v4 through Text to Dialogue, v3, Flash, Multilingual) and transcribes
   with Scribe v3 and v2, with speakers, word timing, and `Vocabulary`.
+- **Speech pricing:** `speech.Usage` counts text runes, audio seconds, and
+  tokens; `speech.Pricing` prices runes and audio hours. `Synthesis` gains
+  `Usage` and `Cost`; ElevenLabs results carry both.
+
+### Changed
+
+- **`speech` usage:** `Transcription.Usage` is now `*speech.Usage`, not
+  `*llm.Usage`; Gemini token counts moved to `Usage.ProviderTokens`.
+  `ListenUsage.Provider` is renamed `ProviderTokens` (`provider_tokens`).
 
 ## [0.31.0] - 2026-12-10
 

@@ -358,7 +358,7 @@ func TestListenReplaysRecordedSessions(t *testing.T) {
 				t.Fatalf("usage %+v", usage.Usage)
 			}
 			// Vertex reports tokens with each final; the Gemini API none.
-			p := usage.Usage.Provider
+			p := usage.Usage.ProviderTokens
 			if strings.Contains(file, "vertex") {
 				if p == nil || p.InputTokens != 86 || p.OutputTokens != 8 ||
 					p.ModalityTokens["audio"].InputTokens != 86 {
@@ -792,7 +792,7 @@ func TestListenUnreadableUsageReportsNone(t *testing.T) {
 	if got := finals(events); !slices.Equal(got, []string{"One.", "Two."}) {
 		t.Fatalf("finals %q", got)
 	}
-	if u := events[len(events)-2].Usage; u == nil || u.Provider != nil {
+	if u := events[len(events)-2].Usage; u == nil || u.ProviderTokens != nil {
 		t.Fatalf("usage %+v", u)
 	}
 }

@@ -732,8 +732,8 @@ func (s *listenSession) queueEnd() {
 	}
 	s.events = append(s.events,
 		speech.ListenEvent{Kind: speech.ListenEventUsage, Usage: &speech.ListenUsage{
-			AudioSeconds: float64(sent) / listenBytesPerSecond,
-			Provider:     provider,
+			AudioSeconds:   float64(sent) / listenBytesPerSecond,
+			ProviderTokens: provider,
 		}},
 		speech.ListenEvent{Kind: speech.ListenEventDone})
 }

@@ -226,6 +226,7 @@ type preparedTranscription struct {
 	ctype       string
 	granularity speech.TimestampGranularity
 	diarize     bool
+	keyterms    bool
 }
 
 func (*preparedTranscription) String() string {
@@ -377,6 +378,7 @@ func (c *Client) PrepareTranscription(ctx context.Context,
 	return &preparedTranscription{
 		client: c, body: body.Bytes(), ctype: writer.FormDataContentType(),
 		granularity: granularity, diarize: in.Diarization,
+		keyterms: len(in.Vocabulary) > 0,
 		summary: speech.TranscriptionSummary{
 			Origin:        c.origin(SpeechToTextAPI, in.Model),
 			InputMIMEType: mimeType, InputBytes: len(source.Data),

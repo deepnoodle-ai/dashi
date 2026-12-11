@@ -64,7 +64,7 @@ type ListenEvent struct {
 
 type ListenUsage struct {
     AudioSeconds         float64    // audio sent, computed from bytes and Format
-    Provider             *llm.Usage // tokens the provider reported, if any
+    ProviderTokens       *llm.Usage // tokens the provider reported, if any
     ProviderAudioSeconds float64    // seconds it reported billing, for duration-priced models
 }
 ```
