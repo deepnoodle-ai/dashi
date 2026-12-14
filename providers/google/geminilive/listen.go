@@ -62,10 +62,11 @@ var (
 	// listenSetupWait caps the wait for setupComplete.
 	listenSetupWait = 20 * time.Second
 	// listenSettle is how long a connection must stay quiet after its
-	// stream end before Listen treats it as having said everything. Gemini
-	// sends nothing to confirm a stream end; in live probes the last final
-	// came within 0.3 s of it.
-	listenSettle = time.Second
+	// stream end and last final before Listen treats it as having said
+	// everything. Gemini sends nothing to confirm a stream end; in live
+	// probes the last final came within 0.3 s of it, and open utterances
+	// still wait up to listenFinishWait.
+	listenSettle = 350 * time.Millisecond
 	// listenFinishWait caps the wait for a connection's last final after
 	// its stream end.
 	listenFinishWait = 15 * time.Second
@@ -167,10 +168,14 @@ func (c *Client) Listen(ctx context.Context, in speech.ListenInput) (speech.List
 	if len(in.Vocabulary) > 0 {
 		transcription["customVocabulary"] = in.Vocabulary
 	}
+	timings := currentTimings()
+	if c.listenSettle > 0 {
+		timings.settle = c.listenSettle
+	}
 	s := &listenSession{
 		wire:    wire,
 		ctx:     ctx,
-		timings: currentTimings(),
+		timings: timings,
 		setup: map[string]any{"setup": map[string]any{
 			"model":                   realtimewire.GoogleModelName(wire, in.Model),
 			"generationConfig":        map[string]any{"responseModalities": []string{"TEXT"}},

@@ -4,7 +4,9 @@
 package geminilive
 
 import (
+	"errors"
 	"net/http"
+	"time"
 
 	"github.com/deepnoodle-ai/dashi/internal/realtimewire"
 	"github.com/deepnoodle-ai/dashi/realtime"
@@ -31,6 +33,9 @@ type Config struct {
 	Dial             realtime.DialFunc
 	// Vertex selects Gemini Live on Vertex AI. APIKey must then be empty.
 	Vertex *VertexConfig
+	// ListenSettle overrides how long Listen waits after stream end and
+	// the last final before closing the take. Zero uses the default (350 ms).
+	ListenSettle time.Duration
 }
 
 // VertexConfig names a Google Cloud project and location and the source of
@@ -47,9 +52,15 @@ type VertexConfig struct {
 	TokenSource       oauth2.TokenSource
 }
 
-type Client struct{ *realtimewire.Client }
+type Client struct {
+	*realtimewire.Client
+	listenSettle time.Duration
+}
 
 func New(config Config) (*Client, error) {
+	if config.ListenSettle < 0 {
+		return nil, errors.New("geminilive: ListenSettle must not be negative")
+	}
 	wire := realtimewire.Config{APIKey: config.APIKey, Endpoint: config.Endpoint, Client: config.Client, Dial: config.Dial}
 	var c *realtimewire.Client
 	var e error
@@ -61,5 +72,5 @@ func New(config Config) (*Client, error) {
 	if e != nil {
 		return nil, e
 	}
-	return &Client{c}, nil
+	return &Client{Client: c, listenSettle: config.ListenSettle}, nil
 }
