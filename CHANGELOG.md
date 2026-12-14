@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-14
+
 ### Added
 
 - **ElevenLabs speech:** `providers/elevenlabs/speech` synthesizes speech
@@ -20,11 +22,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **`speech` usage:** `Transcription.Usage` is now `*speech.Usage`, not
   `*llm.Usage`; Gemini token counts moved to `Usage.ProviderTokens`.
   `ListenUsage.Provider` is renamed `ProviderTokens` (`provider_tokens`).
-
-## [0.31.1] - 2026-12-14
-
-### Changed
-
 - **Gemini live transcription finish latency:** Lowered `geminilive` `Listen`
   default post-stream-end settle wait from `1s` to `350ms` and added
   `geminilive.Config.ListenSettle` to override it.
