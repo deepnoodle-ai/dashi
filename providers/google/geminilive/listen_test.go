@@ -938,3 +938,16 @@ func TestListenModelInfo(t *testing.T) {
 		t.Fatal("conversation model listed")
 	}
 }
+
+func TestListenSettleConfig(t *testing.T) {
+	if _, err := New(Config{APIKey: "k", ListenSettle: -time.Millisecond}); err == nil {
+		t.Fatal("expected error for negative ListenSettle")
+	}
+	c, err := New(Config{APIKey: "k", ListenSettle: 150 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.listenSettle != 150*time.Millisecond {
+		t.Fatalf("listenSettle = %v, want 150ms", c.listenSettle)
+	}
+}
