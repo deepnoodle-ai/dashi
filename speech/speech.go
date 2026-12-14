@@ -134,9 +134,9 @@ type Transcription struct {
 	Served      model.ModelRef       `json:"served"`
 	API         string               `json:"api"`
 	ResponseID  string               `json:"response_id,omitempty"`
-	// Usage is the token usage the provider reported, or nil when it
-	// reported none.
-	Usage *llm.Usage `json:"usage,omitempty"`
+	// Usage is the audio duration or tokens the call was billed by, or nil
+	// when the adapter measured none.
+	Usage *Usage `json:"usage,omitempty"`
 	// Cost is a list-price estimate from Usage when the client knows the
 	// model's price at its endpoint, or nil when it does not.
 	Cost *llm.Cost `json:"cost,omitempty"`
@@ -171,13 +171,7 @@ func (r Transcription) Validate() error {
 // Clone detaches segment storage, usage, and cost.
 func (r Transcription) Clone() Transcription {
 	r.Segments = slices.Clone(r.Segments)
-	if r.Usage != nil {
-		r.Usage = r.Usage.Clone()
-	}
-	if r.Cost != nil {
-		cost := r.Cost.Clone()
-		r.Cost = &cost
-	}
+	r.Usage, r.Cost = r.Usage.Clone(), cloneCost(r.Cost)
 	return r
 }
 
@@ -189,6 +183,12 @@ type Synthesis struct {
 	Served     model.ModelRef `json:"served"`
 	API        string         `json:"api"`
 	ResponseID string         `json:"response_id,omitempty"`
+	// Usage is the text or tokens the call was billed by, or nil when the
+	// adapter measured none.
+	Usage *Usage `json:"usage,omitempty"`
+	// Cost is a list-price estimate from Usage when the client knows the
+	// model's price at its endpoint, or nil when it does not.
+	Cost *llm.Cost `json:"cost,omitempty"`
 }
 
 // Validate requires an audio block and request origin.
@@ -203,10 +203,19 @@ func (r Synthesis) Validate() error {
 	return r.Audio.Validate()
 }
 
-// Clone detaches audio bytes, format, and expiry.
+// Clone detaches audio bytes, format, expiry, usage, and cost.
 func (r Synthesis) Clone() Synthesis {
 	r.Audio = r.Audio.Clone()
+	r.Usage, r.Cost = r.Usage.Clone(), cloneCost(r.Cost)
 	return r
+}
+
+func cloneCost(c *llm.Cost) *llm.Cost {
+	if c == nil {
+		return nil
+	}
+	cost := c.Clone()
+	return &cost
 }
 
 func validateServed(requested, served model.ModelRef) error {
