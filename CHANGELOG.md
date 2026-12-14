@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-14
+
+### Changed
+
+- **Gemini live transcription finish latency:** Lowered `geminilive` `Listen`
+  default post-stream-end settle wait from `1s` to `350ms` and added
+  `geminilive.Config.ListenSettle` to override it.
+
 ## [0.31.0] - 2026-12-10
 
 ### Added
