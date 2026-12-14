@@ -1,6 +1,6 @@
 # Batch speech
 
-The `speech` package describes recognition and synthesis. Two batch
+The `speech` package describes recognition and synthesis. Three batch
 transports implement it:
 
 - `providers/openai/speech` at OpenAI's public API endpoint. It transcribes
@@ -11,6 +11,8 @@ transports implement it:
   `gemini-transcribe-1` (or the older `gemini-3.5-transcribe`) on the Gemini
   API or Vertex AI, with word timestamps, speakers, and vocabulary. See
   [Gemini Transcribe](#gemini-transcribe) below.
+- `providers/elevenlabs/speech` synthesizes with ElevenLabs voices, including
+  Eleven v4, and transcribes with Scribe. See [ElevenLabs](#elevenlabs) below.
 
 For live audio, see [streaming speech](streaming-speech.md). A runnable
 example is in `examples/batch_speech`; running it makes two billable calls.
@@ -130,3 +132,54 @@ To run the paid probe (about $0.001 per destination), set `GEMINI_API_KEY`
 and `DASHI_LIVE_SPEECH=1`, plus `DASHI_LIVE_VERTEX_TEST=1` and
 `GOOGLE_CLOUD_PROJECT` for Vertex, then run
 `go test -tags live -run TestLiveTranscription .` in `providers/google/gemini`.
+
+## ElevenLabs
+
+```go
+client, err := elevenspeech.New(elevenspeech.Config{}) // ELEVENLABS_API_KEY
+synthesis, err := client.PrepareSynthesis(ctx, speech.SynthesizeInput{
+    Model: "eleven_v4", Text: "[warmly] Hello there.",
+    Voice: "JBFqnCBsd6RMkjVDRZzb", // a voice ID; empty selects this one
+})
+audio, err := client.SendSynthesis(ctx, synthesis)
+_ = audio.API // "elevenlabs.text_to_dialogue" for eleven_v4
+
+request, err := client.PrepareTranscription(ctx, speech.TranscribeInput{
+    Model: "scribe_v3", Audio: content.AudioBlock(content.Source{Data: clip}),
+    Vocabulary: []string{"Dashi"}, Diarization: true,
+})
+```
+
+- **Models.** Synthesis: `eleven_v4`, `eleven_v3`, `eleven_flash_v2_5`,
+  `eleven_multilingual_v2`, and the deprecated `eleven_turbo_v2_5`.
+  Transcription: `scribe_v3` and `scribe_v2`.
+- **Eleven v4.** ElevenLabs serves `eleven_v4` only through Text to Dialogue,
+  so Dashi sends it there as a one-speaker dialogue; the input is the same as
+  for other models, capped at 10,000 characters. ElevenLabs advises: "For
+  reliable generation, keep the total character count … at or below 2,000
+  characters per request. Longer requests can terminate early in streaming
+  responses or return a validation error." `eleven_v4_turbo` is served only
+  over a websocket and is refused.
+- **Refused, not ignored.** `Instructions` (v3 and v4 read audio tags such as
+  `[whispers]` in `Text`); `Speed` other than 1.0 on v3 and v4; speed outside
+  0.7–1.2; `Language` on `eleven_multilingual_v2`; and transcription
+  `Prompt` (use `Vocabulary`, sent as keyterms: up to 1,000 terms of at most
+  50 characters and 5 words).
+- **Audio.** Synthesis returns MP3 at 44.1 kHz, or raw `audio/pcm` when
+  `Format` asks for mono `pcm_s16le` at 8–48 kHz. Transcription takes inline
+  audio or video that Dashi recognizes or that has a declared MIME type, or
+  16 kHz mono `pcm_s16le` with `Format`. The whole reply is held in memory:
+  long PCM at high sample rates can reach several hundred MB per call
+  (about 380 MB for 40,000 characters of `eleven_flash_v2_5` at 48 kHz), so
+  prefer MP3 or split long texts.
+- **Timing.** `Granularity` and `Diarization` work as for Gemini: one segment
+  per word, or segments split at each speaker change and each pause of 500 ms
+  or more. Speakers are labeled `speaker_0`, `speaker_1`, and so on.
+- **Spend.** ElevenLabs bills characters and audio duration, not tokens, so
+  `Usage` and `Cost` are nil.
+- **Timeout.** The default one-hour timeout covers upload plus processing;
+  shorten it with a `ctx` deadline or your own `Config.Client`, and note that
+  a timeout after the upload leaves the outcome (and billing) unknown.
+
+To run the paid probe, set `ELEVENLABS_API_KEY` and `DASHI_LIVE_SPEECH=1`,
+then run `go test ./providers/elevenlabs/speech -run TestLive -count=1`.
