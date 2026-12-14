@@ -12,6 +12,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   (Eleven v4 through Text to Dialogue, v3, Flash, Multilingual) and transcribes
   with Scribe v3 and v2, with speakers, word timing, and `Vocabulary`.
 
+## [0.31.1] - 2026-12-14
+
+### Changed
+
+- **Gemini live transcription finish latency:** Lowered `geminilive` `Listen`
+  default post-stream-end settle wait from `1s` to `350ms` and added
+  `geminilive.Config.ListenSettle` to override it.
+
 ## [0.31.0] - 2026-12-10
 
 ### Added
