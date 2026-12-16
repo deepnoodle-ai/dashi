@@ -24,9 +24,6 @@ const (
 	ProviderGemini     = string(backend.Gemini)
 )
 
-// geminiModel is the model the gemini provider asks for.
-const geminiModel = "gemini-decision-2"
-
 // Setup is the default client and the provider it uses.
 type Setup struct {
 	// Provider is ProviderTypeSafe, ProviderCloudflare, or ProviderGemini.
@@ -133,7 +130,6 @@ func fromLookup(getenv func(string) string) (Setup, error) {
 		c, err := backend.NewClient(backend.Config{
 			Provider: backend.Gemini,
 			APIKey:   key,
-			Model:    geminiModel,
 			BaseURL:  get("GEMINI_BASE_URL"),
 		})
 		if err != nil {

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- **decide v0.8.0:** `backend.Gemini` defaults to `gemini-decision-2`, and
+  image value extraction works on the Mobius backend.
+
 ## [0.33.0] - 2026-12-15
 
 ### Added
