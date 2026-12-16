@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/deepnoodle-ai/decide/backend"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -1076,5 +1078,33 @@ func TestSplit(t *testing.T) {
 	}
 	if got := toolcheck.Split("short", limit); len(got) != 1 || got[0] != "short" {
 		t.Fatalf("Split(short) = %q", got)
+	}
+}
+
+// Gemini returns no request ID, so neither a reason nor an error names one.
+func TestCommandRiskWithoutRequestID(t *testing.T) {
+	for _, tc := range []struct{ noul, reason, err string }{
+		{noul: "0.94", reason: "severe 94% (gemini-decision-2)"},
+		{noul: "2", err: "no valid severe answer"},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			fmt.Fprintf(w, `{"answers":{"severe":{"type":"noul","noul":%s}}}`, tc.noul)
+		}))
+		client, err := backend.NewClient(backend.Config{
+			Provider: backend.Gemini, APIKey: "k", Model: "gemini-decision-2", BaseURL: srv.URL,
+		}, decide.WithValidation(false), decide.WithMaxRetries(0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := (&toolcheck.CommandRisk{Client: client}).Check(t.Context(), bashPlan("ls"))
+		srv.Close()
+		text := v.Reason
+		if err != nil {
+			text += " " + err.Error()
+		}
+		if strings.Contains(text, "request") || tc.reason != "" && v.Reason != tc.reason ||
+			tc.err != "" && !strings.Contains(text, tc.err) {
+			t.Errorf("noul %s: verdict = %+v, err = %v", tc.noul, v, err)
+		}
 	}
 }

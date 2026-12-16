@@ -51,10 +51,26 @@ func TestFromLookupChoosesTheProvider(t *testing.T) {
 			t.Fatalf("DefaultModel = %q; want clef", got)
 		}
 	})
+	t.Run("gemini without a key", func(t *testing.T) {
+		s, err := fromLookup(env(map[string]string{"DECIDE_PROVIDER": "gemini"}))
+		if !errors.Is(err, ErrSetup) || !errors.Is(err, decide.ErrNoAPIKey) ||
+			!strings.Contains(err.Error(), "GEMINI_API_KEY") || s.Provider != "gemini" {
+			t.Fatalf("fromLookup = %+v, %v; want ErrSetup naming GEMINI_API_KEY", s, err)
+		}
+	})
+	t.Run("gemini", func(t *testing.T) {
+		s, err := fromLookup(env(map[string]string{"DECIDE_PROVIDER": "gemini", "GEMINI_API_KEY": "k"}))
+		if err != nil || s.Client == nil || s.Provider != "gemini" {
+			t.Fatalf("fromLookup = %+v, %v", s, err)
+		}
+		if got := s.Client.DefaultModel(); got != "gemini-decision-2" {
+			t.Fatalf("DefaultModel = %q; want gemini-decision-2", got)
+		}
+	})
 	t.Run("unknown provider", func(t *testing.T) {
 		s, err := fromLookup(env(map[string]string{"DECIDE_PROVIDER": "cloudfare"}))
 		if !errors.Is(err, ErrUnknownProvider) || !errors.Is(err, ErrSetup) || errors.Is(err, decide.ErrNoAPIKey) ||
-			!strings.Contains(err.Error(), `"cloudfare"`) || !strings.Contains(err.Error(), "typesafe or cloudflare") {
+			!strings.Contains(err.Error(), `"cloudfare"`) || !strings.Contains(err.Error(), "typesafe, cloudflare, or gemini") {
 			t.Fatalf("err = %v; want ErrUnknownProvider naming the value and the valid providers", err)
 		}
 		if s.Provider != "cloudfare" || s.Client != nil {

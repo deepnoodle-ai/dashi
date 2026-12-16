@@ -380,8 +380,11 @@ func askOne(
 	for _, q := range questions {
 		a, ok := resp.Answers[q.key].(*decide.NoulAnswer)
 		if !ok || a == nil || math.IsNaN(a.Noul) || a.Noul < 0 || a.Noul > 1 {
-			return out, fmt.Errorf("%w: no valid %s answer (request %s)",
-				decide.ErrInvalidAnswer, q.key, resp.RequestID)
+			err := fmt.Errorf("%w: no valid %s answer", decide.ErrInvalidAnswer, q.key)
+			if resp.RequestID != "" { // some providers return none
+				err = fmt.Errorf("%w (request %s)", err, resp.RequestID)
+			}
+			return out, err
 		}
 		out.probabilities[q.key] = a.Noul
 	}
@@ -488,7 +491,11 @@ func reason(a asked, questions []question) string {
 	if a.partial {
 		b.WriteString(", " + partialWords)
 	}
-	fmt.Fprintf(&b, " (%s, request %s)", a.model, a.requestID)
+	b.WriteString(" (" + a.model)
+	if a.requestID != "" { // some providers return none
+		b.WriteString(", request " + a.requestID)
+	}
+	b.WriteString(")")
 	return b.String()
 }
 

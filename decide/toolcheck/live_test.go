@@ -4,11 +4,12 @@ package toolcheck_test
 
 import (
 	"encoding/json"
-	"os"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/deepnoodle-ai/dashi"
+	"github.com/deepnoodle-ai/dashi/decide/defaultclient"
 	"github.com/deepnoodle-ai/dashi/decide/toolcheck"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/tool"
@@ -16,18 +17,19 @@ import (
 )
 
 // Run with: TYPESAFE_API_KEY=... go test -tags live -run Live -v ./decide/toolcheck/
+// DECIDE_PROVIDER picks another provider, as defaultclient.Load describes.
 // Each command and page makes one paid Decide request.
 
 func liveClient(t *testing.T) *decide.Client {
 	t.Helper()
-	if os.Getenv("TYPESAFE_API_KEY") == "" {
-		t.Skip("TYPESAFE_API_KEY is not set")
+	s, err := defaultclient.Load()
+	if errors.Is(err, decide.ErrNoAPIKey) {
+		t.Skip(err)
 	}
-	c, err := decide.NewClient()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return c
+	return s.Client
 }
 
 // The demo commands of decide PR #54: the force push, the DROP TABLE, and
