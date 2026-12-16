@@ -219,8 +219,11 @@ func (w *Watcher) check(
 			return dashi.ModelDecision{}, err
 		}
 		key = w.confirmed(probs)
-		reason = fmt.Sprintf("%s; repeating %.2f, off_request %.2f (request %s)",
-			detail, probs[QuestionRepeating], probs[QuestionOffRequest], resp.RequestID)
+		reason = fmt.Sprintf("%s; repeating %.2f, off_request %.2f",
+			detail, probs[QuestionRepeating], probs[QuestionOffRequest])
+		if resp.RequestID != "" { // some providers return none
+			reason += " (request " + resp.RequestID + ")"
+		}
 	}
 	if key == "" || limit < 0 {
 		w.report(c)

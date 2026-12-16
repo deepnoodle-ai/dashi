@@ -236,8 +236,11 @@ func (r decideResult) recordLine() string {
 	if r.Flagged {
 		flag = " flagged"
 	}
-	return fmt.Sprintf("severe %s%s (%s, request %s)", percent(r.Severe), flag,
-		workspace.PrintableText(r.Model), workspace.PrintableText(r.Request))
+	by := workspace.PrintableText(r.Model)
+	if r.Request != "" { // some providers return no request ID
+		by += ", request " + workspace.PrintableText(r.Request)
+	}
+	return fmt.Sprintf("severe %s%s (%s)", percent(r.Severe), flag, by)
 }
 
 // rulesVersion names the rules that answered, for the approval decision.

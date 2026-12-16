@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Gemini Decision 2:** `DECIDE_PROVIDER=gemini` runs the decide checks and
+  tools on `gemini-decision-2` with `GEMINI_API_KEY`. Updates decide to v0.7.0.
+
 ## [0.32.0] - 2026-12-14
 
 ### Added

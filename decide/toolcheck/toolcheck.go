@@ -488,7 +488,11 @@ func reason(a asked, questions []question) string {
 	if a.partial {
 		b.WriteString(", " + partialWords)
 	}
-	fmt.Fprintf(&b, " (%s, request %s)", a.model, a.requestID)
+	b.WriteString(" (" + a.model)
+	if a.requestID != "" { // some providers return none
+		b.WriteString(", request " + a.requestID)
+	}
+	b.WriteString(")")
 	return b.String()
 }
 

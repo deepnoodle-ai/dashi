@@ -21,12 +21,16 @@ import (
 const (
 	ProviderTypeSafe   = string(backend.TypeSafe)
 	ProviderCloudflare = string(backend.Cloudflare)
+	ProviderGemini     = string(backend.Gemini)
 )
+
+// geminiModel is the model the gemini provider asks for.
+const geminiModel = "gemini-decision-2"
 
 // Setup is the default client and the provider it uses.
 type Setup struct {
-	// Provider is ProviderTypeSafe or ProviderCloudflare. With
-	// ErrUnknownProvider it is the DECIDE_PROVIDER value.
+	// Provider is ProviderTypeSafe, ProviderCloudflare, or ProviderGemini.
+	// With ErrUnknownProvider it is the DECIDE_PROVIDER value.
 	Provider string
 	// Client is nil when Load returns an error.
 	Client *decide.Client
@@ -51,11 +55,14 @@ var load = sync.OnceValues(func() (Setup, error) {
 // Load returns the default client, made from the environment as the
 // decide command reads it:
 //
-//	DECIDE_PROVIDER   "typesafe" (the default when empty) or "cloudflare"
+//	DECIDE_PROVIDER   "typesafe" (the default when empty), "cloudflare",
+//	                  or "gemini"
 //	typesafe          TYPESAFE_API_KEY, and the other TYPESAFE_* variables
 //	                  that decide.NewClient reads, such as TYPESAFE_BASE_URL
 //	cloudflare        CLOUDFLARE_AUTH_TOKEN, CLOUDFLARE_ACCOUNT_ID, and
 //	                  CLOUDFLARE_BASE_URL if set
+//	gemini            GEMINI_API_KEY, and GEMINI_BASE_URL if set; the model
+//	                  is gemini-decision-2
 //
 // It sends no request. The client is made once per process, on the first
 // call, so a host that loads variables from a file loads them first. An
@@ -116,9 +123,26 @@ func fromLookup(getenv func(string) string) (Setup, error) {
 		}
 		s.Client = c
 		return s, nil
+	case ProviderGemini:
+		s := Setup{Provider: ProviderGemini}
+		key := get("GEMINI_API_KEY")
+		if key == "" {
+			return s, noCredentials("DECIDE_PROVIDER is gemini, so set GEMINI_API_KEY")
+		}
+		c, err := backend.NewClient(backend.Config{
+			Provider: backend.Gemini,
+			APIKey:   key,
+			Model:    geminiModel,
+			BaseURL:  get("GEMINI_BASE_URL"),
+		})
+		if err != nil {
+			return s, fmt.Errorf("%w: %w", ErrSetup, err)
+		}
+		s.Client = c
+		return s, nil
 	}
 	return Setup{Provider: provider}, &setupError{
-		text:  fmt.Sprintf("decide: unknown DECIDE_PROVIDER %q: use typesafe or cloudflare", provider),
+		text:  fmt.Sprintf("decide: unknown DECIDE_PROVIDER %q: use typesafe, cloudflare, or gemini", provider),
 		kinds: []error{ErrUnknownProvider},
 	}
 }

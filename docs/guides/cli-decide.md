@@ -52,6 +52,12 @@ variables as the `decide` command. Set them in your shell, or load them with
 - Cloudflare Workers AI: `DECIDE_PROVIDER=cloudflare`,
   `CLOUDFLARE_AUTH_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_BASE_URL`
   if needed.
+- Gemini Decision 2: `DECIDE_PROVIDER=gemini`, `GEMINI_API_KEY`, and
+  `GEMINI_BASE_URL` if needed. On Google's free tier, Google may use what
+  the checks send, such as shell commands, to improve its products.
+
+The checks' thresholds were chosen on TypeSafe's Jev. Another provider's
+probabilities can fall on a different side of them.
 
 dashi checks this setup at start, before the first turn, without sending a
 request. With no credentials or an unknown `DECIDE_PROVIDER`, it shows one
