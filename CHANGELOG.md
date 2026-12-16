@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-15
+
 ### Added
 
 - **Gemini Decision 2:** `DECIDE_PROVIDER=gemini` runs the decide checks and
