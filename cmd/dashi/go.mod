@@ -8,7 +8,7 @@ require (
 	github.com/deepnoodle-ai/dashi/mcp v0.33.0
 	github.com/deepnoodle-ai/dashi/providers/bedrock v0.33.0
 	github.com/deepnoodle-ai/dashi/providers/google/gemini v0.33.0
-	github.com/deepnoodle-ai/decide v0.7.0
+	github.com/deepnoodle-ai/decide v0.8.0
 	github.com/deepnoodle-ai/wonton v0.14.2
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	golang.org/x/sys v0.50.0
