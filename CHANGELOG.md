@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.33.1] - 2026-12-15
+
 ### Changed
 
 - **decide v0.8.0:** `backend.Gemini` defaults to `gemini-decision-2`, and
