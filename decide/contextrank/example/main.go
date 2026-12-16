@@ -213,8 +213,8 @@ func printSelection(exchange string, sel contextrank.Selection) {
 		next = append(next, fmt.Sprintf("%s %.2f (%s)", c.ID, c.Probability, c.Cause))
 	}
 	fmt.Printf("  next best: %s\n", strings.Join(next, ", "))
-	fmt.Printf("  (%d notes judged in %d request(s), %d input tokens)\n",
-		judged, len(sel.RequestIDs), sel.Usage.InputTokens)
+	fmt.Printf("  (%d notes judged, %d input tokens)\n",
+		judged, sel.Usage.InputTokens)
 }
 
 // byProbability orders judged notes by P(yes), highest first.
