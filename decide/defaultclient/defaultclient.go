@@ -95,7 +95,8 @@ func fromLookup(getenv func(string) string) (Setup, error) {
 		s := Setup{Provider: ProviderTypeSafe}
 		if get("TYPESAFE_API_KEY") == "" {
 			return s, noCredentials("set TYPESAFE_API_KEY, or set DECIDE_PROVIDER=cloudflare " +
-				"with CLOUDFLARE_AUTH_TOKEN and CLOUDFLARE_ACCOUNT_ID")
+				"with CLOUDFLARE_AUTH_TOKEN and CLOUDFLARE_ACCOUNT_ID, or DECIDE_PROVIDER=gemini " +
+				"with GEMINI_API_KEY")
 		}
 		// decide.NewClient reads TYPESAFE_API_KEY, TYPESAFE_BASE_URL, and
 		// the other TYPESAFE_* settings itself.

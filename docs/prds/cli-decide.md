@@ -191,10 +191,10 @@ details (37.5%) than keeping the newest messages word for word (45.3%).
   one warning.
 - R-4: The library's default decide client chooses the provider, and
   reports it and any setup error before a request:
-  `DECIDE_PROVIDER` (`typesafe` or `cloudflare`), then `TYPESAFE_API_KEY`
-  and `TYPESAFE_BASE_URL`, or `CLOUDFLARE_AUTH_TOKEN`,
-  `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_BASE_URL`, as the decide CLI
-  reads them. Every decide package honors it. The CLI reads none of these
+  `DECIDE_PROVIDER` (`typesafe`, `cloudflare`, or `gemini`), then
+  `TYPESAFE_API_KEY` and `TYPESAFE_BASE_URL`; `CLOUDFLARE_AUTH_TOKEN`,
+  `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_BASE_URL`; or `GEMINI_API_KEY`
+  and `GEMINI_BASE_URL`, as the decide CLI reads them. Every decide package honors it. The CLI reads none of these
   variables itself. `--env-file` works for them.
 - R-5: Thresholds are the library's (80% and 60%). Users cannot change them.
 - R-6: Model advice never grants permission. A check may add a prompt, add

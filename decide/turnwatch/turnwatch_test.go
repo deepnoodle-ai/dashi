@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/deepnoodle-ai/decide/backend"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -816,5 +819,26 @@ func TestActiveCompaction(t *testing.T) {
 	second, _ := json.Marshal(srv.Requests()[1].Request.State)
 	if !strings.Contains(string(second), `"watcher_reminders":[`) {
 		t.Fatalf("second check state = %s", second)
+	}
+}
+
+// Gemini returns no request ID, so the recorded reason names none.
+func TestReminderWithoutRequestID(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"answers":{"repeating":{"type":"noul","noul":0.95},"off_request":{"type":"noul","noul":0.08}}}`)
+	}))
+	defer srv.Close()
+	client, err := backend.NewClient(backend.Config{
+		Provider: backend.Gemini, APIKey: "k", Model: "gemini-decision-2", BaseURL: srv.URL,
+	}, decide.WithMaxRetries(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := dashitest.NewClient(runTests("c1"), runTests("c2"), dashitest.Reply("Done."))
+	out := run(t, &turnwatch.Watcher{Client: client}, model, dashi.Turn{ID: "t1"}, start(dashi.Agent{}))
+	results := watcherResults(out.Turn)
+	want := "repeating: failed_again: run_tests, 2 times; repeating 0.95, off_request 0.08"
+	if len(results) != 1 || results[0].Reason != want {
+		t.Fatalf("hook results = %+v", results)
 	}
 }
