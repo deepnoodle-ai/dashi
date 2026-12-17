@@ -716,6 +716,19 @@ var claimSources = []claimSource{
 		support: llm.SupportSupported,
 		efforts: []string{"low", "medium", "high", "xhigh", "max"},
 	},
+	{
+		url:     mistralModels,
+		models:  []string{"mistral-5-flash", "mistral-5-nano"},
+		feature: llm.FeatureImage,
+		support: llm.SupportSupported,
+	},
+	{
+		url:     mistralModels,
+		models:  []string{"mistral-5-flash", "mistral-5-nano"},
+		feature: llm.FeatureReasoningEffort,
+		support: llm.SupportSupported,
+		efforts: []string{"low", "high", "max"},
+	},
 }
 
 // openAIEfforts lists the ladder each OpenAI model page states in its

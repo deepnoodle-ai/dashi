@@ -23,9 +23,16 @@
       "capabilities": {
         "features": {
           "text": "supported",
+          "image": "supported",
+          "reasoning_effort": "supported",
           "max_tokens": "supported"
         },
-        "context_window": 1048576
+        "context_window": 1048576,
+        "reasoning_efforts": [
+          "low",
+          "high",
+          "max"
+        ]
       },
       "pricing": {
         "currency": "USD",
@@ -51,9 +58,16 @@
       "capabilities": {
         "features": {
           "text": "supported",
+          "image": "supported",
+          "reasoning_effort": "supported",
           "max_tokens": "supported"
         },
-        "context_window": 1048576
+        "context_window": 1048576,
+        "reasoning_efforts": [
+          "low",
+          "high",
+          "max"
+        ]
       },
       "pricing": {
         "currency": "USD",
