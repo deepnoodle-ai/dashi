@@ -68,27 +68,34 @@ type Session struct {
 	open bool
 	// requested marks a Grok response.create sent and not yet answered by
 	// response.created or an error.
-	requested bool
-	stop      func() bool
-	closed    bool
+	requested        bool
+	liveInteractions bool
+	transcripts      map[string]realtime.Speaker
+	eof              bool
+	stop             func() bool
+	closed           bool
 }
 
 func NewSession(ctx context.Context, conn realtime.Connection, info realtime.SessionInfo) *Session {
-	s := &Session{conn: conn, info: info, pending: map[string]string{}, owners: map[string]string{}, seen: map[string]bool{}, allowed: map[string]bool{}}
+	s := &Session{conn: conn, info: info, pending: map[string]string{}, owners: map[string]string{}, seen: map[string]bool{}, allowed: map[string]bool{}, transcripts: map[string]realtime.Speaker{}}
 	s.stop = context.AfterFunc(ctx, func() { conn.Close() })
 	return s
 }
 func (s *Session) Info() realtime.SessionInfo { s.mu.Lock(); defer s.mu.Unlock(); return s.info }
 func (s *Session) Close() error {
-	s.conn.Close() // Unblock transport operations before acquiring state.
 	s.mu.Lock()
-	if s.closed {
-		s.mu.Unlock()
-		return nil
-	}
+	alreadyClosed := s.closed
+	liveInteractions := s.liveInteractions
 	s.closed = true
 	s.events = nil // A closed session yields ErrClosed, not queued events.
 	s.mu.Unlock()
+	if alreadyClosed {
+		return nil
+	}
+	if liveInteractions && s.writeMu.TryLock() {
+		s.sendInteractionsComplete()
+		s.writeMu.Unlock()
+	}
 	if s.stop != nil {
 		s.stop()
 	}
@@ -254,7 +261,13 @@ func (s *Session) Send(ctx context.Context, c realtime.Command) error {
 		return e
 	}
 	var wire any
-	if s.info.Provider == "google" {
+	if s.liveInteractions {
+		var err error
+		wire, err = s.encodeInteractionsCommand(c)
+		if err != nil {
+			return err
+		}
+	} else if s.info.Provider == "google" {
 		switch c.Kind {
 		case realtime.CommandAudio:
 			wire = map[string]any{"realtimeInput": map[string]any{"audio": map[string]any{"data": base64.StdEncoding.EncodeToString(c.Audio.Data), "mimeType": fmt.Sprintf("audio/pcm;rate=%d", c.Audio.Format.SampleRateHz)}}}
@@ -389,9 +402,14 @@ func (s *Session) Receive(ctx context.Context) (realtime.Event, error) {
 			return e, nil
 		}
 		closed := s.closed
+		eof := s.eof
 		s.mu.Unlock()
 		if closed {
 			return realtime.Event{}, realtime.ErrClosed
+		}
+		if eof {
+			s.Close()
+			return realtime.Event{}, io.EOF
 		}
 		// The context may have expired while this call waited for another
 		// reader or after a frame that queued no event; the session stays.
@@ -404,7 +422,9 @@ func (s *Session) Receive(ctx context.Context) (realtime.Event, error) {
 			return realtime.Event{}, e
 		}
 		s.mu.Lock()
-		if s.info.Provider == "google" {
+		if s.liveInteractions {
+			e = s.handleInteractions(m)
+		} else if s.info.Provider == "google" {
 			e = s.google(m)
 		} else {
 			e = s.grok(m)

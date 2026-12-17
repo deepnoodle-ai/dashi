@@ -13,9 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Meta Muse Image 2 and Video 2:** Added `muse-image-2.0` support and
   `SafetyIdentifier` to `providers/meta/images`, and added
   `providers/meta/videos` for `muse-video-2.0` async video jobs.
-- **Gemini Live 1:** `providers/google/geminilive` now defaults to
-  `gemini-live-1` on the Gemini API and also accepts it on Vertex AI.
-  `gemini-live-duplex-1` is rejected with a note that it requires Live Interactions.
+- **Gemini Live 1 and Duplex 1:** `providers/google/geminilive` defaults to
+  `gemini-live-1` and supports `gemini-live-duplex-1` over Live Interactions
+  WebSocket, plus `realtime.CommandVideo` (`realtime.VideoFrame`) for JPEG frames.
 
 ### Removed
 

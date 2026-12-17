@@ -197,10 +197,61 @@ func TestLiveModelSelection(t *testing.T) {
 	if _, err := c.Connect(context.Background(), realtime.Config{Model: "gemini-4-live-translate"}); !errors.As(err, &e) || e.Category != realtime.ErrorUnsupported {
 		t.Fatalf("error %v", err)
 	}
-	if _, err := c.Connect(context.Background(), realtime.Config{Model: "gemini-live-duplex-1"}); !errors.As(err, &e) || e.Category != realtime.ErrorUnsupported || !strings.Contains(err.Error(), "Live Interactions") {
-		t.Fatalf("duplex error %v", err)
+}
+
+// gemini-live-duplex-1 dials DefaultLiveInteractionsEndpoint on the Gemini API
+// and is rejected on Vertex AI before dialing.
+func TestLiveDuplexSelectionAndVertexRejection(t *testing.T) {
+	var dialedURL string
+	conn := &duplexAckConn{}
+	c, err := New(Config{APIKey: "fake", Dial: func(_ context.Context, u string, _ http.Header, _ *http.Client) (realtime.Connection, error) {
+		dialedURL = u
+		return conn, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := c.Connect(context.Background(), realtime.Config{Model: "gemini-live-duplex-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if dialedURL != DefaultLiveInteractionsEndpoint || s.Info().Model != "gemini-live-duplex-1" || s.Info().SessionID != "v1_test" {
+		t.Fatalf("dialed %q info %+v", dialedURL, s.Info())
+	}
+
+	dialed := false
+	vc, err := New(Config{Vertex: &VertexConfig{Project: "p", Location: "us-central1", TokenSource: &countingTokens{}}, Dial: func(context.Context, string, http.Header, *http.Client) (realtime.Connection, error) {
+		dialed = true
+		return &duplexAckConn{}, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = vc.Connect(context.Background(), realtime.Config{Model: "gemini-live-duplex-1"})
+	var e *realtime.Error
+	if !errors.As(err, &e) || e.Category != realtime.ErrorUnsupported || dialed {
+		t.Fatalf("vertex duplex error = %v, dialed = %v", err, dialed)
 	}
 }
+
+type duplexAckConn struct {
+	acked  bool
+	writes [][]byte
+}
+
+func (c *duplexAckConn) Read(context.Context) ([]byte, error) {
+	if c.acked {
+		return nil, io.EOF
+	}
+	c.acked = true
+	return []byte(`{"event_type":"interaction.created","interaction_id":"v1_test"}`), nil
+}
+func (c *duplexAckConn) Write(_ context.Context, b []byte) error {
+	c.writes = append(c.writes, append([]byte{}, b...))
+	return nil
+}
+func (*duplexAckConn) Close() error { return nil }
 
 // Vertex does not serve gemini-4-live, so Connect rejects it before dialing.
 func TestVertexRejectsGemini4Live(t *testing.T) {

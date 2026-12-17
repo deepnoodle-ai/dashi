@@ -29,6 +29,9 @@ type Client struct {
 	config Config
 	google bool
 	vertex *Vertex
+	// defaultHost marks an endpoint derived from the provider's default rather
+	// than explicitly supplied in Config.Endpoint.
+	defaultHost bool
 	// vertexHost marks an endpoint derived from the Vertex location.
 	vertexHost bool
 }
@@ -100,7 +103,8 @@ func validEndpoint(endpoint string) bool {
 
 func (c *Client) String() string { return "realtime.Client{credentials redacted}" }
 func New(config Config, google bool) (*Client, error) {
-	if config.Endpoint == "" {
+	defaultHost := config.Endpoint == ""
+	if defaultHost {
 		if google {
 			config.Endpoint = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
 		} else {
@@ -126,7 +130,7 @@ func New(config Config, google bool) (*Client, error) {
 	if config.Dial == nil {
 		config.Dial = Dial
 	}
-	return &Client{config: config, google: google}, nil
+	return &Client{config: config, google: google, defaultHost: defaultHost}, nil
 }
 func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Session, error) {
 	if ctx.Err() != nil {
@@ -150,9 +154,6 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 	if in.Model == "" {
 		in.Model = model
 	}
-	if c.google && in.Model == "gemini-live-duplex-1" {
-		return nil, realtime.Failf(realtime.ErrorUnsupported, "gemini-live-duplex-1 requires the Live Interactions API, not BidiGenerateContent")
-	}
 	if !supportedModel(c.google, in.Model) {
 		return nil, realtime.Fail(realtime.ErrorUnsupported)
 	}
@@ -165,10 +166,17 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 	if in.InputFormat != (content.AudioFormat{}) && in.InputFormat != input || in.OutputFormat != (content.AudioFormat{}) && in.OutputFormat != output {
 		return nil, realtime.Fail(realtime.ErrorUnsupported)
 	}
+	liveInteractions := c.google && isLiveInteractionsModel(model)
 	var conn realtime.Connection
 	var e error
 	if c.google {
-		conn, e = DialGoogle(ctx, c)
+		dialClient := c
+		if liveInteractions && c.defaultHost {
+			copied := *c
+			copied.config.Endpoint = DefaultLiveInteractionsEndpoint
+			dialClient = &copied
+		}
+		conn, e = DialGoogle(ctx, dialClient)
 	} else {
 		headers := http.Header{}
 		if c.config.APIKey != "" {
@@ -180,8 +188,20 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 		return nil, e
 	}
 	s := NewSession(ctx, conn, realtime.SessionInfo{Provider: provider, Model: model, InputFormat: input, OutputFormat: output, NeedsResponseAfterTools: !c.google})
+	s.liveInteractions = liveInteractions
 	for _, t := range in.Tools {
 		s.allowed[t.Name] = true
+	}
+	if liveInteractions {
+		setupCtx, cancel := context.WithTimeout(ctx, setupTimeout)
+		defer cancel()
+		if e := s.setupInteractions(setupCtx, buildInteractionsCreate(model, in)); e != nil {
+			if ctx.Err() == nil && setupCtx.Err() != nil {
+				return nil, realtime.Failf(realtime.ErrorTransport, "no setup acknowledgment within %v", setupTimeout)
+			}
+			return nil, e
+		}
+		return s, nil
 	}
 	tools := []any{}
 	var setup any
@@ -317,11 +337,12 @@ func CredentialHash(c *Client) string {
 }
 
 // supportedModel reports the Live models whose wire protocol Dashi speaks.
-// gemini-live-1 (GA 2026-12-16) and gemini-4-live share the BidiGenerateContent
-// setup with gemini-3.8-live; gemini-live-duplex-1 is Live Interactions only.
+// gemini-live-1, gemini-4-live, and gemini-3.8-live use BidiGenerateContent;
+// gemini-live-duplex-1 uses the Live Interactions WebSocket API.
 func supportedModel(google bool, model string) bool {
 	if google {
-		return model == "gemini-live-1" || model == "gemini-4-live" || model == "gemini-3.8-live"
+		return model == "gemini-live-1" || model == "gemini-live-duplex-1" ||
+			model == "gemini-4-live" || model == "gemini-3.8-live"
 	}
 	return model == "grok-voice-3.0"
 }

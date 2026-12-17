@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/realtime"
 	"github.com/deepnoodle-ai/dashi/tool"
 )
@@ -54,6 +55,27 @@ func TestConfigHistory(t *testing.T) {
 		{"unknown speaker", []realtime.HistoryItem{{"system", "be nice"}}, false},
 	} {
 		if err := (realtime.Config{History: c.history}).Validate(); (err == nil) != c.ok {
+			t.Errorf("%s: error %v", c.name, err)
+		}
+	}
+}
+
+func TestCommandVideoValidation(t *testing.T) {
+	jpeg := []byte{0xff, 0xd8, 0xff, 0xd9}
+	for _, c := range []struct {
+		name string
+		cmd  realtime.Command
+		ok   bool
+	}{
+		{"valid jpeg", realtime.Command{Kind: realtime.CommandVideo, Video: &realtime.VideoFrame{Data: jpeg, MIMEType: "image/jpeg"}}, true},
+		{"valid with stream id", realtime.Command{Kind: realtime.CommandVideo, Video: &realtime.VideoFrame{Data: jpeg, MIMEType: "image/jpeg", StreamID: "screen"}}, true},
+		{"nil video", realtime.Command{Kind: realtime.CommandVideo}, false},
+		{"empty data", realtime.Command{Kind: realtime.CommandVideo, Video: &realtime.VideoFrame{MIMEType: "image/jpeg"}}, false},
+		{"wrong mime", realtime.Command{Kind: realtime.CommandVideo, Video: &realtime.VideoFrame{Data: jpeg, MIMEType: "image/png"}}, false},
+		{"too large", realtime.Command{Kind: realtime.CommandVideo, Video: &realtime.VideoFrame{Data: make([]byte, realtime.MaxVideoBytes+1), MIMEType: "image/jpeg"}}, false},
+		{"also text", realtime.Command{Kind: realtime.CommandVideo, Video: &realtime.VideoFrame{Data: jpeg, MIMEType: "image/jpeg"}, Text: "hi"}, false},
+	} {
+		if err := c.cmd.Validate(content.AudioFormat{}); (err == nil) != c.ok {
 			t.Errorf("%s: error %v", c.name, err)
 		}
 	}

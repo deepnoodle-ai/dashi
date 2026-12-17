@@ -16,15 +16,23 @@ import (
 // DefaultModel is the Live model on the Gemini Developer API.
 // DefaultVertexModel is the default on Vertex AI. Connect uses the
 // destination's default when realtime.Config.Model is empty; the Gemini API
-// accepts gemini-live-1, gemini-4-live, and gemini-3.8-live, and Vertex
-// accepts gemini-live-1 and gemini-3.8-live. gemini-live-duplex-1 requires
-// the Live Interactions API and is not served on BidiGenerateContent.
+// accepts gemini-live-1, gemini-live-duplex-1, gemini-4-live, and
+// gemini-3.8-live, and Vertex accepts gemini-live-1 and gemini-3.8-live.
+//
+// gemini-live-duplex-1 connects over the Live Interactions WebSocket API
+// (DefaultLiveInteractionsEndpoint) instead of BidiGenerateContent. Over
+// WebSockets, callers must stream continuous 16 kHz PCM audio (or zero-PCM
+// silence chunks every 100-500 ms during pauses) so full-duplex inference does
+// not stall or hit Google's 60-second idle timeout.
 const (
 	DefaultModel       = "gemini-live-1"
 	DefaultVertexModel = "gemini-3.8-live"
 )
 
-const DefaultEndpoint = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+const (
+	DefaultEndpoint                 = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+	DefaultLiveInteractionsEndpoint = realtimewire.DefaultLiveInteractionsEndpoint
+)
 
 // Config chooses the destination. Without Vertex, the client uses the Gemini
 // Developer API with APIKey, or GEMINI_API_KEY or GOOGLE_API_KEY at the
