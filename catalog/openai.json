@@ -26,6 +26,7 @@
         "features": {
           "text": "supported",
           "image": "supported",
+          "audio": "supported",
           "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",

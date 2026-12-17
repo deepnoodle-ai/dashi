@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **OpenAI Responses audio understanding:** `providers/openai/responses`
+  encodes `content.KindAudio` blocks as `input_audio` (file ID, inline container,
+  or raw `audio/pcm` with format) and marks `gpt-6.3-astra` as supporting audio.
 - **Catalog models:** Added OpenAI `gpt-6.3-astra` and Mistral
   `mistral-5-flash` / `mistral-5-nano`, and featured them in the CLI.
 - **Meta Muse Image 2 and Video 2:** Added `muse-image-2.0` support and

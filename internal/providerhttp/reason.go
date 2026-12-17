@@ -192,9 +192,9 @@ func (r Rejection) rejectsRequest() bool {
 			r.Status != http.StatusTooManyRequests)
 }
 
-// openAIMediaCodes are the error codes OpenAI reports for image input it cannot
-// use. Content policy rejections are excluded: they concern what an image
-// shows, not whether the provider can accept it.
+// openAIMediaCodes are the error codes OpenAI reports for image or audio input
+// it cannot use. Content policy rejections are excluded: they concern what the
+// media contains, not whether the provider can accept it.
 var openAIMediaCodes = map[string]bool{
 	"invalid_image":                true,
 	"invalid_image_format":         true,
@@ -209,6 +209,7 @@ var openAIMediaCodes = map[string]bool{
 	"empty_image_file":             true,
 	"failed_to_download_image":     true,
 	"image_file_not_found":         true,
+	"audio_too_large":              true,
 }
 
 // OpenAIReason classifies failures in the error envelope shared by OpenAI's
