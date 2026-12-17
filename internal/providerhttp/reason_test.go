@@ -150,6 +150,12 @@ func TestOpenAIReason(t *testing.T) {
 			want:   llm.ReasonMediaRejected,
 		},
 		{
+			name:   "audio too large",
+			status: 400,
+			body:   `{"error":{"message":"Decoded audio exceeds the 64 MiB limit.","type":"invalid_request_error","code":"audio_too_large"}}`,
+			want:   llm.ReasonMediaRejected,
+		},
+		{
 			name:   "image phrase with media",
 			status: 400,
 			media:  true,

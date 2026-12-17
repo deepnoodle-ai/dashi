@@ -18,10 +18,12 @@ import (
 	"cmp"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"maps"
+	"mime"
 	"net/http"
 	"os"
 	"path"
@@ -853,9 +855,124 @@ func (wire codec) encodeData(
 			m["filename"] = fileName(b.Document.Title, s.MIMEType)
 		}
 		return m, nil
+	case content.KindAudio:
+		if assistant {
+			return nil, wire.unsupported("audio in assistant message")
+		}
+		return wire.encodeAudio(*b.Audio)
 	default:
 		return nil, wire.unsupported("content kind %q", b.Kind)
 	}
+}
+
+const (
+	// maxInlineAudioDataURLBytes is OpenAI's 50 MiB limit on an inline
+	// input_audio data URL, including its prefix and base64 encoding.
+	maxInlineAudioDataURLBytes = 50 << 20
+	minPCMSampleRateHz         = 8000
+	maxPCMSampleRateHz         = 48000
+)
+
+// encodeAudio encodes a user or tool-result audio block as a Responses
+// input_audio part. OpenAI accepts either a Files API file_id or an inline
+// base64 data URL (up to 50 MiB including prefix and base64 encoding), and
+// requires a mono pcm_s16le format object with a sample rate in [8000, 48000]
+// Hz for raw audio/pcm.
+func (wire codec) encodeAudio(a content.Audio) (map[string]any, error) {
+	s := a.Source
+	if s.URI != "" {
+		return nil, wire.unsupported("provider-managed audio URI")
+	}
+	if s.URL != "" {
+		return nil, wire.unsupported("audio URL; use inline data or a file ID")
+	}
+	m := map[string]any{"type": "input_audio"}
+	if s.ID != "" {
+		if s.MIMEType != "" && normalizeAudioMIME(s.MIMEType) == "audio/pcm" {
+			return nil, wire.unsupported("raw PCM audio must be sent inline, not by file ID")
+		}
+		m["file_id"] = s.ID
+		return m, nil
+	}
+	if s.Data == nil {
+		return nil, wire.unsupported("audio requires inline data or a file ID")
+	}
+	s = s.WithDetectedMIMEType("")
+	mimeType := normalizeAudioMIME(s.MIMEType)
+	switch mimeType {
+	case "audio/wav", "audio/mpeg", "audio/mp4", "audio/webm", "audio/ogg", "audio/pcm":
+	default:
+		return nil, wire.unsupported("audio MIME type %q", s.MIMEType)
+	}
+	if mimeType == "audio/pcm" {
+		if a.Format == nil {
+			return nil, wire.unsupported(
+				"raw PCM audio requires Audio.Format with pcm_s16le, mono, and sample rate 8000-48000 Hz",
+			)
+		}
+		if a.Format.Encoding != "pcm_s16le" {
+			return nil, wire.unsupported(
+				"raw PCM audio requires pcm_s16le encoding, got %q",
+				a.Format.Encoding,
+			)
+		}
+		if a.Format.Channels != 1 {
+			return nil, wire.unsupported(
+				"raw PCM audio requires mono (1 channel), got %d",
+				a.Format.Channels,
+			)
+		}
+		if a.Format.SampleRateHz < minPCMSampleRateHz ||
+			a.Format.SampleRateHz > maxPCMSampleRateHz {
+			return nil, wire.unsupported(
+				"raw PCM audio sample rate %d Hz must be between %d and %d Hz",
+				a.Format.SampleRateHz,
+				minPCMSampleRateHz,
+				maxPCMSampleRateHz,
+			)
+		}
+		if len(s.Data)%2 != 0 {
+			return nil, wire.unsupported("raw PCM audio requires an even byte length for 16-bit samples")
+		}
+		m["format"] = map[string]any{
+			"type":        "audio/pcm",
+			"sample_rate": a.Format.SampleRateHz,
+		}
+	}
+	prefixLen := int64(len("data:")) + int64(len(mimeType)) + int64(len(";base64,"))
+	dataURLLen := prefixLen + int64(base64.StdEncoding.EncodedLen(len(s.Data)))
+	if dataURLLen > maxInlineAudioDataURLBytes {
+		return nil, wire.unsupported(
+			"inline audio data URL is %d bytes, exceeding the 50 MiB limit",
+			dataURLLen,
+		)
+	}
+	s.MIMEType = mimeType
+	m["audio_url"] = s.DataURL()
+	return m, nil
+}
+
+// normalizeAudioMIME maps MIME aliases and http.DetectContentType results
+// (such as audio/wave, application/ogg, and video/webm for audio containers)
+// to the canonical media types OpenAI documents for input_audio.
+func normalizeAudioMIME(value string) string {
+	mediaType, _, err := mime.ParseMediaType(value)
+	if err != nil {
+		return ""
+	}
+	switch mediaType {
+	case "audio/wave", "audio/x-wav", "audio/vnd.wave":
+		return "audio/wav"
+	case "audio/mp3", "audio/x-mp3", "audio/mpeg3":
+		return "audio/mpeg"
+	case "audio/x-m4a", "audio/m4a":
+		return "audio/mp4"
+	case "application/ogg":
+		return "audio/ogg"
+	case "video/webm":
+		return "audio/webm"
+	}
+	return mediaType
 }
 
 // fileExtensions name inline files whose title lacks an extension, since

@@ -80,6 +80,8 @@ const (
 		"agents-and-tools/tool-use/tool-search-tool"
 	openAIToolSearch = "https://developers.openai.com/api/docs/guides/" +
 		"tools-tool-search"
+	openAIAudioUnderstanding = "https://developers.openai.com/api/docs/guides/" +
+		"audio-understanding"
 	openAIReasoningGuide = "https://developers.openai.com/api/docs/guides/" +
 		"reasoning#reasoning-effort"
 	bedrockErgoCard = "https://docs.aws.amazon.com/bedrock/latest/userguide/" +
@@ -231,6 +233,14 @@ var claimSources = []claimSource{
 			"gpt-5.4", "gpt-5.4-pro", "gpt-5.4-mini",
 		},
 		feature: llm.FeatureToolSearch,
+		support: llm.SupportSupported,
+	},
+	{
+		// "Only GPT-6.3 Astra currently supports audio understanding in the
+		// Responses API." (read 2026-12-17).
+		url:     openAIAudioUnderstanding,
+		models:  []string{"gpt-6.3-astra"},
+		feature: llm.FeatureAudio,
 		support: llm.SupportSupported,
 	},
 	{
