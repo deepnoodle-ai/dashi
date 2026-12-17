@@ -176,7 +176,6 @@ func TestDuplexAudioOverlappingTranscriptsAndLifecycle(t *testing.T) {
 		`{"event_type":"output.transcript.stop","transcript_id":"tr_u1"}`,
 		`{"event_type":"output.transcript.stop","transcript_id":"tr_m1"}`,
 		`{"event_type":"output.audio.stop","stream_id":"aud_1"}`,
-		`{"event_type":"interaction.requires_reconnection"}`,
 		`{"event_type":"interaction.completed"}`,
 	)
 	s, _ := connectDuplex(t, f, realtime.Config{})
@@ -189,7 +188,6 @@ func TestDuplexAudioOverlappingTranscriptsAndLifecycle(t *testing.T) {
 		realtime.EventTranscript, // user final
 		realtime.EventTranscript, // model final
 		realtime.EventResponseCompleted,
-		realtime.EventError, // requires_reconnection
 	}
 	var got []realtime.Event
 	for range wantKinds {
@@ -216,10 +214,56 @@ func TestDuplexAudioOverlappingTranscriptsAndLifecycle(t *testing.T) {
 	if !got[5].Transcript.Final || got[5].Transcript.Speaker != realtime.SpeakerAssistant {
 		t.Fatalf("model final = %+v", got[5])
 	}
-	if got[7].Error.Category != realtime.ErrorTransport || got[7].Error.Code != "requires_reconnection" {
-		t.Fatalf("reconnection event = %+v", got[7])
-	}
 	if _, err := s.Receive(context.Background()); err != io.EOF {
 		t.Fatalf("after interaction.completed got %v, want io.EOF", err)
+	}
+}
+
+func TestDuplexCompletedDeliversOpenResponseBeforeEOF(t *testing.T) {
+	chunk := base64.StdEncoding.EncodeToString([]byte{1, 2, 3, 4})
+	f := fake(
+		`{"event_type":"interaction.created","interaction_id":"v1_sess_3"}`,
+		`{"event_type":"output.audio.append","stream_id":"aud_1","mime_type":"audio/pcm;rate=24000","data":"`+chunk+`"}`,
+		`{"event_type":"interaction.completed"}`,
+	)
+	s, _ := connectDuplex(t, f, realtime.Config{})
+	for _, want := range []realtime.EventKind{
+		realtime.EventResponseStarted,
+		realtime.EventAudio,
+		realtime.EventResponseCompleted,
+	} {
+		ev, err := s.Receive(context.Background())
+		if err != nil || ev.Kind != want {
+			t.Fatalf("got (%v, %v), want %s", ev.Kind, err, want)
+		}
+	}
+	if _, err := s.Receive(context.Background()); err != io.EOF {
+		t.Fatalf("got %v, want io.EOF", err)
+	}
+}
+
+func TestDuplexReconnectionClosesSessionAndRejectsBadAudioMIME(t *testing.T) {
+	f := fake(
+		`{"event_type":"interaction.created","interaction_id":"v1_sess_4"}`,
+		`{"event_type":"interaction.requires_reconnection"}`,
+	)
+	s, _ := connectDuplex(t, f, realtime.Config{})
+	_, err := s.Receive(context.Background())
+	var re *realtime.Error
+	if !errors.As(err, &re) || re.Category != realtime.ErrorTransport || re.Code != "requires_reconnection" {
+		t.Fatalf("reconnection error = %v", err)
+	}
+	if _, err := s.Receive(context.Background()); err != realtime.ErrClosed {
+		t.Fatalf("after reconnection got %v, want ErrClosed", err)
+	}
+
+	fBad := fake(
+		`{"event_type":"interaction.created","interaction_id":"v1_sess_5"}`,
+		`{"event_type":"output.audio.start","stream_id":"aud_1","mime_type":"audio/pcm;rate=16000"}`,
+	)
+	sBad, _ := connectDuplex(t, fBad, realtime.Config{})
+	_, err = sBad.Receive(context.Background())
+	if !errors.As(err, &re) || re.Category != realtime.ErrorProtocol {
+		t.Fatalf("bad mime error = %v", err)
 	}
 }

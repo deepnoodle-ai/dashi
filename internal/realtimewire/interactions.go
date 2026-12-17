@@ -5,8 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"io"
-	"strings"
 	"time"
 
 	"github.com/deepnoodle-ai/dashi/realtime"
@@ -179,8 +177,14 @@ func (s *Session) handleInteractions(m map[string]any) error {
 	eventType := str(m, "event_type")
 	switch eventType {
 	case "output.audio.start":
+		if mime := str(m, "mime_type"); mime != "" && mime != "audio/pcm;rate=24000" && mime != "audio/pcm" {
+			return realtime.Failf(realtime.ErrorProtocol, "audio is %q", clip(mime))
+		}
 		return s.ensureInteractionsResponse(str(m, "stream_id"))
 	case "output.audio.append":
+		if mime := str(m, "mime_type"); mime != "" && mime != "audio/pcm;rate=24000" && mime != "audio/pcm" {
+			return realtime.Failf(realtime.ErrorProtocol, "audio is %q", clip(mime))
+		}
 		data := str(m, "data")
 		if data == "" {
 			return nil
@@ -277,15 +281,13 @@ func (s *Session) handleInteractions(m map[string]any) error {
 		}
 		return nil
 	case "interaction.requires_reconnection":
-		return s.enqueue(realtime.Event{
-			Kind:  realtime.EventError,
-			Error: &realtime.Error{Category: realtime.ErrorTransport, Code: "requires_reconnection"},
-		})
+		return &realtime.Error{Category: realtime.ErrorTransport, Code: "requires_reconnection"}
 	case "interaction.completed", "interaction.cancelled":
 		if e := s.closeInteractionsResponse(); e != nil {
 			return e
 		}
-		return io.EOF
+		s.eof = true
+		return nil
 	case "error":
 		return s.enqueue(realtime.Event{
 			Kind: realtime.EventError,
@@ -295,13 +297,7 @@ func (s *Session) handleInteractions(m map[string]any) error {
 				Cause:    providerErrorCause(m),
 			},
 		})
-	case "interaction.created", "interaction.connected",
-		"step.start", "step.delta", "step.stop", "usage_update":
-		return nil
 	default:
-		if strings.HasPrefix(eventType, "step.") {
-			return nil
-		}
 		return nil
 	}
 }

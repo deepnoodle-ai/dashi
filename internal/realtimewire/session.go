@@ -71,6 +71,7 @@ type Session struct {
 	requested        bool
 	liveInteractions bool
 	transcripts      map[string]realtime.Speaker
+	eof              bool
 	stop             func() bool
 	closed           bool
 }
@@ -401,9 +402,14 @@ func (s *Session) Receive(ctx context.Context) (realtime.Event, error) {
 			return e, nil
 		}
 		closed := s.closed
+		eof := s.eof
 		s.mu.Unlock()
 		if closed {
 			return realtime.Event{}, realtime.ErrClosed
+		}
+		if eof {
+			s.Close()
+			return realtime.Event{}, io.EOF
 		}
 		// The context may have expired while this call waited for another
 		// reader or after a frame that queued no event; the session stays.
