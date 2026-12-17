@@ -27,6 +27,8 @@
           "text": "supported",
           "image": "supported",
           "audio": "supported",
+          "video": "supported",
+          "provider_tool:video_read": "supported",
           "tool_search": "supported",
           "tools": "supported",
           "structured_output": "supported",

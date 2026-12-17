@@ -82,6 +82,8 @@ const (
 		"tools-tool-search"
 	openAIAudioUnderstanding = "https://developers.openai.com/api/docs/guides/" +
 		"audio-understanding"
+	openAIVideoUnderstanding = "https://developers.openai.com/api/docs/guides/" +
+		"tools-video-understanding"
 	openAIReasoningGuide = "https://developers.openai.com/api/docs/guides/" +
 		"reasoning#reasoning-effort"
 	bedrockErgoCard = "https://docs.aws.amazon.com/bedrock/latest/userguide/" +
@@ -241,6 +243,23 @@ var claimSources = []claimSource{
 		url:     openAIAudioUnderstanding,
 		models:  []string{"gpt-6.3-astra"},
 		feature: llm.FeatureAudio,
+		support: llm.SupportSupported,
+	},
+	{
+		// "Only GPT-6.3 Astra currently supports video understanding."
+		// (read 2026-12-17).
+		url:     openAIVideoUnderstanding,
+		models:  []string{"gpt-6.3-astra"},
+		feature: llm.FeatureVideo,
+		support: llm.SupportSupported,
+	},
+	{
+		// "The model can use a native video_read tool to understand video
+		// files... Only GPT-6.3 Astra currently supports video
+		// understanding." (read 2026-12-17).
+		url:     openAIVideoUnderstanding,
+		models:  []string{"gpt-6.3-astra"},
+		feature: llm.ProviderToolFeature("video_read"),
 		support: llm.SupportSupported,
 	},
 	{

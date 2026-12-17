@@ -43,6 +43,8 @@ const (
 	FeatureDocument Feature = "document"
 	// FeatureAudio describes support for audio inputs, including tool output.
 	FeatureAudio Feature = "audio"
+	// FeatureVideo describes support for video inputs, including tool output.
+	FeatureVideo Feature = "video"
 	// FeatureResource describes support for resource inputs, including tool
 	// output.
 	FeatureResource Feature = "resource"
@@ -281,7 +283,7 @@ func (m ModelInfo) Validate() error {
 
 func knownFeature(f Feature) bool {
 	switch f {
-	case FeatureText, FeatureImage, FeatureDocument, FeatureAudio, FeatureResource,
+	case FeatureText, FeatureImage, FeatureDocument, FeatureAudio, FeatureVideo, FeatureResource,
 		FeatureTools, FeatureToolChoice, FeatureParallelTools, FeatureTemperature, FeatureMaxTokens,
 		FeatureReasoningEffort, FeatureReasoningBudget, FeatureReasoningSummary, FeatureStreaming,
 		FeatureCitations, FeatureStructuredOutput, FeaturePromptCache, FeatureAssistantPrefill,
@@ -308,6 +310,8 @@ func requestedFeatures(r Input) []Feature {
 			add(FeatureDocument)
 		case content.KindAudio:
 			add(FeatureAudio)
+		case content.KindVideo:
+			add(FeatureVideo)
 		case content.KindResource:
 			add(FeatureResource)
 		}

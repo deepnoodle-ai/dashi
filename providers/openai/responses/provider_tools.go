@@ -117,6 +117,24 @@ func NewMCPTool(options MCPToolOptions) (tool.Tool, error) {
 	return newProviderTool("mcp:"+options.ServerLabel, "mcp", options), nil
 }
 
+// VideoReadToolOptions configures OpenAI's video_read tool.
+type VideoReadToolOptions struct {
+	// Execution selects where video reads run: "server" (the default when
+	// empty) reads videos uploaded to the OpenAI Files API; "client" returns
+	// video_metadata_call and video_read_call tool calls for the application
+	// to fulfill with frames and audio from its own storage.
+	Execution string `json:"execution,omitempty"`
+}
+
+// NewVideoReadTool declares OpenAI's native video_read tool for hosted
+// ("server") or caller-managed ("client") video understanding.
+func NewVideoReadTool(options VideoReadToolOptions) (tool.Tool, error) {
+	if _, err := videoReadExecution(options.Execution); err != nil {
+		return tool.Tool{}, errors.New("responses: " + err.Error())
+	}
+	return newProviderTool("video_read", "video_read", options), nil
+}
+
 // newProviderTool binds options to the "openai" destination. Options are plain
 // structs of strings, numbers, and slices, so encoding cannot fail.
 func newProviderTool(name, toolType string, options any) tool.Tool {
@@ -134,7 +152,7 @@ func newProviderTool(name, toolType string, options any) tool.Tool {
 			Options:  raw,
 		},
 	}
-	if toolType == "web_search" || toolType == "file_search" {
+	if toolType == "web_search" || toolType == "file_search" || toolType == "video_read" {
 		definition.Annotations.ReadOnly = new(true)
 	}
 	return tool.Tool{Definition: definition}
@@ -267,6 +285,19 @@ func (wire codec) providerTool(
 		if options.RequireApproval != "" {
 			config["require_approval"] = options.RequireApproval
 		}
+	case "video_read":
+		if definition.Name != "video_read" {
+			return nil, nil, wire.unsupported("video read requires name video_read")
+		}
+		var options VideoReadToolOptions
+		if err := decodeProviderToolOptions(spec.Options, &options); err != nil {
+			return nil, nil, wire.unsupported("video read options: %v", err)
+		}
+		execution, err := videoReadExecution(options.Execution)
+		if err != nil {
+			return nil, nil, wire.unsupported("%v", err)
+		}
+		config["execution"] = execution
 	default:
 		return nil, nil, wire.unsupported("provider tool type %q", spec.Type)
 	}

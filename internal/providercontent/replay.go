@@ -122,6 +122,34 @@ func checkReplay(c, original llm.Content, role llm.Role, foreign bool) error {
 				return errors.New("providercontent: tool replay requires encoded arguments")
 			}
 			args = json.RawMessage(text)
+		case o.Origin.API == "openai.responses" &&
+			(kind == "video_metadata_call" || kind == "video_read_call"):
+			if metadata != nil {
+				return errors.New("providercontent: video tool replay requires item unit")
+			}
+			if stringField(fields, "execution") != "client" {
+				return errors.New("providercontent: video tool call replay requires client execution")
+			}
+			expectedName := "video_read"
+			if kind == "video_metadata_call" {
+				expectedName = "video_metadata"
+			}
+			originalID := stringField(fields, "call_id")
+			expectedArgs := videoCallArgs(fields)
+			if originalID == "" || !json.Valid(expectedArgs) {
+				return errors.New("providercontent: video tool replay requires call ID and arguments")
+			}
+			edited = originalID != original.ToolCall.ID ||
+				originalID != call.ID ||
+				expectedName != call.Name ||
+				!equalJSON(expectedArgs, call.Args)
+			if foreign {
+				return errors.New("providercontent: private replay data has no lossless canonical conversion")
+			}
+			if edited {
+				return errors.New("providercontent: edited content has unfamiliar dependent replay fields")
+			}
+			return nil
 		default:
 			return errors.New("providercontent: tool replay has an unsupported source shape")
 		}
@@ -408,4 +436,17 @@ func equalJSON(a, b json.RawMessage) bool {
 			left,
 			right,
 		)
+}
+
+func videoCallArgs(fields map[string]json.RawMessage) json.RawMessage {
+	args := make(map[string]json.RawMessage, len(fields))
+	for k, v := range fields {
+		switch k {
+		case "type", "id", "call_id", "execution", "status":
+			continue
+		}
+		args[k] = v
+	}
+	raw, _ := json.Marshal(args)
+	return raw
 }

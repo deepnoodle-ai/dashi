@@ -103,6 +103,38 @@ func TestCapabilitiesCheckIncludesToolResultMedia(t *testing.T) {
 	}
 }
 
+func TestCapabilitiesCheckIncludesVideo(t *testing.T) {
+	r := Input{
+		Model: "m",
+		Messages: []Message{
+			UserMessage(Block(content.VideoBlock(content.Source{
+				URL: "https://example.com/clip.mp4",
+			}))),
+		},
+	}
+	c := Capabilities{
+		Features: map[Feature]Support{
+			FeatureText: SupportSupported,
+		},
+	}
+	if _, err := c.Check(r, CapabilityStrict); err == nil {
+		t.Fatal("video input bypassed strict capability validation")
+	}
+	unverified, err := c.Check(r, CapabilityAdjust)
+	if err != nil || !slices.Equal(unverified, []Feature{FeatureVideo}) {
+		t.Fatalf("video input unverified = %v, err = %v", unverified, err)
+	}
+	c.Features[FeatureVideo] = SupportUnsupported
+	if _, err := c.Check(r, CapabilityAdjust); err == nil {
+		t.Fatal("passthrough permitted known unsupported video")
+	}
+	c.Features[FeatureVideo] = SupportSupported
+	unverified, err = c.Check(r, CapabilityStrict)
+	if err != nil || len(unverified) != 0 {
+		t.Fatalf("supported video failed strict check: unverified=%v err=%v", unverified, err)
+	}
+}
+
 func TestCapabilitiesCheckScopesProviderToolType(t *testing.T) {
 	input := Input{
 		Model: "m",

@@ -11,15 +11,21 @@ import (
 // providerToolItemMeters maps provider tool output item types to the meter each
 // item bills. web_search_call is absent because its meter depends on the
 // declared tool and its action. An empty meter marks an item type the provider
-// documents as not billed: OpenAI does not charge for listing a remote MCP
-// server's tools or for asking the caller to approve a call.
+// documents as not billed separately: OpenAI does not charge per call for
+// listing a remote MCP server's tools, asking the caller to approve a call, or
+// video reads (which bill frame image tokens and audio tokens in standard input
+// tokens).
 var providerToolItemMeters = map[string]string{
-	"file_search_call":      llm.MeterFileSearch,
-	"code_interpreter_call": llm.MeterCodeExecution,
-	"image_generation_call": llm.MeterImageGeneration,
-	"mcp_call":              llm.MeterMCP,
-	"mcp_list_tools":        "",
-	"mcp_approval_request":  "",
+	"file_search_call":           llm.MeterFileSearch,
+	"code_interpreter_call":      llm.MeterCodeExecution,
+	"image_generation_call":      llm.MeterImageGeneration,
+	"mcp_call":                   llm.MeterMCP,
+	"mcp_list_tools":             "",
+	"mcp_approval_request":       "",
+	"video_read_call":            "",
+	"video_read_call_output":     "",
+	"video_metadata_call":        "",
+	"video_metadata_call_output": "",
 }
 
 // xaiToolCounters maps xAI's usage.server_side_tool_usage_details counters to
@@ -246,8 +252,8 @@ func (wire codec) itemRequests(
 
 // isProviderToolItem reports whether decodeItem treats an item type as
 // provider tool work. It must list every type decodeItem routes to its
-// provider tool decoders, except tool search: OpenAI documents no per-call
-// fee for it, only the tokens of the tools it loads.
+// provider tool decoders, except tool search and video_read: OpenAI documents
+// no per-call fee for either, only the tokens they load or inspect.
 func isProviderToolItem(itemType string) bool {
 	switch itemType {
 	case "web_search_call", "x_search_call", "file_search_call",
