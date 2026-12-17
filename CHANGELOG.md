@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **OpenAI Responses video understanding:** `providers/openai/responses` adds
+  `NewVideoReadTool`, `Client.FileOrigin`, `ClientVideoBlock`, client call/output
+  helpers, and hosted/client replay; marks `gpt-6.3-astra` for `llm.FeatureVideo`.
 - **OpenAI Responses audio understanding:** `providers/openai/responses`
   encodes `content.KindAudio` blocks as `input_audio` (file ID, inline container,
   or raw `audio/pcm` with format) and marks `gpt-6.3-astra` as supporting audio.

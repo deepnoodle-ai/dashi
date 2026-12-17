@@ -174,6 +174,13 @@ func (p *Client) ModelInfo(model string) (llm.ModelInfo, bool) {
 	return p.client.ModelInfo(model)
 }
 
+// FileOrigin binds an OpenAI Files API file ID to this client's endpoint and
+// credentials. Set it as content.Source.Origin on image, document, audio, or
+// hosted video blocks referencing uploaded files.
+func (p *Client) FileOrigin() content.Origin {
+	return p.client.Origin("")
+}
+
 // Prepare validates r and encodes it as a Responses request without contacting
 // the API. Under the default capability policy, settings beyond the API's or
 // model's known limits are fitted to the nearest accepted value and recorded
@@ -183,7 +190,11 @@ func (p *Client) Prepare(
 	ctx context.Context,
 	r llm.Input,
 ) (llm.Request, error) {
-	wire := codec{origin: p.client.Origin(r.Model), namespaces: map[string]string{}}
+	wire := codec{
+		origin:     p.client.Origin(r.Model),
+		namespaces: map[string]string{},
+		videoCalls: map[string]string{},
+	}
 	requested := r
 	if err := ctx.Err(); err != nil {
 		return llm.Request{}, err
@@ -425,6 +436,8 @@ func (p *Client) Prepare(
 			},
 		})
 	}
+	var inlineMediaBytes int64
+	hasVideoReadOutput := false
 	for _, m := range r.Messages {
 		for _, c := range m.Content {
 			if (c.ToolCall != nil ||
@@ -443,6 +456,10 @@ func (p *Client) Prepare(
 			if err != nil {
 				return llm.Request{}, err
 			}
+			if item["type"] == "video_read_call_output" {
+				hasVideoReadOutput = true
+			}
+			inlineMediaBytes += countInlineMediaDataURLBytes(item)
 			// Reassemble parts from the same output message, preserving its ID,
 			// phase, and content order instead of repeating a provider item ID.
 			itemID, _ := item["id"].(string)
@@ -459,6 +476,12 @@ func (p *Client) Prepare(
 			}
 			input = append(input, item)
 		}
+	}
+	if hasVideoReadOutput && inlineMediaBytes >= maxRequestInlineMediaBytes {
+		return llm.Request{}, wire.unsupported(
+			"inline image and audio data URLs total %d bytes, reaching the 512 MiB request limit",
+			inlineMediaBytes,
+		)
 	}
 	body["input"] = input
 	req, err := p.client.Prepare(requested, r, body, adjustments, changes)
@@ -728,6 +751,7 @@ func nativeOutputActivity(part llm.Content) bool {
 		}
 		kind := part.Opaque.Type
 		return strings.HasSuffix(kind, "_call") ||
+			strings.HasSuffix(kind, "_call_output") ||
 			strings.HasPrefix(kind, "mcp_") ||
 			strings.HasSuffix(kind, "_approval_request") ||
 			strings.HasSuffix(kind, "_approval_response")
@@ -750,6 +774,10 @@ type codec struct {
 	// namespace, and each flat deferred tool to its own name, so a
 	// function_call item built for it names it.
 	namespaces map[string]string
+	// videoCalls maps each replayed client video call_id to its Responses
+	// item type ("video_metadata_call" or "video_read_call") so its
+	// matching llm.ToolResult encodes as the corresponding call output.
+	videoCalls map[string]string
 }
 
 // functionCall builds the function_call item for c. A call Dashi builds
@@ -860,6 +888,11 @@ func (wire codec) encodeData(
 			return nil, wire.unsupported("audio in assistant message")
 		}
 		return wire.encodeAudio(*b.Audio)
+	case content.KindVideo:
+		if assistant {
+			return nil, wire.unsupported("video in assistant message")
+		}
+		return wire.encodeVideo(*b.Video)
 	default:
 		return nil, wire.unsupported("content kind %q", b.Kind)
 	}
@@ -1026,14 +1059,30 @@ func (wire codec) encode(
 		if c.Replay != nil && c.Replay.Unit != llm.OpaqueUnitItem {
 			return nil, wire.unsupported("tool call replay unit")
 		}
+		if c.Replay != nil && isClientVideoCallType(c.Replay.Type) {
+			if wire.videoCalls != nil {
+				wire.videoCalls[c.ToolCall.ID] = c.Replay.Type
+			}
+			return providerhttp.Overlay(
+				wire.origin,
+				c.Replay,
+				map[string]any{"call_id": c.ToolCall.ID},
+			)
+		}
 		return providerhttp.Overlay(
 			wire.origin,
 			c.Replay,
 			wire.functionCall(c),
 		)
 	case llm.ContentToolResult:
+		if callType := wire.videoCalls[c.ToolResult.CallID]; callType != "" {
+			return wire.encodeVideoToolResult(callType, *c.ToolResult)
+		}
 		blocks := make([]any, 0, len(c.ToolResult.Output.Content))
 		for _, b := range c.ToolResult.Output.Content {
+			if b.Kind == content.KindVideo {
+				return nil, wire.unsupported("video in tool result")
+			}
 			v, err := wire.encodeData(b, false)
 			if err != nil {
 				return nil, err
@@ -1252,6 +1301,12 @@ func (wire codec) decodeWithPartial(raw []byte, requested llm.ModelRef, partial 
 					llm.ErrorProtocol,
 					"completed response contains invalid tool arguments",
 				)
+			case c.Opaque != nil && c.Opaque.Partial && isClientVideoCallType(c.Opaque.Type):
+				return r, providerhttp.Failure(
+					wire.origin.Provider,
+					llm.ErrorProtocol,
+					"completed response contains incomplete video tool call",
+				)
 			case c.ToolCall != nil:
 				stop = "tool_use"
 			case c.Refusal != nil:
@@ -1352,6 +1407,10 @@ func (wire codec) decodeOutputItem(raw json.RawMessage, searchCall string) ([]ll
 		return wire.decodeToolSearchCall(raw, replay)
 	case "tool_search_output":
 		return wire.decodeToolSearchOutput(raw, replay, searchCall)
+	case "video_read_call", "video_metadata_call":
+		return wire.decodeVideoCall(raw, replay)
+	case "video_read_call_output", "video_metadata_call_output":
+		return wire.decodeVideoCallOutput(raw, replay)
 	case "message":
 		var message struct{ Content []json.RawMessage }
 		if err := json.Unmarshal(raw, &message); err != nil {

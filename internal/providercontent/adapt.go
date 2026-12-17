@@ -759,11 +759,26 @@ func checkBlock(b content.Block, origin content.Origin) error {
 	}
 	if source != nil && (source.ID != "" || source.URI != "") &&
 		!sameFileScope(source.Origin, origin) {
+		if b.Video != nil && source.ID != "" && source.URI == "" &&
+			isOpenAIClientVideoOrigin(source.Origin) &&
+			origin.Provider == "openai" && origin.API == "openai.responses" {
+			return nil
+		}
 		return errors.New(
 			"providercontent: file reference requires its original provider, API, and scope",
 		)
 	}
 	return nil
+}
+
+const openAIClientVideoAPI = "openai.responses.client_video"
+
+func isOpenAIClientVideoOrigin(o content.Origin) bool {
+	return o == content.Origin{
+		Provider: "openai",
+		API:      openAIClientVideoAPI,
+		Scope:    "client",
+	}
 }
 
 func sameFileScope(a, b content.Origin) bool {

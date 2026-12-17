@@ -610,7 +610,7 @@ func effortRank(name string) int {
 func unsupportedError(model string, f Feature) error {
 	fix := "remove it from the request or use a model that supports it"
 	switch f {
-	case FeatureImage, FeatureDocument, FeatureAudio, FeatureResource:
+	case FeatureImage, FeatureDocument, FeatureAudio, FeatureVideo, FeatureResource:
 		fix = fmt.Sprintf(
 			"remove the %s content or use a model that accepts it",
 			f,

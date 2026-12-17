@@ -186,6 +186,10 @@ func TestProviderToolRequestsFromItems(t *testing.T) {
 				{"id":"item_12","type":"mcp_call","name":"read","server_label":"docs","arguments":"{}"},
 				{"id":"item_13","type":"mcp_list_tools","server_label":"docs","tools":[]},
 				{"type":"mcp_approval_request","id":"a1","name":"read","server_label":"docs","arguments":"{}"},
+				{"id":"vrc_1","type":"video_read_call","call_id":"call_v1","execution":"server","status":"completed"},
+				{"id":"vro_1","type":"video_read_call_output","call_id":"call_v1","execution":"server","status":"completed","output":{}},
+				{"id":"vmc_1","type":"video_metadata_call","call_id":"call_vm1","execution":"server","status":"completed"},
+				{"id":"vmo_1","type":"video_metadata_call_output","call_id":"call_vm1","execution":"server","status":"completed","output":{}},
 				{"id":"item_14","type":"x_search_call","status":"completed"}
 			],` + usage,
 			want: map[string]int{
