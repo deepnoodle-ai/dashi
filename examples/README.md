@@ -50,7 +50,9 @@ recipes, which use scripted stand-ins and need no API key.
 | `vision`          | Anthropic | Describing an image from a URL or a local file          |
 | `documents`       | Anthropic | Asking about a text or PDF document, with citations     |
 | `attachment_refs` | Anthropic | A stored file named by ID, loaded for each request      |
-| `batch_speech`    | OpenAI    | Synthesizing a short speech clip, then transcribing it  |
+| `batch_speech`    | OpenAI    | Synthesizing a short speech clip, then transcribing it       |
+| `openai_audio`    | OpenAI    | Audio understanding with `gpt-6.3-astra` (`input_audio`)     |
+| `openai_video`    | OpenAI    | Video understanding with `gpt-6.3-astra` (`video_read`)      |
 | `live_duplex`     | Google    | Full-duplex live voice conversation (`gemini-live-duplex-1`) |
 | `openai_live`     | OpenAI    | Full-duplex live voice conversation (`gpt-live-1.1`)         |
 
