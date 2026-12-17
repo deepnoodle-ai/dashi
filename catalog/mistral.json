@@ -12,6 +12,76 @@
   ],
   "models": [
     {
+      "model": "mistral-5-flash",
+      "apis": [
+        "openai.completions"
+      ],
+      "snapshot": "mistral-5-0-flash",
+      "lifecycle": "preview",
+      "note": "Public preview. Mistral 5 Flash (422B total / 24B active MoE) with text and image inputs and low, high, and max reasoning efforts. Mistral publishes no cache-write price; cache_write is set equal to input. Documented 2026-12-17: https://docs.mistral.ai/models/mistral-5-flash.",
+      "qualified_at": "2026-12-17",
+      "capabilities": {
+        "features": {
+          "text": "supported",
+          "image": "supported",
+          "reasoning_effort": "supported",
+          "max_tokens": "supported"
+        },
+        "context_window": 1048576,
+        "reasoning_efforts": [
+          "low",
+          "high",
+          "max"
+        ]
+      },
+      "pricing": {
+        "currency": "USD",
+        "updated_at": "2026-12-17",
+        "reference": "https://mistral.ai/pricing/api/",
+        "base": {
+          "input": "0.21",
+          "output": "0.6",
+          "cache_read": "0.025",
+          "cache_write": "0.21"
+        }
+      }
+    },
+    {
+      "model": "mistral-5-nano",
+      "apis": [
+        "openai.completions"
+      ],
+      "snapshot": "mistral-5-0-nano",
+      "lifecycle": "preview",
+      "note": "Public preview. Mistral 5 Nano (95B total / 6.7B active MoE) with text and image inputs and low, high, and max reasoning efforts. Mistral publishes no cache-write price; cache_write is set equal to input. Documented 2026-12-17: https://docs.mistral.ai/models/mistral-5-nano.",
+      "qualified_at": "2026-12-17",
+      "capabilities": {
+        "features": {
+          "text": "supported",
+          "image": "supported",
+          "reasoning_effort": "supported",
+          "max_tokens": "supported"
+        },
+        "context_window": 1048576,
+        "reasoning_efforts": [
+          "low",
+          "high",
+          "max"
+        ]
+      },
+      "pricing": {
+        "currency": "USD",
+        "updated_at": "2026-12-17",
+        "reference": "https://mistral.ai/pricing/api/",
+        "base": {
+          "input": "0.105",
+          "output": "0.3",
+          "cache_read": "0.0125",
+          "cache_write": "0.105"
+        }
+      }
+    },
+    {
       "model": "mistral-medium-latest",
       "apis": [
         "openai.completions"

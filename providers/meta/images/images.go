@@ -54,7 +54,8 @@ type Config struct {
 	Client *http.Client
 
 	// Models adds or replaces exact-model evidence scoped to API and
-	// Endpoint. The public endpoint has built-in evidence for muse-image-1.0.
+	// Endpoint. The public endpoint has built-in evidence for muse-image-2.0
+	// and muse-image-1.0.
 	Models map[string]media.ModelInfo
 
 	// CapabilityPolicy defaults to sending unknown support and recording it;
@@ -119,7 +120,8 @@ func New(config Config) (*Client, error) {
 	}
 	models := map[string]media.ModelInfo{}
 	if config.Endpoint == DefaultEndpoint {
-		models[museImage] = builtInModel(config.Endpoint)
+		models[museImage1] = builtInMuseImage1(config.Endpoint)
+		models[museImage2] = builtInMuseImage2(config.Endpoint)
 	}
 	for name, info := range config.Models {
 		if err := info.Validate(); err != nil {
@@ -154,13 +156,16 @@ func New(config Config) (*Client, error) {
 	}, nil
 }
 
-const museImage = "muse-image-1.0"
+const (
+	museImage1 = "muse-image-1.0"
+	museImage2 = "muse-image-2.0"
+)
 
-// builtInModel records Muse Image limits from Meta's docs. Muse accepts any
-// aspect ratio up to 16:1, which a list cannot state, so aspect ratios stay
-// unclaimed: the adjust policy sends them and records them as unverified, and
-// the adapter itself rejects ratios beyond 16:1.
-func builtInModel(endpoint string) media.ModelInfo {
+// builtInMuseImage1 records Muse Image 1 limits from Meta's docs. Muse Image 1
+// accepts any aspect ratio up to 16:1, which a list cannot state, so aspect
+// ratios stay unclaimed: the adjust policy sends them and records them as
+// unverified, and the adapter itself rejects ratios beyond 16:1.
+func builtInMuseImage1(endpoint string) media.ModelInfo {
 	return media.ModelInfo{
 		Image: &media.ImageCapabilities{
 			Generate:        model.SupportSupported,
@@ -171,13 +176,42 @@ func builtInModel(endpoint string) media.ModelInfo {
 			MaxCount:        maxCount,
 		},
 		Evidence: model.ModelEvidence{
-			Model:       museImage,
+			Model:       museImage1,
 			API:         API,
 			Endpoint:    endpoint,
 			Owner:       "Dashi",
-			Source:      "https://dev.meta.ai/docs/image-generation",
+			Source:      "https://dev.meta.ai/docs/muse-image#muse-image-1",
 			Method:      model.EvidenceDocumentation,
 			QualifiedAt: time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC),
+		},
+	}
+}
+
+// builtInMuseImage2 records Muse Image 2 limits from Meta's docs: exact sizes
+// with aspect ratios from 1:4 to 4:1 and 262,144 to 4,608,000 pixels (counting
+// each edge rounded up to a multiple of 16), plus "auto" size selection.
+func builtInMuseImage2(endpoint string) media.ModelInfo {
+	return media.ModelInfo{
+		Image: &media.ImageCapabilities{
+			Generate: model.SupportSupported,
+			Edit:     model.SupportSupported,
+			Mask:     model.SupportUnsupported,
+			SizeBounds: &media.ImageSizeBounds{
+				MaxPixels:      museImage2MaxPixels,
+				MaxAspectRatio: museImage2MaxAspectRatio,
+			},
+			Resolutions:     []string{"auto"},
+			OutputMIMETypes: []string{"image/webp", "image/png", "image/jpeg"},
+			MaxCount:        maxCount,
+		},
+		Evidence: model.ModelEvidence{
+			Model:       museImage2,
+			API:         API,
+			Endpoint:    endpoint,
+			Owner:       "Dashi",
+			Source:      "https://dev.meta.ai/docs/muse-image",
+			Method:      model.EvidenceDocumentation,
+			QualifiedAt: time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC),
 		},
 	}
 }

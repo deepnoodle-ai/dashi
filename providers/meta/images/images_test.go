@@ -20,7 +20,7 @@ var tinyPNG = []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0, 'I
 
 func generateInput() media.ImageInput {
 	return media.ImageInput{
-		Model:     museImage,
+		Model:     museImage1,
 		Operation: media.ImageGenerate,
 		Prompt:    []content.Block{content.TextBlock("A ceramic fox")},
 	}
@@ -46,10 +46,17 @@ func bodyFields(t *testing.T, request media.ImageRequest) map[string]any {
 
 func TestNewBuiltInEvidenceOnlyAtPublicEndpoint(t *testing.T) {
 	client := defaultClient(t)
-	info, ok := client.ModelInfo(museImage)
+	info, ok := client.ModelInfo(museImage1)
 	if !ok || info.Image.Mask != model.SupportUnsupported ||
 		info.Evidence.Endpoint != DefaultEndpoint || info.Image.MaxCount != 10 {
 		t.Fatalf("built-in evidence = %+v, %v", info, ok)
+	}
+	info2, ok := client.ModelInfo(museImage2)
+	if !ok || info2.Image.Mask != model.SupportUnsupported ||
+		info2.Image.SizeBounds == nil || info2.Image.SizeBounds.MaxAspectRatio != 4 ||
+		info2.Image.SizeBounds.MaxPixels != museImage2MaxPixels ||
+		info2.Evidence.Endpoint != DefaultEndpoint || info2.Image.MaxCount != 10 {
+		t.Fatalf("built-in muse-image-2.0 evidence = %+v, %v", info2, ok)
 	}
 	if client.Provider() != "meta" || client.API() != API {
 		t.Fatalf("identity = %s %s", client.Provider(), client.API())
@@ -58,8 +65,11 @@ func TestNewBuiltInEvidenceOnlyAtPublicEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := gateway.ModelInfo(museImage); ok {
+	if _, ok := gateway.ModelInfo(museImage1); ok {
 		t.Fatal("custom endpoint must not inherit public evidence")
+	}
+	if _, ok := gateway.ModelInfo(museImage2); ok {
+		t.Fatal("custom endpoint must not inherit public muse-image-2.0 evidence")
 	}
 	if _, err := New(Config{Endpoint: "https://gateway.example/v1"}); err == nil {
 		t.Fatal("custom endpoint without provider identity was accepted")
@@ -117,7 +127,7 @@ func TestPrepareGenerateBody(t *testing.T) {
 	}
 	fields := bodyFields(t, request)
 	want := map[string]any{
-		"model":              museImage,
+		"model":              museImage1,
 		"prompt":             "A ceramic fox",
 		"size":               "1824x1026",
 		"n":                  float64(1),
@@ -337,6 +347,64 @@ func TestSendImageErrors(t *testing.T) {
 		if !errors.As(err, &mediaErr) || mediaErr.Category != tc.category ||
 			mediaErr.Retryable != tc.retryable || mediaErr.Status != tc.status {
 			t.Errorf("status %d: error = %+v", tc.status, err)
+		}
+	}
+}
+
+func TestMuseImage2ExactSizeAutoAndBounds(t *testing.T) {
+	client := defaultClient(t)
+
+	// Exact size is sent verbatim with no size adjustment.
+	input := media.ImageInput{
+		Model:     museImage2,
+		Operation: media.ImageGenerate,
+		Prompt:    []content.Block{content.TextBlock("A ceramic fox")},
+		Settings:  media.ImageSettings{Size: media.Size{Width: 1280, Height: 720}},
+	}
+	req, err := client.PrepareImageWithOptions(t.Context(), input, Options{
+		SafetyIdentifier: "user-hash-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := bodyFields(t, req)
+	if fields["model"] != museImage2 || fields["size"] != "1280x720" ||
+		fields["safety_identifier"] != "user-hash-1" {
+		t.Fatalf("fields = %v", fields)
+	}
+	for _, adj := range req.Snapshot().Adjustments {
+		if adj.Setting == "size" {
+			t.Fatalf("muse-image-2.0 exact size should not emit size adjustment: %+v", adj)
+		}
+	}
+
+	// Non-multiple-of-16 size whose rounded-up pixel count meets 262,144 succeeds.
+	input.Settings = media.ImageSettings{Size: media.Size{Width: 500, Height: 500}}
+	if _, err := client.PrepareImage(t.Context(), input); err != nil {
+		t.Fatalf("500x500 (rounds to 512x512) rejected: %v", err)
+	}
+
+	// Resolution "auto" maps to size: "auto".
+	input.Settings = media.ImageSettings{Resolution: "auto"}
+	req, err = client.PrepareImage(t.Context(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bodyFields(t, req)["size"]; got != "auto" {
+		t.Fatalf("auto resolution size = %v", got)
+	}
+
+	// Rejects aspect ratios beyond 4:1 and sizes outside pixel bounds.
+	for name, settings := range map[string]media.ImageSettings{
+		"ratio_5_1": {AspectRatio: "5:1"},
+		"size_5_1":  {Size: media.Size{Width: 2560, Height: 512}},
+		"too_small": {Size: media.Size{Width: 400, Height: 400}},
+		"too_large": {Size: media.Size{Width: 2145, Height: 2145}},
+		"bad_res":   {Resolution: "2k"},
+	} {
+		input.Settings = settings
+		if _, err := client.PrepareImage(t.Context(), input); err == nil {
+			t.Errorf("%s: invalid muse-image-2.0 setting accepted", name)
 		}
 	}
 }

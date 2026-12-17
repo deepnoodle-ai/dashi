@@ -578,15 +578,29 @@ func wrote(t *testing.T, f *fakeConn, i int) map[string]any {
 var history = []realtime.HistoryItem{{Speaker: realtime.SpeakerUser, Text: "My color is teal."}, {Speaker: realtime.SpeakerAssistant, Text: "Got it <teal>."}}
 
 func TestGeminiHistorySeedsOneClientContent(t *testing.T) {
+	// gemini-live-1 (default) rejects setup.history_config and seeds history
+	// with turnComplete: false.
 	f := fake(`{"setupComplete":{}}`)
 	connectConfig(t, true, f, realtime.Config{History: history})
 	setup := object(wrote(t, f, 0), "setup")
-	if got, _ := json.Marshal(setup["historyConfig"]); string(got) != `{"initialHistoryInClientContent":true}` {
-		t.Fatalf("historyConfig %s", got)
+	if _, ok := setup["historyConfig"]; ok {
+		t.Fatalf("gemini-live-1 must omit historyConfig, got %v", setup["historyConfig"])
 	}
-	want := `{"clientContent":{"turnComplete":true,"turns":[{"parts":[{"text":"My color is teal."}],"role":"user"},{"parts":[{"text":"Got it <teal>."}],"role":"model"}]}}`
+	want := `{"clientContent":{"turnComplete":false,"turns":[{"parts":[{"text":"My color is teal."}],"role":"user"},{"parts":[{"text":"Got it <teal>."}],"role":"model"}]}}`
 	if got := string(f.writes[1]); got != want || len(f.writes) != 2 {
 		t.Fatalf("seed %s (%d writes)", got, len(f.writes))
+	}
+
+	// gemini-4-live and gemini-3.8-live keep historyConfig and turnComplete: true.
+	f4 := fake(`{"setupComplete":{}}`)
+	connectConfig(t, true, f4, realtime.Config{Model: "gemini-4-live", History: history})
+	setup4 := object(wrote(t, f4, 0), "setup")
+	if got, _ := json.Marshal(setup4["historyConfig"]); string(got) != `{"initialHistoryInClientContent":true}` {
+		t.Fatalf("historyConfig %s", got)
+	}
+	want4 := `{"clientContent":{"turnComplete":true,"turns":[{"parts":[{"text":"My color is teal."}],"role":"user"},{"parts":[{"text":"Got it <teal>."}],"role":"model"}]}}`
+	if got := string(f4.writes[1]); got != want4 || len(f4.writes) != 2 {
+		t.Fatalf("seed %s (%d writes)", got, len(f4.writes))
 	}
 }
 func TestGeminiSetupWithoutHistoryOmitsHistoryConfig(t *testing.T) {

@@ -202,7 +202,8 @@ func (s *Session) seedHistory(ctx context.Context, history []realtime.HistoryIte
 			}
 			turns = append(turns, map[string]any{"role": role, "parts": []any{map[string]any{"text": h.Text}}})
 		}
-		return s.Write(ctx, map[string]any{"clientContent": map[string]any{"turns": turns, "turnComplete": true}})
+		turnComplete := s.info.Model != "gemini-live-1"
+		return s.Write(ctx, map[string]any{"clientContent": map[string]any{"turns": turns, "turnComplete": turnComplete}})
 	}
 	for _, h := range history {
 		// xAI documents input_text for user text and text for assistant

@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Catalog models:** Added OpenAI `gpt-6.3-astra` and Mistral
+  `mistral-5-flash` / `mistral-5-nano`, and featured them in the CLI.
+- **Meta Muse Image 2 and Video 2:** Added `muse-image-2.0` support and
+  `SafetyIdentifier` to `providers/meta/images`, and added
+  `providers/meta/videos` for `muse-video-2.0` async video jobs.
+- **Gemini Live 1:** `providers/google/geminilive` now defaults to
+  `gemini-live-1` on the Gemini API and also accepts it on Vertex AI.
+  `gemini-live-duplex-1` is rejected with a note that it requires Live Interactions.
+
+### Removed
+
+- **Meta Contributor models:** Removed `muse-spark-1.3-contributor` and
+  `muse-spark-1.2-contributor`, which Meta shut down on Model API on 2026-12-16.
+
 ## [0.33.1] - 2026-12-15
 
 ### Changed

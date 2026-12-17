@@ -145,8 +145,9 @@ func TestVertexTokenFailureKeepsOAuthCode(t *testing.T) {
 	}
 }
 
-// The Gemini API defaults to gemini-4-live and also accepts gemini-3.8-live;
-// Vertex uses gemini-3.8-live. Info reports the model sent.
+// The Gemini API defaults to gemini-live-1 and also accepts gemini-4-live and
+// gemini-3.8-live; Vertex defaults to gemini-3.8-live and accepts gemini-live-1.
+// Info reports the model sent.
 func TestLiveModelSelection(t *testing.T) {
 	vertex := &VertexConfig{Project: "p", Location: "us-central1", TokenSource: &countingTokens{}}
 	prefix := "projects/p/locations/us-central1/publishers/google/models/"
@@ -154,9 +155,11 @@ func TestLiveModelSelection(t *testing.T) {
 		name, model, want, sent string
 		vertex                  *VertexConfig
 	}{
-		{"api default", "", DefaultModel, "models/gemini-4-live", nil},
+		{"api default", "", DefaultModel, "models/gemini-live-1", nil},
+		{"api 4-live", "gemini-4-live", "gemini-4-live", "models/gemini-4-live", nil},
 		{"api 3.8", "gemini-3.8-live", "gemini-3.8-live", "models/gemini-3.8-live", nil},
 		{"vertex default", "", DefaultVertexModel, prefix + "gemini-3.8-live", vertex},
+		{"vertex live-1", "gemini-live-1", "gemini-live-1", prefix + "gemini-live-1", vertex},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			conn := &ackConn{}
@@ -193,6 +196,9 @@ func TestLiveModelSelection(t *testing.T) {
 	var e *realtime.Error
 	if _, err := c.Connect(context.Background(), realtime.Config{Model: "gemini-4-live-translate"}); !errors.As(err, &e) || e.Category != realtime.ErrorUnsupported {
 		t.Fatalf("error %v", err)
+	}
+	if _, err := c.Connect(context.Background(), realtime.Config{Model: "gemini-live-duplex-1"}); !errors.As(err, &e) || e.Category != realtime.ErrorUnsupported || !strings.Contains(err.Error(), "Live Interactions") {
+		t.Fatalf("duplex error %v", err)
 	}
 }
 

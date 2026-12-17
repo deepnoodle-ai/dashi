@@ -14,11 +14,13 @@ import (
 )
 
 // DefaultModel is the Live model on the Gemini Developer API.
-// DefaultVertexModel is the one on Vertex AI, which did not serve
-// gemini-4-live on 2026-12-08. Connect uses the destination's default when
-// realtime.Config.Model is empty; the Gemini API also accepts gemini-3.8-live.
+// DefaultVertexModel is the default on Vertex AI. Connect uses the
+// destination's default when realtime.Config.Model is empty; the Gemini API
+// accepts gemini-live-1, gemini-4-live, and gemini-3.8-live, and Vertex
+// accepts gemini-live-1 and gemini-3.8-live. gemini-live-duplex-1 requires
+// the Live Interactions API and is not served on BidiGenerateContent.
 const (
-	DefaultModel       = "gemini-4-live"
+	DefaultModel       = "gemini-live-1"
 	DefaultVertexModel = "gemini-3.8-live"
 )
 
