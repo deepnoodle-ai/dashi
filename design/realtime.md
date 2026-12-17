@@ -5,15 +5,17 @@ session and Runner. It accepts audio, text and caller-executed tool results.
 It emits audio, transcript updates, tool calls, interruption and usage evidence.
 Applications own devices, playback, tool authority, persistence and spending.
 
-Construct `geminilive.New` or `voice.New` with explicit destination credentials,
-then `Connect(ctx, realtime.Config{Instructions: ..., Tools: ..., History: ...})`.
+Construct `geminilive.New`, `voice.New`, or `live.New` (`providers/openai/live`)
+with explicit destination credentials, then `Connect(ctx, realtime.Config{Instructions: ..., Tools: ..., History: ...})`.
 Connect waits for setup acknowledgment, then sends History. Its context owns
 the connection lifetime.
 Read with one Receive loop; Send serializes concurrent writers. Close releases
 blocked reads. Setup is limited to 20 seconds. No operation reconnects or retries.
 
 The initial qualified formats are PCM signed 16-bit little endian, mono:
-Gemini input 16000 Hz/output 24000 Hz; Grok input/output 24000 Hz. Info reports
+Gemini input 16000 Hz/output 24000 Hz; Grok input/output 24000 Hz; OpenAI
+GPT-Live matching input/output 24000 Hz (default) or 16000 Hz (G.711 is not
+exposed while `Command.Validate` requires even-byte 16-bit samples). Info reports
 those effective formats. Unsupported formats, native provider tools, non-object
 schemas and invalid commands fail before dispatch. Audio commands are limited to
 256 KiB; wire messages to 2 MiB; tool JSON and text commands to 64 KiB; pending
@@ -76,7 +78,8 @@ The app must start a new connection explicitly and reconcile unknown tool effect
 
 Adapters target `gemini-live-1` (the Gemini API default), `gemini-live-duplex-1`
 (Gemini API only, over Live Interactions WebSocket), `gemini-4-live`,
-`gemini-3.8-live` (the Vertex default), and `grok-voice-3.0`. `gemini-live-1`
+`gemini-3.8-live` (the Vertex default), `grok-voice-3.0`, and OpenAI
+`gpt-live-1.1` (default) / `gpt-live-1`. `gemini-live-1`
 rejects `setup.history_config` on `BidiGenerateContent` and seeds history with
 `turnComplete: false`. `gemini-live-duplex-1` connects to
 `wss://generativelanguage.googleapis.com/v1beta/interactions/live` with
@@ -86,12 +89,25 @@ JPEG frames), and `CommandToolResult` (`function_result`), and sends
 `interaction.complete` on `Close`. Over WebSockets, callers must stream
 continuous 16 kHz PCM audio (or zero-PCM silence chunks every 100–500 ms during
 pauses) so full-duplex inference does not stall or hit Google's 60-second idle
-timeout. xAI serves a different model for an id it does not know, so Grok's
+timeout. `providers/openai/live` connects to
+`wss://api.openai.com/v1/live/sessions` with `session.start` (`store: false`,
+optional `input` history and `DeveloperInput`), streams continuous PCM via
+`session.input_audio.append`, sends mid-session `CommandText` as
+`session.thinking.append` (`delegation_id: null`), and sends `session.close` on
+`Close`. It supports client delegation (default; `session.delegation.created`
+surfaces as `EventToolCall` named `delegate`, answered via `session.commentary.append`,
+`session.thinking.append`, or `session.instructions.append`) and managed
+Responses delegation via `ConnectWithOptions` (nested `response.output_item.done`
+function calls answered with `response.item.create` + `CommandRespond` /
+`response.create`, with `Info.NeedsResponseAfterTools` true). xAI serves a different model for an id it does not know, so Grok's
 Info.Model is the model that session.updated names. Gemini manual interruption
 and explicit Respond are unsupported. Grok CommandAudioEnd is unsupported with
 server VAD: mute by ceasing capture and input frames.
 
-Sources: [Live Interactions API](https://ai.google.dev/gemini-api/docs/live-api/live-interactions),
+Sources: [OpenAI GPT-Live WebSockets](https://developers.openai.com/api/docs/guides/voice-websockets?api=live),
+[OpenAI GPT-Live sessions](https://developers.openai.com/api/docs/guides/live-conversations),
+[OpenAI GPT-Live delegation](https://developers.openai.com/api/docs/guides/live-delegation),
+[Live Interactions API](https://ai.google.dev/gemini-api/docs/live-api/live-interactions),
 [Gemini Live Duplex 1](https://ai.google.dev/gemini-api/docs/models/gemini-live-duplex-1),
 [Gemini 4 Live](https://aistudio.google.com/docs/models/gemini-4-live),
 [Gemini 3.8 Live](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-live),

@@ -16,6 +16,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Gemini Live 1 and Duplex 1:** `providers/google/geminilive` defaults to
   `gemini-live-1` and supports `gemini-live-duplex-1` over Live Interactions
   WebSocket, plus `realtime.CommandVideo` (`realtime.VideoFrame`) for JPEG frames.
+- **OpenAI GPT-Live:** Added `providers/openai/live` for full-duplex
+  `gpt-live-1.1` / `gpt-live-1` voice over WebSockets with client and
+  Responses delegation, plus `examples/openai_live`.
 
 ### Removed
 
