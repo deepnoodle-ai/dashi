@@ -52,6 +52,15 @@ type AudioFrame struct {
 	Data   []byte
 	Format content.AudioFormat
 }
+
+// VideoFrame is one still video or screen frame sent to a live session.
+// MIMEType must be "image/jpeg". StreamID optionally distinguishes multiple
+// video streams, such as a camera and a screen share.
+type VideoFrame struct {
+	Data     []byte
+	MIMEType string
+	StreamID string
+}
 type ToolCall struct {
 	ID, Name  string
 	Arguments json.RawMessage
@@ -69,6 +78,7 @@ type CommandKind string
 
 const (
 	CommandAudio      CommandKind = "audio"
+	CommandVideo      CommandKind = "video"
 	CommandText       CommandKind = "text"
 	CommandToolResult CommandKind = "tool_result"
 	CommandRespond    CommandKind = "respond"
@@ -79,6 +89,7 @@ const (
 type Command struct {
 	Kind       CommandKind
 	Audio      *AudioFrame
+	Video      *VideoFrame
 	Text       string
 	ToolResult *ToolResult
 	Playback   *PlaybackPosition
@@ -186,6 +197,10 @@ type DialFunc func(context.Context, string, http.Header, *http.Client) (Connecti
 // larger one is split rather than refused.
 const MaxAudioBytes = 256 * 1024
 
+// MaxVideoBytes bounds one JPEG video frame so its base64 encoding fits
+// comfortably within MaxMessageBytes.
+const MaxVideoBytes = 1024 * 1024
+
 // MaxMessageBytes bounds one wire message either way. A setup message with
 // DefaultMaxTools ordinary tools and DefaultMaxInstructionBytes of
 // instructions fits; History goes in messages of its own.
@@ -259,6 +274,9 @@ func (c Command) Validate(format content.AudioFormat) error {
 	if c.Audio != nil {
 		count++
 	}
+	if c.Video != nil {
+		count++
+	}
 	if c.Text != "" {
 		count++
 	}
@@ -268,6 +286,10 @@ func (c Command) Validate(format content.AudioFormat) error {
 	switch c.Kind {
 	case CommandAudio:
 		if count != 1 || c.Audio == nil || len(c.Audio.Data) == 0 || len(c.Audio.Data) > MaxAudioBytes || len(c.Audio.Data)%2 != 0 || c.Audio.Format != format {
+			return Fail(ErrorInvalidRequest)
+		}
+	case CommandVideo:
+		if count != 1 || c.Video == nil || len(c.Video.Data) == 0 || len(c.Video.Data) > MaxVideoBytes || c.Video.MIMEType != "image/jpeg" || len(c.Video.StreamID) > 256 {
 			return Fail(ErrorInvalidRequest)
 		}
 	case CommandText:

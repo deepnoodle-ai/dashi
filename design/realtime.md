@@ -74,15 +74,26 @@ as text output as in the batch Gemini provider. Detail that does not add up
 to the totals stays explicitly incomplete. A disconnect ends the session.
 The app must start a new connection explicitly and reconcile unknown tool effects.
 
-Adapters target `gemini-4-live` (the Gemini API default), `gemini-3.8-live`
-(the Vertex default), and `grok-voice-3.0`. 4 Live takes the 3.8 setup
-unchanged when `thinkingLevel` is omitted, as Dashi does. xAI serves a different
-model for an id it does not know, so Grok's Info.Model is the model that
-session.updated names. Gemini manual
-interruption and explicit Respond are unsupported. Grok CommandAudioEnd is
-unsupported with server VAD: mute by ceasing capture and input frames.
+Adapters target `gemini-live-1` (the Gemini API default), `gemini-live-duplex-1`
+(Gemini API only, over Live Interactions WebSocket), `gemini-4-live`,
+`gemini-3.8-live` (the Vertex default), and `grok-voice-3.0`. `gemini-live-1`
+rejects `setup.history_config` on `BidiGenerateContent` and seeds history with
+`turnComplete: false`. `gemini-live-duplex-1` connects to
+`wss://generativelanguage.googleapis.com/v1beta/interactions/live` with
+`interaction.create` (`store: false`, optional silent `input` history), accepts
+`CommandAudio` (`input.audio.append`), `CommandVideo` (`input.video.append`
+JPEG frames), and `CommandToolResult` (`function_result`), and sends
+`interaction.complete` on `Close`. Over WebSockets, callers must stream
+continuous 16 kHz PCM audio (or zero-PCM silence chunks every 100–500 ms during
+pauses) so full-duplex inference does not stall or hit Google's 60-second idle
+timeout. xAI serves a different model for an id it does not know, so Grok's
+Info.Model is the model that session.updated names. Gemini manual interruption
+and explicit Respond are unsupported. Grok CommandAudioEnd is unsupported with
+server VAD: mute by ceasing capture and input frames.
 
-Sources: [Gemini 4 Live](https://aistudio.google.com/docs/models/gemini-4-live),
+Sources: [Live Interactions API](https://ai.google.dev/gemini-api/docs/live-api/live-interactions),
+[Gemini Live Duplex 1](https://ai.google.dev/gemini-api/docs/models/gemini-live-duplex-1),
+[Gemini 4 Live](https://aistudio.google.com/docs/models/gemini-4-live),
 [Gemini 3.8 Live](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-live),
 [Live capabilities](https://ai.google.dev/gemini-api/docs/live-api/capabilities),
 [Vertex Live API](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api),
