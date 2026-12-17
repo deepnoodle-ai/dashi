@@ -141,7 +141,7 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 	model, provider := "grok-voice-3.0", "grok"
 	rate := 24000
 	if c.google {
-		model, provider = "gemini-4-live", "google"
+		model, provider = "gemini-live-1", "google"
 		if c.vertex != nil {
 			model = "gemini-3.8-live"
 		}
@@ -150,11 +150,14 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 	if in.Model == "" {
 		in.Model = model
 	}
+	if c.google && in.Model == "gemini-live-duplex-1" {
+		return nil, realtime.Failf(realtime.ErrorUnsupported, "gemini-live-duplex-1 requires the Live Interactions API, not BidiGenerateContent")
+	}
 	if !supportedModel(c.google, in.Model) {
 		return nil, realtime.Fail(realtime.ErrorUnsupported)
 	}
-	if c.vertex != nil && in.Model != "gemini-3.8-live" {
-		return nil, realtime.Failf(realtime.ErrorUnsupported, "Vertex serves gemini-3.8-live, not %s", in.Model)
+	if c.vertex != nil && in.Model != "gemini-3.8-live" && in.Model != "gemini-live-1" {
+		return nil, realtime.Failf(realtime.ErrorUnsupported, "Vertex serves gemini-live-1 and gemini-3.8-live, not %s", in.Model)
 	}
 	model = in.Model
 	input := content.AudioFormat{Encoding: "pcm_s16le", SampleRateHz: rate, Channels: 1}
@@ -198,8 +201,10 @@ func (c *Client) Connect(ctx context.Context, in realtime.Config) (realtime.Sess
 		if len(tools) > 0 {
 			body["tools"] = []any{map[string]any{"functionDeclarations": tools}}
 		}
-		if len(in.History) > 0 {
-			// Without this, Gemini treats clientContent as a turn to answer.
+		if len(in.History) > 0 && model != "gemini-live-1" {
+			// Without this, gemini-3.8-live and gemini-4-live treat
+			// clientContent as a turn to answer. gemini-live-1 rejects
+			// setup.history_config and seeds history with turnComplete: false.
 			body["historyConfig"] = map[string]any{"initialHistoryInClientContent": true}
 		}
 		setup = map[string]any{"setup": body}
@@ -312,12 +317,11 @@ func CredentialHash(c *Client) string {
 }
 
 // supportedModel reports the Live models whose wire protocol Dashi speaks.
-// gemini-4-live replaced gemini-3.8-live on the Gemini API on 2026-12-02 with
-// the same setup. Vertex served only gemini-3.8-live on 2026-12-08, so Connect
-// rejects gemini-4-live there.
+// gemini-live-1 (GA 2026-12-16) and gemini-4-live share the BidiGenerateContent
+// setup with gemini-3.8-live; gemini-live-duplex-1 is Live Interactions only.
 func supportedModel(google bool, model string) bool {
 	if google {
-		return model == "gemini-4-live" || model == "gemini-3.8-live"
+		return model == "gemini-live-1" || model == "gemini-4-live" || model == "gemini-3.8-live"
 	}
 	return model == "grok-voice-3.0"
 }
