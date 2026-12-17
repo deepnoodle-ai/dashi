@@ -93,6 +93,7 @@ func run(ctx context.Context) error {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
+		defer cancel()
 		buf := make([]byte, chunkBytes)
 		for {
 			_, err := io.ReadFull(micOut, buf)
@@ -126,6 +127,7 @@ func run(ctx context.Context) error {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
+		defer cancel()
 		defer playIn.Close()
 		var lastSpeaker realtime.Speaker
 		for {
