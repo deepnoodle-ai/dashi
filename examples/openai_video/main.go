@@ -420,14 +420,20 @@ func (v *localVideo) Read(ctx context.Context, call responses.VideoReadCall) (re
 	if wantFrames {
 		frames, err := v.extractFrames(ctx, start, end, call.Frames)
 		if err != nil {
-			return responses.VideoReadOutput{}, err
+			if ctx.Err() != nil {
+				return responses.VideoReadOutput{}, ctx.Err()
+			}
+			return responses.VideoReadOutput{Error: err.Error()}, nil
 		}
 		out.Frames = frames
 	}
 	if wantAudio && v.meta.HasAudio && (end-start) >= 0.0125 {
 		wav, err := v.extractAudioWAV(ctx, start, end-start)
 		if err != nil {
-			return responses.VideoReadOutput{}, err
+			if ctx.Err() != nil {
+				return responses.VideoReadOutput{}, ctx.Err()
+			}
+			return responses.VideoReadOutput{Error: err.Error()}, nil
 		}
 		if len(wav) > 44 {
 			out.Audio = &responses.VideoReadAudio{
@@ -456,11 +462,17 @@ func (v *localVideo) extractFrames(ctx context.Context, start, end float64, cfg 
 		fps = float64(maxClientFrames) / dur
 	}
 
-	var filters []string
+	var cropFilter string
 	if cfg != nil && len(cfg.Crop) > 0 {
-		if cropFilter := parseCropFilter(cfg.Crop, v.meta.Width, v.meta.Height); cropFilter != "" {
-			filters = append(filters, cropFilter)
+		var err error
+		cropFilter, err = parseCropFilter(cfg.Crop, v.meta.Width, v.meta.Height)
+		if err != nil {
+			return nil, err
 		}
+	}
+	var filters []string
+	if cropFilter != "" {
+		filters = append(filters, cropFilter)
 	}
 	filters = append(filters, fmt.Sprintf("fps=%g", fps))
 	if cfg != nil && cfg.Size != nil && cfg.Size.Width > 0 && cfg.Size.Height > 0 {
@@ -504,10 +516,8 @@ func (v *localVideo) extractFrames(ctx context.Context, start, end float64, cfg 
 	if len(names) == 0 {
 		single := filepath.Join(tmpDir, "frame_0001.jpg")
 		var singleFilters []string
-		if cfg != nil && len(cfg.Crop) > 0 {
-			if cropFilter := parseCropFilter(cfg.Crop, v.meta.Width, v.meta.Height); cropFilter != "" {
-				singleFilters = append(singleFilters, cropFilter)
-			}
+		if cropFilter != "" {
+			singleFilters = append(singleFilters, cropFilter)
 		}
 		if cfg != nil && cfg.Size != nil && cfg.Size.Width > 0 && cfg.Size.Height > 0 {
 			singleFilters = append(singleFilters, fmt.Sprintf("scale=%d:%d", cfg.Size.Width, cfg.Size.Height))
@@ -572,7 +582,11 @@ func (v *localVideo) extractAudioWAV(ctx context.Context, start, dur float64) ([
 	return stdout.Bytes(), nil
 }
 
-func parseCropFilter(raw json.RawMessage, srcW, srcH int) string {
+func parseCropFilter(raw json.RawMessage, srcW, srcH int) (string, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return "", nil
+	}
 	var c struct {
 		X      int `json:"x"`
 		Y      int `json:"y"`
@@ -581,17 +595,20 @@ func parseCropFilter(raw json.RawMessage, srcW, srcH int) string {
 		Width  int `json:"width"`
 		Height int `json:"height"`
 	}
-	if json.Unmarshal(raw, &c) != nil || c.Width <= 0 || c.Height <= 0 {
-		return ""
+	if err := json.Unmarshal(trimmed, &c); err != nil {
+		return "", fmt.Errorf("invalid crop specification: %w", err)
+	}
+	if c.Width <= 0 || c.Height <= 0 {
+		return "", errors.New("crop width and height must be positive")
 	}
 	x := max(0, max(c.X, c.Left))
 	y := max(0, max(c.Y, c.Top))
 	w := min(c.Width, srcW-x)
 	h := min(c.Height, srcH-y)
 	if w <= 0 || h <= 0 {
-		return ""
+		return "", fmt.Errorf("requested crop falls outside the %dx%d frame", srcW, srcH)
 	}
-	return fmt.Sprintf("crop=%d:%d:%d:%d", w, h, x, y)
+	return fmt.Sprintf("crop=%d:%d:%d:%d", w, h, x, y), nil
 }
 
 func probeVideo(ctx context.Context, ffprobePath, path string) (responses.VideoMetadataOutput, error) {
