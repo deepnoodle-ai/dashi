@@ -1081,6 +1081,28 @@ func (b *blockedWriteConn) Write(ctx context.Context, data []byte) error {
 	}
 }
 
+type gatedWriteConn struct {
+	*fakeConn
+	started chan struct{}
+	release chan struct{}
+}
+
+func (g *gatedWriteConn) Write(ctx context.Context, data []byte) error {
+	// Let session.start succeed, pause only on the first post-setup write.
+	if g.fakeConn.writeCount() != 1 {
+		return g.fakeConn.Write(ctx, data)
+	}
+	close(g.started)
+	select {
+	case <-g.release:
+		return g.fakeConn.Write(ctx, data)
+	case <-g.done:
+		return io.EOF
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 func TestCloseSendsSessionCloseAndUnblocksWriter(t *testing.T) {
 	t.Run("normal close writes session.close once", func(t *testing.T) {
 		f := fake(startedDefault)
@@ -1097,6 +1119,52 @@ func TestCloseSendsSessionCloseAndUnblocksWriter(t *testing.T) {
 		closeMsg := wrote(t, f, 1)
 		if closeMsg["type"] != "session.close" {
 			t.Fatalf("closeMsg = %v", closeMsg)
+		}
+	})
+
+	t.Run("close waits for brief in-flight write and still sends session.close", func(t *testing.T) {
+		gw := &gatedWriteConn{
+			fakeConn: fake(startedDefault),
+			started:  make(chan struct{}),
+			release:  make(chan struct{}),
+		}
+		c, err := New(Config{
+			APIKey: "sk-test",
+			Dial: func(context.Context, string, http.Header, *http.Client) (realtime.Connection, error) {
+				return gw, nil
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := c.Connect(context.Background(), realtime.Config{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sendDone := make(chan error, 1)
+		go func() {
+			sendDone <- s.Send(context.Background(), realtime.Command{Kind: realtime.CommandText, Text: "in-flight"})
+		}()
+		<-gw.started
+		closeDone := make(chan error, 1)
+		go func() {
+			closeDone <- s.Close()
+		}()
+		// Release the in-flight write well before closeWriteTimeout expires.
+		time.Sleep(10 * time.Millisecond)
+		close(gw.release)
+		if err := <-sendDone; err != nil {
+			t.Fatalf("in-flight send err = %v", err)
+		}
+		if err := <-closeDone; err != nil {
+			t.Fatalf("close err = %v", err)
+		}
+		if gw.writeCount() != 3 {
+			t.Fatalf("writes = %d, want 3 (session.start + thinking.append + session.close)", gw.writeCount())
+		}
+		closeMsg := wrote(t, gw.fakeConn, 2)
+		if closeMsg["type"] != "session.close" {
+			t.Fatalf("closeMsg = %v, want session.close", closeMsg)
 		}
 	})
 

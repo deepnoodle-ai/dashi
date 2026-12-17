@@ -55,7 +55,10 @@ func run(ctx context.Context) error {
 	if voice == "" {
 		voice = openailive.DefaultVoice
 	}
-	session, err := client.ConnectWithOptions(ctx, realtime.Config{
+	connCtx, cancelConn := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancelConn()
+	stopConnectCancel := context.AfterFunc(ctx, cancelConn)
+	session, err := client.ConnectWithOptions(connCtx, realtime.Config{
 		Model:        openailive.DefaultModel,
 		Voice:        voice,
 		Instructions: "Have a natural, concise spoken conversation.",
@@ -64,6 +67,7 @@ func run(ctx context.Context) error {
 			"Greet the caller briefly in English, then pause and listen.",
 		},
 	})
+	stopConnectCancel()
 	if err != nil {
 		return err
 	}

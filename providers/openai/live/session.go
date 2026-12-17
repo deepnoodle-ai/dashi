@@ -10,6 +10,7 @@ import (
 	"io"
 	"slices"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/deepnoodle-ai/dashi/internal/realtimewire"
@@ -36,7 +37,7 @@ type session struct {
 	mode                  DelegationType
 	mu                    sync.Mutex
 	readMu                sync.Mutex
-	writeMu               sync.Mutex
+	writeSem              chan struct{}
 	pending               map[string]pendingCall
 	seen                  map[string]bool
 	allowed               map[string]bool
@@ -55,12 +56,13 @@ type session struct {
 
 func newSession(ctx context.Context, conn realtime.Connection, info realtime.SessionInfo, mode DelegationType, allowed map[string]bool) *session {
 	s := &session{
-		conn:    conn,
-		info:    info,
-		mode:    mode,
-		pending: map[string]pendingCall{},
-		seen:    map[string]bool{},
-		allowed: allowed,
+		conn:     conn,
+		info:     info,
+		mode:     mode,
+		writeSem: make(chan struct{}, 1),
+		pending:  map[string]pendingCall{},
+		seen:     map[string]bool{},
+		allowed:  allowed,
 	}
 	s.stop = context.AfterFunc(ctx, func() { _ = conn.Close() })
 	return s
@@ -82,11 +84,20 @@ func (s *session) Close() error {
 	if alreadyClosed {
 		return nil
 	}
-	if sendClose && s.writeMu.TryLock() {
-		ctx, cancel := context.WithTimeout(context.Background(), closeWriteTimeout)
-		_ = s.write(ctx, map[string]any{"type": "session.close"})
-		cancel()
-		s.writeMu.Unlock()
+	if sendClose {
+		deadline := time.Now().Add(closeWriteTimeout)
+		timer := time.NewTimer(closeWriteTimeout)
+		select {
+		case s.writeSem <- struct{}{}:
+			timer.Stop()
+			if time.Until(deadline) > 0 {
+				ctx, cancel := context.WithDeadline(context.Background(), deadline)
+				_ = s.write(ctx, map[string]any{"type": "session.close"})
+				cancel()
+			}
+			<-s.writeSem
+		case <-timer.C:
+		}
 	}
 	if s.stop != nil {
 		s.stop()
@@ -168,8 +179,12 @@ func (s *session) Send(ctx context.Context, c realtime.Command) error {
 	if ctx.Err() != nil {
 		return realtime.Fail(realtime.ErrorCanceled)
 	}
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	select {
+	case s.writeSem <- struct{}{}:
+	case <-ctx.Done():
+		return realtime.Fail(realtime.ErrorCanceled)
+	}
+	defer func() { <-s.writeSem }()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed || s.eof {
