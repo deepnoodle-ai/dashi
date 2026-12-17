@@ -6,25 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-17
+
 ### Added
 
 - **OpenAI Responses video understanding:** `providers/openai/responses` adds
-  `NewVideoReadTool`, `Client.FileOrigin`, `ClientVideoBlock`, client call/output
-  helpers, and hosted/client replay; marks `gpt-6.3-astra` for `llm.FeatureVideo`.
+  `NewVideoReadTool`, `Client.FileOrigin`, `ClientVideoBlock`, client/hosted
+  helpers, `llm.FeatureVideo` on `gpt-6.3-astra`, and `examples/openai_video`.
 - **OpenAI Responses audio understanding:** `providers/openai/responses`
-  encodes `content.KindAudio` blocks as `input_audio` (file ID, inline container,
-  or raw `audio/pcm` with format) and marks `gpt-6.3-astra` as supporting audio.
-- **Catalog models:** Added OpenAI `gpt-6.3-astra` and Mistral
-  `mistral-5-flash` / `mistral-5-nano`, and featured them in the CLI.
-- **Meta Muse Image 2 and Video 2:** Added `muse-image-2.0` support and
-  `SafetyIdentifier` to `providers/meta/images`, and added
-  `providers/meta/videos` for `muse-video-2.0` async video jobs.
-- **Gemini Live 1 and Duplex 1:** `providers/google/geminilive` defaults to
-  `gemini-live-1` and supports `gemini-live-duplex-1` over Live Interactions
-  WebSocket, plus `realtime.CommandVideo` (`realtime.VideoFrame`) for JPEG frames.
+  encodes `content.KindAudio` as `input_audio` (file ID, inline container, or
+  raw `audio/pcm`) for `gpt-6.3-astra`, plus `examples/openai_audio`.
 - **OpenAI GPT-Live:** Added `providers/openai/live` for full-duplex
   `gpt-live-1.1` / `gpt-live-1` voice over WebSockets with client and
   Responses delegation, plus `examples/openai_live`.
+- **Gemini Live 1 and Duplex 1:** `providers/google/geminilive` defaults to
+  `gemini-live-1` and supports `gemini-live-duplex-1` over Live Interactions
+  WebSocket, plus `realtime.CommandVideo` (`realtime.VideoFrame`) and `examples/live_duplex`.
+- **Meta Muse Image 2 and Video 2:** Added `muse-image-2.0` support and
+  `SafetyIdentifier` to `providers/meta/images`, and added
+  `providers/meta/videos` for `muse-video-2.0` async video jobs.
+- **Catalog models:** Added OpenAI `gpt-6.3-astra` and Mistral
+  `mistral-5-flash` / `mistral-5-nano`, and featured them in the CLI.
 
 ### Removed
 
