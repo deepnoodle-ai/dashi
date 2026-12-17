@@ -34,26 +34,48 @@ func TestLiveImageGeneration(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	defer cancel()
 	generated := liveImage(t, ctx, client, media.ImageInput{
-		Model:     museImage,
+		Model:     museImage1,
 		Operation: media.ImageGenerate,
 		Prompt: []content.Block{
 			content.TextBlock("A simple blue ceramic cup on a plain white background, no text."),
 		},
 		Settings: media.ImageSettings{AspectRatio: "16:9", OutputMIMEType: "image/png"},
-	})
+	}, Options{ReasoningStrength: "low"})
 	liveImage(t, ctx, client, media.ImageInput{
-		Model:           museImage,
+		Model:           museImage1,
 		Operation:       media.ImageEdit,
 		Prompt:          []content.Block{content.TextBlock("Make the cup red.")},
 		ReferenceImages: []content.Block{content.ImageBlock(generated)},
 		Settings:        media.ImageSettings{OutputMIMEType: "image/jpeg"},
-	})
+	}, Options{ReasoningStrength: "low"})
+}
+
+func TestLiveMuseImage2Generation(t *testing.T) {
+	if os.Getenv("DASHI_LIVE_MEDIA_TEST") != "1" {
+		t.Skip("set DASHI_LIVE_MEDIA_TEST=1 to make paid image calls")
+	}
+	if os.Getenv("MODEL_API_KEY") == "" && os.Getenv("META_API_KEY") == "" {
+		t.Fatal("MODEL_API_KEY or META_API_KEY is required")
+	}
+	client, err := New(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	defer cancel()
+	liveImage(t, ctx, client, media.ImageInput{
+		Model:     museImage2,
+		Operation: media.ImageGenerate,
+		Prompt: []content.Block{
+			content.TextBlock("A simple green ceramic cup on a plain white background, no text."),
+		},
+		Settings: media.ImageSettings{Size: media.Size{Width: 1024, Height: 1024}, OutputMIMEType: "image/png"},
+	}, Options{})
 }
 
 func liveImage(t *testing.T, ctx context.Context, client *Client,
-	input media.ImageInput) content.Source {
+	input media.ImageInput, options Options) content.Source {
 	t.Helper()
-	options := Options{ReasoningStrength: "low"}
 	request, err := client.PrepareImageWithOptions(ctx, input, options)
 	if err != nil {
 		t.Fatal(err)

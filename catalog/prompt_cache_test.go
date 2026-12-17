@@ -33,6 +33,7 @@ var (
 	// lifetime on the Responses API with writes at 2.5x (read 2026-12-03),
 	// and a key that separates accounting.
 	openAIGPT56Cache = []string{
+		"gpt-6.3-astra",
 		"gpt-6.2-astra",
 		"gpt-6.2-sol",
 		"gpt-6-astra",

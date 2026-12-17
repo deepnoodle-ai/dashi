@@ -193,6 +193,54 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 		},
 		{
 			// 1000×8 + 500×40 + 10000×0.4 + 1000×10 = 42000, plus one web
+			// search at 0.01.
+			provider: "openai",
+			model:    "gpt-6.3-astra",
+			usage: llm.Usage{
+				InputTokens:              1000,
+				OutputTokens:             500,
+				CacheReadInputTokens:     10000,
+				CacheCreationInputTokens: 1000,
+				Requests:                 map[string]int{"web_search": 1},
+			},
+			total: "0.052",
+		},
+		{
+			// 272,001 input tokens pays the long-context tier:
+			// 262001×16 + 1000×60 + 10000×0.8 = 4260016.
+			provider: "openai",
+			model:    "gpt-6.3-astra",
+			usage: llm.Usage{
+				InputTokens:          262_001,
+				OutputTokens:         1000,
+				CacheReadInputTokens: 10_000,
+			},
+			total: "4.260016",
+		},
+		{
+			// 1000×0.21 + 500×0.6 + 2000×0.025 = 560.
+			provider: "mistral",
+			model:    "mistral-5-flash",
+			usage: llm.Usage{
+				InputTokens:          1000,
+				OutputTokens:         500,
+				CacheReadInputTokens: 2000,
+			},
+			total: "0.00056",
+		},
+		{
+			// 1000×0.105 + 500×0.3 + 2000×0.0125 = 280.
+			provider: "mistral",
+			model:    "mistral-5-nano",
+			usage: llm.Usage{
+				InputTokens:          1000,
+				OutputTokens:         500,
+				CacheReadInputTokens: 2000,
+			},
+			total: "0.00028",
+		},
+		{
+			// 1000×8 + 500×40 + 10000×0.4 + 1000×10 = 42000, plus one web
 			// search at 0.01. Cache reads are 5% of input, as on 6.1 Sol.
 			provider: "openai",
 			model:    "gpt-6.2-astra",

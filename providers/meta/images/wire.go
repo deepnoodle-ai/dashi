@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -20,9 +21,14 @@ const (
 	maxCount = 10
 	// maxReferenceCount is the documented images range for edits, 1 to 10.
 	maxReferenceCount = 10
-	// maxAspectRatio is the documented bound: "Aspect ratios beyond 16:1
-	// return 400".
+	// maxAspectRatio is Muse Image 1's documented bound: "Aspect ratios beyond
+	// 16:1 return 400".
 	maxAspectRatio = 16
+	// Muse Image 2 size bounds: aspect ratio 1:4 to 4:1, 262,144 to 4,608,000
+	// pixels counting each side rounded up to a multiple of 16.
+	museImage2MaxAspectRatio = 4
+	museImage2MinPixels      = 262_144
+	museImage2MaxPixels      = 4_608_000
 	// minSizeEdge is the shorter edge Dashi sends for an aspect ratio. Muse
 	// renders at its own resolution, so the value only carries the ratio.
 	minSizeEdge = 1024
@@ -46,10 +52,19 @@ func encodeImage(input media.ImageInput, prompt string, options Options,
 		return nil, nil, errors.New("images: Muse Image has no quality setting")
 	}
 	if s.Resolution != "" {
-		return nil, nil, errors.New("images: Muse Image renders at a fixed resolution; set an aspect ratio")
+		if input.Model != museImage2 || s.Resolution != "auto" {
+			return nil, nil, errors.New("images: Muse Image renders at a fixed resolution; set an aspect ratio")
+		}
 	}
 	fields := map[string]any{"model": input.Model, "prompt": prompt}
-	size, adjustment, err := encodeSize(s)
+	var size string
+	var adjustment *media.Adjustment
+	var err error
+	if input.Model == museImage2 {
+		size, adjustment, err = encodeMuseImage2Size(s)
+	} else {
+		size, adjustment, err = encodeSize(s)
+	}
 	if err != nil {
 		return nil, nil, err
 	}
@@ -69,7 +84,7 @@ func encodeImage(input media.ImageInput, prompt string, options Options,
 		}
 		fields["output_format"] = format
 	}
-	optionFields, err := options.fields()
+	optionFields, err := options.fields(input.Model)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -134,6 +149,56 @@ func encodeSize(s media.ImageSettings) (string, *media.Adjustment, error) {
 		Effective: "aspect ratio of " + size,
 		Reason:    "Muse Image reads size only as an aspect ratio and renders at its own resolution",
 	}, nil
+}
+
+// encodeMuseImage2Size validates and encodes exact sizes, aspect ratios, or
+// "auto" for muse-image-2.0. Exact sizes within the 1:4..4:1 and
+// 262,144..4,608,000 rounded-up pixel bounds are honored verbatim.
+func encodeMuseImage2Size(s media.ImageSettings) (string, *media.Adjustment, error) {
+	if s.Resolution == "auto" {
+		return "auto", nil, nil
+	}
+	switch {
+	case s.Size.Width > 0:
+		w, h := s.Size.Width, s.Size.Height
+		larger, smaller := max(w, h), min(w, h)
+		if larger > museImage2MaxAspectRatio*smaller {
+			return "", nil, fmt.Errorf("images: aspect ratio %dx%d exceeds 4:1 for muse-image-2.0", w, h)
+		}
+		pixels := uint64(roundUp16(w)) * uint64(roundUp16(h))
+		if pixels < museImage2MinPixels || pixels > museImage2MaxPixels {
+			return "", nil, fmt.Errorf("images: size %dx%d is outside muse-image-2.0 pixel bounds", w, h)
+		}
+		return strconv.Itoa(w) + "x" + strconv.Itoa(h), nil, nil
+	case s.AspectRatio != "":
+		a, b, ok := parseRatio(s.AspectRatio)
+		if !ok {
+			return "", nil, fmt.Errorf(
+				"images: aspect ratio %q must be two whole numbers, such as 16:9",
+				s.AspectRatio,
+			)
+		}
+		larger, smaller := max(a, b), min(a, b)
+		if larger > museImage2MaxAspectRatio*smaller {
+			return "", nil, fmt.Errorf("images: aspect ratio %s exceeds 4:1 for muse-image-2.0", s.AspectRatio)
+		}
+		scale := float64(minSizeEdge) / float64(smaller)
+		w := int(math.Round(float64(a) * scale))
+		h := int(math.Round(float64(b) * scale))
+		size := strconv.Itoa(w) + "x" + strconv.Itoa(h)
+		return size, &media.Adjustment{
+			Setting:   "size",
+			Requested: s.AspectRatio,
+			Effective: size,
+			Reason:    "Muse Image 2 takes pixel dimensions; aspect ratio scaled to a 1024-pixel shorter edge",
+		}, nil
+	default:
+		return "", nil, nil
+	}
+}
+
+func roundUp16(n int) int {
+	return ((n + 15) / 16) * 16
 }
 
 func parseRatio(ratio string) (int, int, bool) {

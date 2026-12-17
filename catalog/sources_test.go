@@ -224,7 +224,7 @@ var claimSources = []claimSource{
 		// not list it).
 		url: openAIToolSearch,
 		models: []string{
-			"gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol",
+			"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol",
 			"gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna", "gpt-6-cyber", "gpt-5.6",
 			"gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.6-cyber",
 			"gpt-daybreak-blue-latest", "gpt-daybreak-red-latest", "gpt-5.5",
@@ -241,9 +241,7 @@ var claimSources = []claimSource{
 		url: "https://dev.meta.ai/docs/tool-calling#tool-search",
 		models: []string{
 			"muse-wonder-1.0", "muse-ember-1.1", "muse-ember-1.0",
-			"muse-spark-1.3",
-			"muse-spark-1.3-contributor", "muse-spark-1.2",
-			"muse-spark-1.2-contributor", "muse-spark-1.1",
+			"muse-spark-1.3", "muse-spark-1.2", "muse-spark-1.1",
 		},
 		feature: llm.FeatureToolSearch,
 		support: llm.SupportSupported,
@@ -496,9 +494,7 @@ var claimSources = []claimSource{
 	{
 		url: "https://dev.meta.ai/docs/reasoning",
 		models: []string{
-			"muse-spark-1.3-contributor",
 			"muse-spark-1.2",
-			"muse-spark-1.2-contributor",
 			"muse-spark-1.1",
 		},
 		feature: llm.FeatureReasoningEffort,
@@ -542,8 +538,7 @@ var claimSources = []claimSource{
 		// 2026-12-02; the page covers 1.3, 1.2, 1.1, and Contributor).
 		url: "https://dev.meta.ai/docs/muse-spark",
 		models: []string{
-			"muse-spark-1.3", "muse-spark-1.3-contributor", "muse-spark-1.2",
-			"muse-spark-1.2-contributor", "muse-spark-1.1",
+			"muse-spark-1.3", "muse-spark-1.2", "muse-spark-1.1",
 		},
 		feature: llm.FeatureTools,
 		support: llm.SupportSupported,
@@ -700,9 +695,7 @@ var claimSources = []claimSource{
 		url: "https://dev.meta.ai/docs/protocols/chat-completions",
 		models: []string{
 			"muse-spark-1.3",
-			"muse-spark-1.3-contributor",
 			"muse-spark-1.2",
-			"muse-spark-1.2-contributor",
 			"muse-spark-1.1",
 		},
 		feature: llm.FeatureTemperature,
@@ -728,6 +721,7 @@ var claimSources = []claimSource{
 // openAIEfforts lists the ladder each OpenAI model page states in its
 // "reasoning.effort supports" line. The page URL is derived from the ID.
 var openAIEfforts = map[string][]string{
+	"gpt-6.3-astra": {"low", "medium", "high", "xhigh", "max"},
 	"gpt-6-astra":   {"low", "medium", "high", "xhigh", "max"},
 	"gpt-6.1-sol":   {"low", "medium", "high", "xhigh", "max"},
 	"gpt-6.1-terra": {"none", "low", "medium", "high", "xhigh", "max"},
@@ -902,6 +896,7 @@ var outputLimitSources = []outputLimitSource{
 // openAIOutputLimits lists the "max output tokens" each OpenAI model page
 // states. gpt-5-codex-mini has no model page, so it has no limit.
 var openAIOutputLimits = map[string]int{
+	"gpt-6.3-astra":            128_000,
 	"gpt-6.2-astra":            128_000,
 	"gpt-6.2-sol":              128_000,
 	"gpt-6-astra":              128_000,
@@ -990,9 +985,7 @@ var contextWindowSources = []contextWindowSource{
 		url: "https://dev.meta.ai/docs/models",
 		models: []string{
 			"muse-spark-1.3",
-			"muse-spark-1.3-contributor",
 			"muse-spark-1.2",
-			"muse-spark-1.2-contributor",
 			"muse-spark-1.1",
 		},
 		window: 1_048_576,
@@ -1041,6 +1034,8 @@ var contextWindowSources = []contextWindowSource{
 	{
 		url: mistralModels,
 		models: []string{
+			"mistral-5-flash",
+			"mistral-5-nano",
 			"zai-glm-5-4",
 			"zai-glm-5-3",
 			"zai-glm-5-3-flash",
@@ -1056,6 +1051,7 @@ var contextWindowSources = []contextWindowSource{
 // openAIContextWindows lists the "context window" each OpenAI model page
 // states. gpt-5-codex-mini has no model page, so it has no window.
 var openAIContextWindows = map[string]int{
+	"gpt-6.3-astra":            1_050_000,
 	"gpt-6.2-astra":            1_050_000,
 	"gpt-6.2-sol":              1_050_000,
 	"gpt-6-astra":              1_050_000,
@@ -1517,6 +1513,7 @@ var (
 	// o-series" row covers. The Daybreak aliases point at gpt-5.6 models.
 	// gpt-5-codex-mini is not on the pricing page and has no price sheet.
 	openAIReasoningPriced = []string{
+		"gpt-6.3-astra",
 		"gpt-6.2-astra",
 		"gpt-6.2-sol",
 		"gpt-6-astra",
@@ -1598,9 +1595,7 @@ var (
 		"muse-ember-1.0",
 		"muse-wonder-1.0",
 		"muse-spark-1.3",
-		"muse-spark-1.3-contributor",
 		"muse-spark-1.2",
-		"muse-spark-1.2-contributor",
 		"muse-spark-1.1",
 	}
 )
