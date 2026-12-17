@@ -137,7 +137,7 @@ func TestPrepareAudioInlineContainers(t *testing.T) {
 	mp3Bytes := []byte("ID3\x04\x00\x00\x00\x00\x00\x00")
 	oggBytes := []byte("OggS\x00\x02\x00\x00")
 	webmBytes := []byte("\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01")
-	m4aBytes := []byte("\x00\x00\x00\x18ftypM4A ")
+	m4aBytes := []byte("\x00\x00\x00\x18ftypM4A \x00\x00\x00\x00M4A mp42")
 
 	cases := []struct {
 		name     string
@@ -155,10 +155,12 @@ func TestPrepareAudioInlineContainers(t *testing.T) {
 		{name: "wav alias audio/x-wav", data: wavBytes, mimeType: "audio/x-wav", wantMIME: "audio/wav"},
 		{name: "mp3 alias audio/mp3", data: mp3Bytes, mimeType: "audio/mp3", wantMIME: "audio/mpeg"},
 		{name: "m4a alias audio/x-m4a", data: m4aBytes, mimeType: "audio/x-m4a", wantMIME: "audio/mp4"},
+		{name: "m4a alias video/mp4", data: m4aBytes, mimeType: "video/mp4", wantMIME: "audio/mp4"},
 		{name: "ogg alias application/ogg", data: oggBytes, mimeType: "application/ogg", wantMIME: "audio/ogg"},
 		{name: "ogg with codec param", data: oggBytes, mimeType: "audio/ogg; codecs=opus", wantMIME: "audio/ogg"},
 		{name: "detected wav", data: wavBytes, mimeType: "", wantMIME: "audio/wav"},
 		{name: "detected mp3", data: mp3Bytes, mimeType: "", wantMIME: "audio/mpeg"},
+		{name: "detected m4a", data: m4aBytes, mimeType: "", wantMIME: "audio/mp4"},
 		{name: "detected ogg", data: oggBytes, mimeType: "", wantMIME: "audio/ogg"},
 		{name: "detected webm", data: webmBytes, mimeType: "", wantMIME: "audio/webm"},
 		{
@@ -433,10 +435,10 @@ func TestPrepareAudioRejections(t *testing.T) {
 			}))),
 		},
 		{
-			name: "unsupported MIME video/mp4",
+			name: "unsupported MIME video/quicktime",
 			message: llm.UserMessage(llm.Block(content.AudioBlock(content.Source{
 				Data:     []byte{0, 1, 2, 3},
-				MIMEType: "video/mp4",
+				MIMEType: "video/quicktime",
 			}))),
 		},
 		{

@@ -953,8 +953,8 @@ func (wire codec) encodeAudio(a content.Audio) (map[string]any, error) {
 }
 
 // normalizeAudioMIME maps MIME aliases and http.DetectContentType results
-// (such as audio/wave, application/ogg, and video/webm for audio containers)
-// to the canonical media types OpenAI documents for input_audio.
+// (such as audio/wave, application/ogg, video/mp4, and video/webm for audio
+// containers) to the canonical media types OpenAI documents for input_audio.
 func normalizeAudioMIME(value string) string {
 	mediaType, _, err := mime.ParseMediaType(value)
 	if err != nil {
@@ -965,7 +965,7 @@ func normalizeAudioMIME(value string) string {
 		return "audio/wav"
 	case "audio/mp3", "audio/x-mp3", "audio/mpeg3":
 		return "audio/mpeg"
-	case "audio/x-m4a", "audio/m4a":
+	case "audio/x-m4a", "audio/m4a", "video/mp4":
 		return "audio/mp4"
 	case "application/ogg":
 		return "audio/ogg"
