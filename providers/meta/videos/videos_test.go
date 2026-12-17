@@ -383,3 +383,42 @@ func TestSubmitRejectedVsUnknownAndPollFailed(t *testing.T) {
 		t.Fatalf("failed poll = %+v, %v", poll, err)
 	}
 }
+
+func TestPollIgnoresUnusedFieldTypesAndParsesStringError(t *testing.T) {
+	responses := []string{
+		`{"id":"video_1","model":"muse-video-2.0","status":"completed","seconds":10,"size":[1280,720],"error":"ignored"}`,
+		`{"id":"video_2","model":"muse-video-2.0","status":"failed","error":"render timed out"}`,
+	}
+	call := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(responses[call]))
+		call++
+	}))
+	defer server.Close()
+
+	client, err := New(Config{
+		Provider: "meta-test",
+		APIKey:   "test-key",
+		Endpoint: server.URL + "/v1",
+		Client:   server.Client(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	poll1, err := client.PollVideo(t.Context(), media.Job{
+		ID:     "video_1",
+		Kind:   media.KindVideo,
+		Origin: client.origin(museVideo2),
+	})
+	if err != nil || poll1.State != media.JobSucceeded {
+		t.Fatalf("completed poll with numeric seconds and string error = %+v, %v", poll1, err)
+	}
+	poll2, err := client.PollVideo(t.Context(), media.Job{
+		ID:     "video_2",
+		Kind:   media.KindVideo,
+		Origin: client.origin(museVideo2),
+	})
+	if err != nil || poll2.State != media.JobFailed || poll2.Failure != "render timed out" {
+		t.Fatalf("failed poll with string error = %+v, %v", poll2, err)
+	}
+}

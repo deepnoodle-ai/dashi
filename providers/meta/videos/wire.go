@@ -276,18 +276,10 @@ func validateHTTPURL(raw string, expiresAt *time.Time) error {
 }
 
 type jobWireResponse struct {
-	ID      string        `json:"id"`
-	Model   string        `json:"model"`
-	Status  string        `json:"status"`
-	Size    string        `json:"size"`
-	Seconds string        `json:"seconds"`
-	Error   *jobWireError `json:"error"`
-}
-
-type jobWireError struct {
-	Code      string `json:"code"`
-	Message   string `json:"message"`
-	Retryable *bool  `json:"retryable"`
+	ID     string          `json:"id"`
+	Model  string          `json:"model"`
+	Status string          `json:"status"`
+	Error  json.RawMessage `json:"error"`
 }
 
 func decodeJobWire(raw []byte) (jobWireResponse, error) {
@@ -299,11 +291,25 @@ func decodeJobWire(raw []byte) (jobWireResponse, error) {
 }
 
 func (w jobWireResponse) failureMessage() string {
-	if w.Error == nil {
+	raw := strings.TrimSpace(string(w.Error))
+	if raw == "" || raw == "null" {
 		return ""
 	}
-	if w.Error.Message != "" {
-		return w.Error.Message
+	var message string
+	if json.Unmarshal(w.Error, &message) == nil {
+		return message
 	}
-	return w.Error.Code
+	var object struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(w.Error, &object) == nil {
+		if object.Message != "" {
+			return object.Message
+		}
+		if object.Code != "" {
+			return object.Code
+		}
+	}
+	return raw
 }
