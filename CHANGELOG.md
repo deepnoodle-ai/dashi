@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-18
+
 ### Added
 
 - **Gemini Helium (`gemini-helium`) and multimodal inputs:** Added `gemini-helium`
