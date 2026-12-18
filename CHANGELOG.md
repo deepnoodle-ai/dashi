@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.34.1] - 2026-12-18
+
 ### Fixed
 
 - **`dashi_search_tools` shows what it loads:** a load's result now ends
