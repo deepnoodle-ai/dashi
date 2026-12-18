@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-18
+
 ### Changed
 
 - **OpenAI GPT-Live 1.2:** `providers/openai/live` now defaults to `gpt-live-1.2`
