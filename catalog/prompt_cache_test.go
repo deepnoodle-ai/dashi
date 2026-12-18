@@ -25,7 +25,6 @@ var (
 		"gpt-5.4",
 		"gpt-5.2",
 		"gpt-5.1",
-		"gpt-5",
 		"gpt-4.1",
 	}
 	// openAIGPT56Cache lists the models on OpenAI's caching from GPT-5.6:
