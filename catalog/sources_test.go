@@ -277,14 +277,24 @@ var claimSources = []claimSource{
 	},
 	{
 		// "Tool retrieval is supported on the following models" (preview,
-		// Interactions API only; read 2026-12-02). Bind reports it
-		// unsupported on generateContent.
+		// Interactions API only; read 2026-12-02; gemini-helium model page
+		// read 2026-12-18). Bind reports it unsupported on generateContent.
 		url: "https://ai.google.dev/gemini-api/docs/tool-retrieval#supported-models",
 		models: []string{
-			"gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen",
-			"gemini-4-argon", "gemini-3.8-flash", "gemini-3.6-flash",
+			"gemini-4-carbon", "gemini-4-neon", "gemini-helium",
+			"gemini-4-hydrogen", "gemini-4-argon", "gemini-3.8-flash",
+			"gemini-3.6-flash",
 		},
 		feature: llm.FeatureToolSearch,
+		support: llm.SupportSupported,
+	},
+	{
+		// Gemini Helium model page: "Modalities: Video (Input only)" and
+		// "AUTO video processing by default" on GenerateContent and the
+		// Interactions API (read 2026-12-18).
+		url:     "https://docs.cloud.google.com/gemini/platform/models/gemini/helium",
+		models:  []string{"gemini-helium"},
+		feature: llm.FeatureVideo,
 		support: llm.SupportSupported,
 	},
 	{
@@ -652,6 +662,16 @@ var claimSources = []claimSource{
 	},
 	{
 		// "Remove temperature, top_p, and top_k from requests. The server
+		// ignores in-range custom values for temperature and top_p
+		// (out-of-range values return a 400 validation error)."
+		url: "https://ai.google.dev/gemini-api/docs/" +
+			"whats-new-gemini-helium",
+		models:  []string{"gemini-helium"},
+		feature: llm.FeatureTemperature,
+		support: llm.SupportUnsupported,
+	},
+	{
+		// "Remove temperature, top_p, and top_k from requests. The server
 		// ignores custom values if sent."
 		url: "https://ai.google.dev/gemini-api/docs/" +
 			"whats-new-gemini-4-hydrogen",
@@ -676,6 +696,16 @@ var claimSources = []claimSource{
 		models:  gemini25,
 		feature: llm.FeatureReasoningEffort,
 		support: llm.SupportUnsupported,
+	},
+	{
+		// The "Levels supported" column of the thinkingLevel table:
+		// "gemini-helium | On (high) | minimal, low, medium, high, xhigh"
+		// (read 2026-12-18).
+		url:     "https://ai.google.dev/gemini-api/docs/generate-content/thinking",
+		models:  []string{"gemini-helium"},
+		feature: llm.FeatureReasoningEffort,
+		support: llm.SupportSupported,
+		efforts: []string{"minimal", "low", "medium", "high", "xhigh"},
 	},
 	{
 		// The "Levels supported" column of the thinkingLevel table:
@@ -980,6 +1010,7 @@ var openAIOutputLimits = map[string]int{
 var googleOutputLimits = map[string]int{
 	"gemini-4-carbon":        65_536,
 	"gemini-4-neon":          65_536,
+	"gemini-helium":          65_536,
 	"gemini-4-hydrogen":      65_536,
 	"gemini-4-argon":         65_536,
 	"gemini-3.8-flash":       65_536,
@@ -1135,6 +1166,7 @@ var openAIContextWindows = map[string]int{
 var googleContextWindows = map[string]int{
 	"gemini-4-carbon":        1_048_576,
 	"gemini-4-neon":          1_048_576,
+	"gemini-helium":          1_048_576,
 	"gemini-4-hydrogen":      1_048_576,
 	"gemini-4-argon":         1_048_576,
 	"gemini-3.8-flash":       1_048_576,
@@ -1605,6 +1637,7 @@ var (
 	gemini3AndLater = []string{
 		"gemini-4-carbon",
 		"gemini-4-neon",
+		"gemini-helium",
 		"gemini-4-hydrogen",
 		"gemini-4-argon",
 		"gemini-3.8-flash",

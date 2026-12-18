@@ -1,7 +1,7 @@
 {
   "provider": "google",
   "source": "https://ai.google.dev/api/models",
-  "default": "gemini-4-hydrogen",
+  "default": "gemini-helium",
   "small": "gemini-3.5-flash-lite",
   "priced_service_tiers": [""],
   "destinations": [
@@ -113,12 +113,63 @@
       }
     },
     {
+      "model": "gemini-helium",
+      "apis": [
+        "google.generate_content",
+        "google.interactions"
+      ],
+      "note": "One rate at any prompt length; no scheduled change listed. Implicit caching only (95% read discount from 4,096 tokens); explicit caching is not supported. The 65,536-token output limit applies to synchronous calls; long decode up to 1,048,576 tokens needs background mode, which Dashi does not use. max_output_tokens covers thinking and output. thinking_level accepts minimal, low, medium, high (the default), and xhigh; Vertex AI documents thinking_budget as a 400 error while Gemini Developer API still accepted thinkingBudget alone live on 2026-12-18. Accepts PDF, Office, and OpenDocument files, and defaults video parts to auto processing. Temperature and top_p are ignored when in range and return 400 when out of range; top_k returns 400 on Interactions. Google labels it the default general-purpose model succeeding gemini-4-hydrogen. Documented 2026-12-18: https://docs.cloud.google.com/gemini/platform/models/gemini/helium and https://ai.google.dev/gemini-api/docs/whats-new-gemini-helium.",
+      "qualified_at": "2026-12-18",
+      "capabilities": {
+        "features": {
+          "text": "supported",
+          "image": "supported",
+          "document": "supported",
+          "audio": "supported",
+          "video": "supported",
+          "tools": "supported",
+          "structured_output": "supported",
+          "max_tokens": "supported",
+          "temperature": "unsupported",
+          "reasoning_effort": "supported",
+          "tool_search": "supported"
+        },
+        "max_output_tokens": 65536,
+        "context_window": 1048576,
+        "reasoning_efforts": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      },
+      "pricing": {
+        "currency": "USD",
+        "updated_at": "2026-12-18",
+        "reference": "https://ai.google.dev/gemini-api/docs/pricing",
+        "base": {
+          "input": "1.5",
+          "output": "7.5",
+          "cache_read": "0.075",
+          "cache_write": "1.5"
+        },
+        "requests": {
+          "code_execution": "0",
+          "file_search": "0",
+          "grounded_prompt": "0",
+          "url_context": "0",
+          "web_search": "0.014"
+        }
+      }
+    },
+    {
       "model": "gemini-4-hydrogen",
       "apis": [
         "google.generate_content",
         "google.interactions"
       ],
-      "note": "One rate at any prompt length; no scheduled change listed. Implicit caching only; explicit caching is not supported. The 65,536-token output limit applies to synchronous calls; long decode up to 1,048,576 tokens needs background mode, which Dashi does not use. max_output_tokens covers thinking and output. thinking_level accepts low, medium, high (the default), and xhigh, and rejects minimal with an error. thinkingBudget is deprecated: alone it maps to the nearest level with a warning, and with thinkingLevel it returns a 400 (https://ai.google.dev/gemini-api/docs/generate-content/thinking#set-budget, 2026-11-17). Google labels it the default general-purpose model and the recommended upgrade from gemini-3.8-flash. Temperature, top_p, and top_k are ignored. Documented 2026-11-12: https://ai.google.dev/gemini-api/docs/whats-new-gemini-4-hydrogen.",
+      "note": "One rate at any prompt length; no scheduled change listed. Implicit caching only; explicit caching is not supported. The 65,536-token output limit applies to synchronous calls; long decode up to 1,048,576 tokens needs background mode, which Dashi does not use. max_output_tokens covers thinking and output. thinking_level accepts low, medium, high (the default), and xhigh, and rejects minimal with an error. thinkingBudget is deprecated: alone it maps to the nearest level with a warning, and with thinkingLevel it returns a 400 (https://ai.google.dev/gemini-api/docs/generate-content/thinking#set-budget, 2026-11-17). Succeeded as Google's default general-purpose model by gemini-helium on 2026-12-18. Temperature, top_p, and top_k are ignored. Documented 2026-11-12: https://ai.google.dev/gemini-api/docs/whats-new-gemini-4-hydrogen.",
       "qualified_at": "2026-11-12",
       "capabilities": {
         "features": {

@@ -115,8 +115,8 @@ func TestPublicEndpointUsesCatalogByDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	model, ok := catalog.Default("google")
-	if !ok || model != "gemini-4-hydrogen" {
-		t.Fatalf("catalog.Default(google) = %q, %v; want gemini-4-hydrogen", model, ok)
+	if !ok || model != "gemini-helium" {
+		t.Fatalf("catalog.Default(google) = %q, %v; want gemini-helium", model, ok)
 	}
 	providertest.CatalogDefaults(t, client, model)
 }

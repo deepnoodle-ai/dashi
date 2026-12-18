@@ -806,7 +806,7 @@ func (wire codec) encodeContent(
 				return nil, wire.unsupported("text citations")
 			}
 			return map[string]any{"text": b.Text.Text}, nil
-		case content.KindImage, content.KindDocument, content.KindAudio:
+		case content.KindImage, content.KindDocument, content.KindAudio, content.KindVideo:
 			var source content.Source
 			switch b.Kind {
 			case content.KindImage:
@@ -818,6 +818,8 @@ func (wire codec) encodeContent(
 				source = b.Document.Source
 			case content.KindAudio:
 				source = b.Audio.Source
+			case content.KindVideo:
+				source = b.Video.Source
 			}
 			switch {
 			case source.Data != nil:

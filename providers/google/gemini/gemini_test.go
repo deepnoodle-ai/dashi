@@ -585,6 +585,11 @@ func TestPrepareSendsEffortAsThinkingLevel(t *testing.T) {
 		model  string
 		effort string
 	}{
+		{"gemini-helium", "minimal"},
+		{"gemini-helium", "low"},
+		{"gemini-helium", "medium"},
+		{"gemini-helium", "high"},
+		{"gemini-helium", "xhigh"},
 		{"gemini-4-hydrogen", "low"},
 		{"gemini-4-hydrogen", "medium"},
 		{"gemini-4-hydrogen", "high"},
@@ -623,6 +628,7 @@ func TestPrepareFitsUnlistedEffortToNearestThinkingLevel(t *testing.T) {
 		effort string
 		want   string
 	}{
+		{"gemini-helium", "max", "xhigh"},
 		{"gemini-4-hydrogen", "minimal", "low"},
 		{"gemini-4-hydrogen", "max", "xhigh"},
 		{"gemini-4-carbon", "xhigh", "high"},
@@ -701,5 +707,54 @@ func TestPrepareSendsBudgetWithoutThinkingLevelOnGemini4(t *testing.T) {
 	}
 	if _, ok := thinking["thinkingLevel"]; ok {
 		t.Fatalf("thinkingConfig = %v sends a level beside the budget", thinking)
+	}
+}
+
+func TestPrepareEncodesVideoBlocks(t *testing.T) {
+	client, err := New(Config{APIKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	httpClient, err := client.httpClient("gemini-helium")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := client.Prepare(t.Context(), llm.Input{
+		Model: "gemini-helium",
+		Messages: []llm.Message{llm.UserMessage(
+			llm.Block(content.VideoBlock(content.Source{
+				Data:     []byte{0x00, 0x01, 0x02},
+				MIMEType: "video/mp4",
+			})),
+			llm.Block(content.VideoBlock(content.Source{
+				URI:      "gs://bucket/clip.mp4",
+				MIMEType: "video/mp4",
+				Origin:   httpClient.Origin("gemini-helium"),
+			})),
+			llm.Text("Summarize the clip."),
+		)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(req.Snapshot().Unverified) != 0 {
+		t.Fatalf("unexpected unverified features for gemini-helium video: %v", req.Snapshot().Unverified)
+	}
+	var body struct {
+		Contents []struct {
+			Parts []map[string]any `json:"parts"`
+		} `json:"contents"`
+	}
+	if err := json.Unmarshal(req.Body(), &body); err != nil {
+		t.Fatal(err)
+	}
+	parts := body.Contents[0].Parts
+	inline := parts[0]["inlineData"].(map[string]any)
+	if inline["mimeType"] != "video/mp4" || inline["data"] != "AAEC" {
+		t.Fatalf("inline video part = %v", parts[0])
+	}
+	file := parts[1]["fileData"].(map[string]any)
+	if file["mimeType"] != "video/mp4" || file["fileUri"] != "gs://bucket/clip.mp4" {
+		t.Fatalf("file video part = %v", parts[1])
 	}
 }

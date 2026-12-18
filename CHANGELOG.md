@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Gemini Helium (`gemini-helium`):** Added as Google's default catalog and
+  featured CLI model (1M window, `minimal`–`xhigh` thinking, `$1.50/$7.50/$0.075`
+  per MTok), and enabled `content.KindVideo` on `generateContent`.
+
 ## [0.35.0] - 2026-12-18
 
 ### Changed
