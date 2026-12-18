@@ -1,5 +1,5 @@
 // Command openai_live runs a live full-duplex voice conversation with
-// gpt-live-1.1 over OpenAI's GPT-Live WebSocket API.
+// gpt-live-1.2 over OpenAI's GPT-Live WebSocket API.
 //
 // It uses ffmpeg to capture 24 kHz mono PCM from the default microphone and
 // ffplay to play 24 kHz mono PCM responses while printing live transcripts.
@@ -95,7 +95,7 @@ func run(ctx context.Context) error {
 	errCh := make(chan error, 2)
 
 	// Capture 100 ms 24 kHz PCM chunks from the microphone and stream them to
-	// gpt-live-1.1. Continuous audio keeps full-duplex inference advancing.
+	// gpt-live-1.2. Continuous audio keeps full-duplex inference advancing.
 	wg.Add(1)
 	go func() {
 		defer wg.Done()

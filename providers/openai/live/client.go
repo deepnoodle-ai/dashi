@@ -1,19 +1,22 @@
 // Package live implements OpenAI's GPT-Live full-duplex voice and delegation
 // API over WebSockets (wss://api.openai.com/v1/live/sessions).
 //
-// Supported models are gpt-live-1.1 (DefaultModel) and gpt-live-1 (deprecated).
-// Audio uses one format for both input and output: mono 16-bit signed
-// little-endian PCM (pcm_s16le) at 24000 Hz (default) or 16000 Hz. G.711
-// audio/pcmu and audio/pcma are not exposed because realtime.Command.Validate
-// currently requires 16-bit (even-byte) audio frames.
+// Supported models are gpt-live-1.2 (DefaultModel), gpt-live-1.1, and
+// gpt-live-1 (deprecated). Audio uses one format for both input and output:
+// mono 16-bit signed little-endian PCM (pcm_s16le) at 24000 Hz (default) or
+// 16000 Hz. G.711 audio/pcmu and audio/pcma are not exposed because
+// realtime.Command.Validate currently requires 16-bit (even-byte) audio frames.
+// GPT-Live-1.2 live video input is WebRTC-only and is not available over
+// WebSockets.
 //
 // Over WebSockets, callers should stream continuous audio (or zero-PCM silence
 // chunks during pauses) so full-duplex inference keeps advancing. Closing a
 // session sends session.close so OpenAI can finalize duration billing cleanly.
 //
 // Use Connect for client delegation with default options, or ConnectWithOptions
-// to configure client delegation options, managed Responses delegation, session
-// storage, or startup developer messages.
+// to configure reply timing (SpeechEagerness), client delegation options,
+// managed Responses delegation (including IncludeInputAudio), session storage,
+// or startup developer messages.
 package live
 
 import (
@@ -35,7 +38,7 @@ import (
 
 const (
 	// DefaultModel is the GPT-Live model used when realtime.Config.Model is empty.
-	DefaultModel = "gpt-live-1.1"
+	DefaultModel = "gpt-live-1.2"
 	// DefaultEndpoint is OpenAI's primary WebSocket endpoint for GPT-Live sessions.
 	DefaultEndpoint = "wss://api.openai.com/v1/live/sessions"
 	// DefaultVoice is the output voice used when realtime.Config.Voice is empty.
@@ -66,6 +69,18 @@ const (
 	DelegationTypeResponses DelegationType = "responses"
 )
 
+// SpeechEagerness controls how quickly GPT-Live starts replying during a pause.
+type SpeechEagerness string
+
+const (
+	// SpeechEagernessLow gives callers more time to finish before replying.
+	SpeechEagernessLow SpeechEagerness = "low"
+	// SpeechEagernessMedium is OpenAI's default reply timing when omitted.
+	SpeechEagernessMedium SpeechEagerness = "medium"
+	// SpeechEagernessHigh encourages earlier replies during pauses.
+	SpeechEagernessHigh SpeechEagerness = "high"
+)
+
 // Config configures a GPT-Live client.
 type Config struct {
 	// APIKey authenticates with OpenAI. When empty and Endpoint is empty or
@@ -80,11 +95,15 @@ type Config struct {
 }
 
 // Options configures GPT-Live-specific session settings for ConnectWithOptions.
-// Its zero value uses client delegation with Store disabled.
+// Its zero value uses client delegation, default speech eagerness ("medium"),
+// and Store disabled.
 type Options struct {
 	// Delegation selects client delegation (default when nil) or managed
 	// Responses delegation.
 	Delegation *DelegationOptions
+	// SpeechEagerness sets session.speech_eagerness ("low", "medium", or
+	// "high"). Empty omits the field and uses OpenAI's default ("medium").
+	SpeechEagerness SpeechEagerness
 	// Store requests that OpenAI store the session recording for later forking.
 	// Defaults to false.
 	Store bool
@@ -132,6 +151,11 @@ type ResponsesDelegation struct {
 	// ReasoningEffort sets delegation.responses.reasoning.effort (for example
 	// "low", "medium", or "high").
 	ReasoningEffort string
+	// IncludeInputAudio sets delegation.responses.include_input_audio so each
+	// delegated request includes up to 15 seconds of audio from the caller's
+	// latest turn alongside the transcript. Requires an audio-capable backend
+	// model. Defaults to false.
+	IncludeInputAudio bool
 }
 
 // Client opens GPT-Live sessions against one configured endpoint.
@@ -193,7 +217,7 @@ func (c *Client) ConnectWithOptions(ctx context.Context, cfg realtime.Config, op
 		model = DefaultModel
 	}
 	if !supportedModel(model) {
-		return nil, realtime.Failf(realtime.ErrorUnsupported, "openai live supports gpt-live-1.1 and gpt-live-1, not %q", model)
+		return nil, realtime.Failf(realtime.ErrorUnsupported, "openai live supports gpt-live-1.2, gpt-live-1.1, and gpt-live-1, not %q", model)
 	}
 	format, err := resolveAudioFormat(cfg.InputFormat, cfg.OutputFormat)
 	if err != nil {
@@ -246,7 +270,7 @@ func validEndpoint(endpoint string) bool {
 }
 
 func supportedModel(model string) bool {
-	return model == "gpt-live-1.1" || model == "gpt-live-1"
+	return model == "gpt-live-1.2" || model == "gpt-live-1.1" || model == "gpt-live-1"
 }
 
 func resolveAudioFormat(in, out content.AudioFormat) (content.AudioFormat, error) {
@@ -287,6 +311,11 @@ func validateOptions(cfg realtime.Config, opts Options) (DelegationType, map[str
 	}
 	if totalInputBytes > realtime.MaxHistoryBytes {
 		return "", nil, realtime.Failf(realtime.ErrorInvalidRequest, "startup input is %d bytes, over the limit of %d", totalInputBytes, realtime.MaxHistoryBytes)
+	}
+	switch opts.SpeechEagerness {
+	case "", SpeechEagernessLow, SpeechEagernessMedium, SpeechEagernessHigh:
+	default:
+		return "", nil, realtime.Failf(realtime.ErrorInvalidRequest, "unknown speech eagerness %q", opts.SpeechEagerness)
 	}
 
 	mode := DelegationTypeClient
@@ -417,6 +446,9 @@ func buildSessionStart(model string, format content.AudioFormat, cfg realtime.Co
 	if cfg.Instructions != "" {
 		sess["instructions"] = cfg.Instructions
 	}
+	if opts.SpeechEagerness != "" {
+		sess["speech_eagerness"] = string(opts.SpeechEagerness)
+	}
 	if len(cfg.History) > 0 || len(opts.DeveloperInput) > 0 {
 		items := make([]any, 0, len(cfg.History)+len(opts.DeveloperInput))
 		for _, h := range cfg.History {
@@ -490,6 +522,9 @@ func buildSessionStart(model string, format content.AudioFormat, cfg realtime.Co
 			respCfg["reasoning"] = map[string]any{
 				"effort": r.ReasoningEffort,
 			}
+		}
+		if r.IncludeInputAudio {
+			respCfg["include_input_audio"] = true
 		}
 		sess["delegation"] = map[string]any{
 			"type":      string(DelegationTypeResponses),

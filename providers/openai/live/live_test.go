@@ -120,7 +120,7 @@ func nextEvent(t *testing.T, s realtime.Session, want realtime.EventKind) realti
 	return ev
 }
 
-const startedDefault = `{"type":"session.started","session":{"id":"sess_123","model":"gpt-live-1.1","audio":{"format":{"type":"audio/pcm","rate":24000},"output":{"voice":"marin"}}}}`
+const startedDefault = `{"type":"session.started","session":{"id":"sess_123","model":"gpt-live-1.2","audio":{"format":{"type":"audio/pcm","rate":24000},"output":{"voice":"marin"}}}}`
 
 func TestCredentialIsolationAndEndpointValidation(t *testing.T) {
 	t.Run("default endpoint reads OPENAI_API_KEY", func(t *testing.T) {
@@ -219,6 +219,7 @@ func TestModelValidation(t *testing.T) {
 		name, in, want string
 	}{
 		{"default", "", DefaultModel},
+		{"gpt-live-1.2", "gpt-live-1.2", "gpt-live-1.2"},
 		{"gpt-live-1.1", "gpt-live-1.1", "gpt-live-1.1"},
 		{"gpt-live-1", "gpt-live-1", "gpt-live-1"},
 	} {
@@ -349,7 +350,8 @@ func TestSessionStartClientHistoryAndOptions(t *testing.T) {
 			{Speaker: realtime.SpeakerAssistant, Text: "Got it, A0042."},
 		},
 	}, Options{
-		Store: true,
+		Store:           true,
+		SpeechEagerness: SpeechEagernessLow,
 		Delegation: &DelegationOptions{
 			Type:                   DelegationTypeClient,
 			AcknowledgementDelayMS: &delay,
@@ -364,7 +366,7 @@ func TestSessionStartClientHistoryAndOptions(t *testing.T) {
 		t.Fatalf("headers = %v", headers)
 	}
 	info := s.Info()
-	if info.Provider != "openai" || info.Model != "gpt-live-1.1" || info.SessionID != "sess_123" || info.NeedsResponseAfterTools {
+	if info.Provider != "openai" || info.Model != "gpt-live-1.2" || info.SessionID != "sess_123" || info.NeedsResponseAfterTools {
 		t.Fatalf("info = %+v", info)
 	}
 
@@ -373,7 +375,7 @@ func TestSessionStartClientHistoryAndOptions(t *testing.T) {
 		t.Fatalf("start = %v", start)
 	}
 	sess := start["session"].(map[string]any)
-	if sess["instructions"] != "Be concise." || sess["store"] != true {
+	if sess["instructions"] != "Be concise." || sess["store"] != true || sess["speech_eagerness"] != "low" {
 		t.Fatalf("sess = %v", sess)
 	}
 	audioOut := sess["audio"].(map[string]any)["output"].(map[string]any)
@@ -424,6 +426,7 @@ func TestSessionStartResponsesDelegationAndValidation(t *testing.T) {
 				MaxOutputTokens:   1024,
 				ServiceTier:       "priority",
 				ReasoningEffort:   "low",
+				IncludeInputAudio: true,
 			},
 		},
 	})
@@ -436,6 +439,9 @@ func TestSessionStartResponsesDelegationAndValidation(t *testing.T) {
 	if sess["store"] != false {
 		t.Fatalf("default store = %v, want false", sess["store"])
 	}
+	if _, ok := sess["speech_eagerness"]; ok {
+		t.Fatalf("default speech_eagerness should be omitted, got %v", sess["speech_eagerness"])
+	}
 	del := sess["delegation"].(map[string]any)
 	if del["type"] != "responses" {
 		t.Fatalf("delegation type = %v", del["type"])
@@ -446,7 +452,8 @@ func TestSessionStartResponsesDelegationAndValidation(t *testing.T) {
 		resp["tool_choice"] != "auto" ||
 		resp["parallel_tool_calls"] != true ||
 		resp["max_output_tokens"] != float64(1024) ||
-		resp["service_tier"] != "priority" {
+		resp["service_tier"] != "priority" ||
+		resp["include_input_audio"] != true {
 		t.Fatalf("responses = %v", resp)
 	}
 	reasoning := resp["reasoning"].(map[string]any)
@@ -525,6 +532,10 @@ func TestSessionStartResponsesDelegationAndValidation(t *testing.T) {
 			opts: Options{DeveloperInput: []string{""}},
 			want: realtime.ErrorInvalidRequest,
 		},
+		"unknown speech eagerness": {
+			opts: Options{SpeechEagerness: "eager"},
+			want: realtime.ErrorInvalidRequest,
+		},
 	} {
 		dialed := false
 		c, err := New(Config{
@@ -543,6 +554,28 @@ func TestSessionStartResponsesDelegationAndValidation(t *testing.T) {
 			t.Errorf("%s: got err=%v dialed=%v, want category %s", name, err, dialed, tc.want)
 		}
 	}
+
+	t.Run("speech eagerness values and default include_input_audio omission", func(t *testing.T) {
+		for _, level := range []SpeechEagerness{SpeechEagernessLow, SpeechEagernessMedium, SpeechEagernessHigh} {
+			f := fake(startedDefault)
+			connectFake(t, f, realtime.Config{}, Options{
+				SpeechEagerness: level,
+				Delegation: &DelegationOptions{
+					Type:      DelegationTypeResponses,
+					Responses: &ResponsesDelegation{Model: "gpt-6-luna"},
+				},
+			})
+			start := wrote(t, f, 0)
+			sess := start["session"].(map[string]any)
+			if sess["speech_eagerness"] != string(level) {
+				t.Fatalf("speech_eagerness = %v, want %q", sess["speech_eagerness"], level)
+			}
+			resp := sess["delegation"].(map[string]any)["responses"].(map[string]any)
+			if _, ok := resp["include_input_audio"]; ok {
+				t.Fatalf("default include_input_audio should be omitted, got %v", resp["include_input_audio"])
+			}
+		}
+	})
 }
 
 func TestSetupErrorsAndTimeout(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 	"github.com/deepnoodle-ai/dashi/realtime"
 )
 
-// TestLiveOpenAISession opens one short gpt-live-1.1 session over OpenAI's
+// TestLiveOpenAISession opens one short gpt-live-1.2 session over OpenAI's
 // primary WebSocket, provides a startup developer greeting instruction, streams
 // continuous 24 kHz zero-PCM silence chunks, verifies audio and assistant
 // transcript output, and closes cleanly. Run with DASHI_LIVE_TEST=1 and
@@ -39,6 +39,7 @@ func TestLiveOpenAISession(t *testing.T) {
 			{Speaker: realtime.SpeakerAssistant, Text: "Noted, teal it is."},
 		},
 	}, Options{
+		SpeechEagerness: SpeechEagernessMedium,
 		DeveloperInput: []string{
 			"Greet the caller now in English in one short sentence and mention their favorite color from history, then pause and listen.",
 		},
