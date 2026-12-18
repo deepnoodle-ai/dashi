@@ -223,7 +223,7 @@ func TestResponsesCacheKeyAndRetention(t *testing.T) {
 	}{
 		{"listed model keeps its default for 5m", "gpt-5.5", 5 * time.Minute, nil, nil, 5 * time.Minute, ""},
 		{"listed model sends 24h for 1h", "gpt-5.5", time.Hour, "24h", nil, time.Hour, ""},
-		{"unlisted model clamps 1h to 5m", "gpt-5-mini", time.Hour, nil, nil, 5 * time.Minute, llm.AdjustmentClamp},
+		{"unlisted model clamps 1h to 5m", "gpt-5.4-mini", time.Hour, nil, nil, 5 * time.Minute, llm.AdjustmentClamp},
 		{"GPT-5.6 meets 30m without a field", "gpt-5.6", 30 * time.Minute, nil, nil, 30 * time.Minute, ""},
 		{"GPT-5.6 sends 12h for 1h", "gpt-5.6", time.Hour, nil, "12h", time.Hour, ""},
 		{"GPT-5.6 clamps 24h to 12h", "gpt-6-luna", 24 * time.Hour, nil, "12h", 12 * time.Hour, llm.AdjustmentClamp},

@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Catalog cleanup:** Recorded `gemini-4-helium` as the `snapshot` of `gemini-helium`
+  and removed the six OpenAI models shut down on 2026-12-11 (`gpt-5`, `gpt-5-pro`,
+  `gpt-5-mini`, `gpt-5-nano`, `o3`, and `o3-pro`).
+
 ## [0.36.0] - 2026-12-18
 
 ### Added

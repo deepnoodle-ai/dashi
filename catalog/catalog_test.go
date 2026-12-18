@@ -245,9 +245,6 @@ func TestOpenAIReasoningModelPricesMatchPricingPage(t *testing.T) {
 	for _, tc := range []struct {
 		model, input, cacheRead, output string
 	}{
-		{"o3", "2", "0.5", "8"},
-		{"o3-pro", "20", "20", "80"},
-		{"gpt-5-pro", "15", "15", "120"},
 		{"gpt-5.3-codex", "1.75", "0.175", "14"},
 	} {
 		e, ok := Find("openai", tc.model)

@@ -101,7 +101,7 @@ func TestNextRequestEstimateTracksTheRealRequest(t *testing.T) {
 		client llm.Client
 		model  string
 	}{
-		"openai responses":   {openai, "gpt-5-mini"},
+		"openai responses":   {openai, "gpt-5.4-mini"},
 		"anthropic messages": {anthropic, "claude-sonnet-4-6"},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -523,17 +523,17 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 			total: "2.828125",
 		},
 		{
-			// 3×0.05 + 1×0.4 + 1×0.005 = 0.555. A catalog rate has at most
+			// 3×0.75 + 1×4.5 + 1×0.075 = 6.825. A catalog rate has at most
 			// six decimals, so every token costs a whole number of nanos
 			// and the smallest charges stay exact.
 			provider: "openai",
-			model:    "gpt-5-nano",
+			model:    "gpt-5.4-mini",
 			usage: llm.Usage{
 				InputTokens:          3,
 				OutputTokens:         1,
 				CacheReadInputTokens: 1,
 			},
-			total: "0.000000555",
+			total: "0.000006825",
 		},
 		{
 			// 1000×1 per million = 0.001, plus 3 searches at 0.01 and two

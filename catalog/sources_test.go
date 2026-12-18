@@ -812,8 +812,6 @@ var openAIEfforts = map[string][]string{
 	"gpt-5.2":       {"none", "low", "medium", "high", "xhigh"},
 	"gpt-5.2-pro":   {"medium", "high", "xhigh"},
 	"gpt-5.1":       {"none", "low", "medium", "high"},
-	"gpt-5":         {"minimal", "low", "medium", "high"},
-	"gpt-5-pro":     {"high"},
 	"gpt-5.3-codex": {"low", "medium", "high", "xhigh"},
 }
 
@@ -993,15 +991,9 @@ var openAIOutputLimits = map[string]int{
 	"gpt-5.2":                  128_000,
 	"gpt-5.2-pro":              128_000,
 	"gpt-5.1":                  128_000,
-	"gpt-5":                    128_000,
-	"gpt-5-pro":                272_000,
-	"gpt-5-mini":               128_000,
-	"gpt-5-nano":               128_000,
 	"gpt-4.1":                  32_768,
 	"gpt-4.1-mini":             32_768,
 	"gpt-4o":                   16_384,
-	"o3":                       100_000,
-	"o3-pro":                   100_000,
 	"gpt-5.3-codex":            128_000,
 }
 
@@ -1149,15 +1141,9 @@ var openAIContextWindows = map[string]int{
 	"gpt-5.2":                  400_000,
 	"gpt-5.2-pro":              400_000,
 	"gpt-5.1":                  400_000,
-	"gpt-5":                    400_000,
-	"gpt-5-pro":                400_000,
-	"gpt-5-mini":               400_000,
-	"gpt-5-nano":               400_000,
 	"gpt-4.1":                  1_047_576,
 	"gpt-4.1-mini":             1_047_576,
 	"gpt-4o":                   128_000,
-	"o3":                       200_000,
-	"o3-pro":                   200_000,
 	"gpt-5.3-codex":            400_000,
 }
 
@@ -1612,12 +1598,6 @@ var (
 		"gpt-5.2",
 		"gpt-5.2-pro",
 		"gpt-5.1",
-		"gpt-5",
-		"gpt-5-pro",
-		"gpt-5-mini",
-		"gpt-5-nano",
-		"o3",
-		"o3-pro",
 		"gpt-5.3-codex",
 	}
 	// openAINonReasoningPriced lists the priced OpenAI entries without a

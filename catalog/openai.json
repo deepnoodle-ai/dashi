@@ -122,7 +122,6 @@
           "output": "40",
           "cache_read": "0.4",
           "cache_write": "10",
-
           "cache_write_12h": "20"
         },
         "tiers": [
@@ -133,7 +132,6 @@
               "output": "60",
               "cache_read": "0.8",
               "cache_write": "20",
-
               "cache_write_12h": "40"
             }
           }
@@ -187,7 +185,6 @@
           "output": "10",
           "cache_read": "0.1",
           "cache_write": "2.5",
-
           "cache_write_12h": "5"
         },
         "tiers": [
@@ -198,7 +195,6 @@
               "output": "15",
               "cache_read": "0.2",
               "cache_write": "5",
-
               "cache_write_12h": "10"
             }
           }
@@ -253,7 +249,6 @@
           "output": "50",
           "cache_read": "1",
           "cache_write": "12.5",
-
           "cache_write_12h": "25"
         },
         "tiers": [
@@ -264,7 +259,6 @@
               "output": "75",
               "cache_read": "2",
               "cache_write": "25",
-
               "cache_write_12h": "50"
             }
           }
@@ -318,7 +312,6 @@
           "output": "10",
           "cache_read": "0.1",
           "cache_write": "2.5",
-
           "cache_write_12h": "5"
         },
         "tiers": [
@@ -329,7 +322,6 @@
               "output": "15",
               "cache_read": "0.2",
               "cache_write": "5",
-
               "cache_write_12h": "10"
             }
           }
@@ -384,7 +376,6 @@
           "output": "5",
           "cache_read": "0.05",
           "cache_write": "1.25",
-
           "cache_write_12h": "2.5"
         },
         "tiers": [
@@ -395,7 +386,6 @@
               "output": "7.5",
               "cache_read": "0.1",
               "cache_write": "2.5",
-
               "cache_write_12h": "5"
             }
           }
@@ -450,7 +440,6 @@
           "output": "10",
           "cache_read": "0.2",
           "cache_write": "2.5",
-
           "cache_write_12h": "5"
         },
         "tiers": [
@@ -461,7 +450,6 @@
               "output": "15",
               "cache_read": "0.4",
               "cache_write": "5",
-
               "cache_write_12h": "10"
             }
           }
@@ -516,7 +504,6 @@
           "output": "0.5",
           "cache_read": "0.01",
           "cache_write": "0.125",
-
           "cache_write_12h": "0.25"
         },
         "tiers": [
@@ -527,7 +514,6 @@
               "output": "0.75",
               "cache_read": "0.02",
               "cache_write": "0.25",
-
               "cache_write_12h": "0.5"
             }
           }
@@ -638,7 +624,6 @@
           "output": "30",
           "cache_read": "0.5",
           "cache_write": "6.25",
-
           "cache_write_12h": "12.5"
         },
         "tiers": [
@@ -649,7 +634,6 @@
               "output": "45",
               "cache_read": "1",
               "cache_write": "12.5",
-
               "cache_write_12h": "25"
             }
           }
@@ -705,7 +689,6 @@
           "output": "30",
           "cache_read": "0.5",
           "cache_write": "6.25",
-
           "cache_write_12h": "12.5"
         },
         "tiers": [
@@ -716,7 +699,6 @@
               "output": "45",
               "cache_read": "1",
               "cache_write": "12.5",
-
               "cache_write_12h": "25"
             }
           }
@@ -772,7 +754,6 @@
           "output": "12",
           "cache_read": "0.2",
           "cache_write": "2.5",
-
           "cache_write_12h": "5"
         },
         "tiers": [
@@ -783,7 +764,6 @@
               "output": "18",
               "cache_read": "0.4",
               "cache_write": "5",
-
               "cache_write_12h": "10"
             }
           }
@@ -839,7 +819,6 @@
           "output": "1.2",
           "cache_read": "0.02",
           "cache_write": "0.25",
-
           "cache_write_12h": "0.5"
         },
         "tiers": [
@@ -850,7 +829,6 @@
               "output": "1.8",
               "cache_read": "0.04",
               "cache_write": "0.5",
-
               "cache_write_12h": "1"
             }
           }
@@ -896,7 +874,6 @@
           "output": "75",
           "cache_read": "1.25",
           "cache_write": "15.625",
-
           "cache_write_12h": "31.25"
         },
         "requests": {
@@ -941,7 +918,6 @@
           "output": "30",
           "cache_read": "0.5",
           "cache_write": "6.25",
-
           "cache_write_12h": "12.5"
         },
         "tiers": [
@@ -952,7 +928,6 @@
               "output": "45",
               "cache_read": "1",
               "cache_write": "12.5",
-
               "cache_write_12h": "25"
             }
           }
@@ -999,7 +974,6 @@
           "output": "75",
           "cache_read": "1.25",
           "cache_write": "15.625",
-
           "cache_write_12h": "31.25"
         },
         "requests": {
@@ -1501,189 +1475,6 @@
       }
     },
     {
-      "model": "gpt-5",
-      "apis": [
-        "openai.responses",
-        "openai.completions"
-      ],
-      "lifecycle": "deprecated",
-      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6.2-sol. Documented 2026-12-08: https://developers.openai.com/api/docs/deprecations.",
-      "qualified_at": "2026-09-27",
-      "capabilities": {
-        "features": {
-          "text": "supported",
-          "image": "supported",
-          "tools": "supported",
-          "structured_output": "supported",
-          "reasoning_effort": "supported",
-          "max_tokens": "supported",
-          "prompt_cache": "supported"
-        },
-        "max_output_tokens": 128000,
-        "context_window": 400000,
-        "reasoning_efforts": [
-          "minimal",
-          "low",
-          "medium",
-          "high"
-        ],
-        "cache_ttls": [
-          "5m",
-          "24h"
-        ],
-        "cache_key_default": true
-      },
-      "pricing": {
-        "currency": "USD",
-        "updated_at": "2026-08-10",
-        "reference": "https://developers.openai.com/api/docs/pricing.md",
-        "base": {
-          "input": "1.25",
-          "output": "10",
-          "cache_read": "0.125",
-          "cache_write": "1.25"
-        },
-        "requests": {
-          "file_search": "0.0025",
-          "mcp": "0",
-          "web_search": "0.01",
-          "web_search_preview": "0.01"
-        }
-      }
-    },
-    {
-      "model": "gpt-5-pro",
-      "apis": [
-        "openai.responses"
-      ],
-      "lifecycle": "deprecated",
-      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6.2-sol with reasoning mode pro. Documented 2026-12-08: https://developers.openai.com/api/docs/deprecations. OpenAI publishes no cached-input rate for the pro models, so cache reads are stated at the input rate.",
-      "qualified_at": "2026-09-27",
-      "capabilities": {
-        "features": {
-          "text": "supported",
-          "image": "supported",
-          "tools": "supported",
-          "structured_output": "supported",
-          "reasoning_effort": "supported",
-          "max_tokens": "supported",
-          "prompt_cache": "supported"
-        },
-        "max_output_tokens": 272000,
-        "context_window": 400000,
-        "reasoning_efforts": [
-          "high"
-        ],
-        "cache_ttls": [
-          "5m"
-        ],
-        "cache_key_default": true
-      },
-      "pricing": {
-        "currency": "USD",
-        "updated_at": "2026-10-13",
-        "reference": "https://developers.openai.com/api/docs/pricing.md",
-        "base": {
-          "input": "15",
-          "output": "120",
-          "cache_read": "15",
-          "cache_write": "15"
-        },
-        "requests": {
-          "file_search": "0.0025",
-          "mcp": "0",
-          "web_search": "0.01",
-          "web_search_preview": "0.01"
-        }
-      }
-    },
-    {
-      "model": "gpt-5-mini",
-      "apis": [
-        "openai.responses",
-        "openai.completions"
-      ],
-      "lifecycle": "deprecated",
-      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6.1-terra. Documented 2026-11-17: https://developers.openai.com/api/docs/deprecations.",
-      "qualified_at": "2026-09-27",
-      "capabilities": {
-        "features": {
-          "text": "supported",
-          "image": "supported",
-          "tools": "supported",
-          "structured_output": "supported",
-          "max_tokens": "supported",
-          "prompt_cache": "supported"
-        },
-        "max_output_tokens": 128000,
-        "context_window": 400000,
-        "cache_ttls": [
-          "5m"
-        ],
-        "cache_key_default": true
-      },
-      "pricing": {
-        "currency": "USD",
-        "updated_at": "2026-08-10",
-        "reference": "https://developers.openai.com/api/docs/pricing.md",
-        "base": {
-          "input": "0.25",
-          "output": "2",
-          "cache_read": "0.025",
-          "cache_write": "0.25"
-        },
-        "requests": {
-          "file_search": "0.0025",
-          "mcp": "0",
-          "web_search": "0.01",
-          "web_search_preview": "0.01"
-        }
-      }
-    },
-    {
-      "model": "gpt-5-nano",
-      "apis": [
-        "openai.responses",
-        "openai.completions"
-      ],
-      "lifecycle": "deprecated",
-      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6-luna. Documented 2026-11-17: https://developers.openai.com/api/docs/deprecations.",
-      "qualified_at": "2026-09-27",
-      "capabilities": {
-        "features": {
-          "text": "supported",
-          "image": "supported",
-          "tools": "supported",
-          "structured_output": "supported",
-          "max_tokens": "supported",
-          "prompt_cache": "supported"
-        },
-        "max_output_tokens": 128000,
-        "context_window": 400000,
-        "cache_ttls": [
-          "5m"
-        ],
-        "cache_key_default": true
-      },
-      "pricing": {
-        "currency": "USD",
-        "updated_at": "2026-08-10",
-        "reference": "https://developers.openai.com/api/docs/pricing.md",
-        "base": {
-          "input": "0.05",
-          "output": "0.4",
-          "cache_read": "0.005",
-          "cache_write": "0.05"
-        },
-        "requests": {
-          "file_search": "0.0025",
-          "mcp": "0",
-          "web_search": "0.01",
-          "web_search_preview": "0.01"
-        }
-      }
-    },
-    {
       "model": "gpt-4.1",
       "apis": [
         "openai.responses",
@@ -1811,90 +1602,6 @@
           "mcp": "0",
           "web_search": "0.01",
           "web_search_preview": "0.025"
-        }
-      }
-    },
-    {
-      "model": "o3",
-      "apis": [
-        "openai.responses"
-      ],
-      "lifecycle": "deprecated",
-      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6.2-sol. Documented 2026-12-08: https://developers.openai.com/api/docs/deprecations.",
-      "qualified_at": "2026-09-27",
-      "capabilities": {
-        "features": {
-          "text": "supported",
-          "image": "supported",
-          "tools": "supported",
-          "structured_output": "supported",
-          "max_tokens": "supported",
-          "prompt_cache": "supported"
-        },
-        "max_output_tokens": 100000,
-        "context_window": 200000,
-        "cache_ttls": [
-          "5m"
-        ],
-        "cache_key_default": true
-      },
-      "pricing": {
-        "currency": "USD",
-        "updated_at": "2026-10-13",
-        "reference": "https://developers.openai.com/api/docs/pricing.md",
-        "base": {
-          "input": "2",
-          "output": "8",
-          "cache_read": "0.5",
-          "cache_write": "2"
-        },
-        "requests": {
-          "file_search": "0.0025",
-          "mcp": "0",
-          "web_search": "0.01",
-          "web_search_preview": "0.01"
-        }
-      }
-    },
-    {
-      "model": "o3-pro",
-      "apis": [
-        "openai.responses"
-      ],
-      "lifecycle": "deprecated",
-      "note": "Deprecated 2026-06-11; removed from the API 2026-12-11. The recommended replacement is gpt-6.2-sol with reasoning mode pro. Documented 2026-12-08: https://developers.openai.com/api/docs/deprecations. OpenAI publishes no cached-input rate for the pro models, so cache reads are stated at the input rate.",
-      "qualified_at": "2026-09-27",
-      "capabilities": {
-        "features": {
-          "text": "supported",
-          "image": "supported",
-          "tools": "supported",
-          "structured_output": "supported",
-          "max_tokens": "supported",
-          "prompt_cache": "supported"
-        },
-        "max_output_tokens": 100000,
-        "context_window": 200000,
-        "cache_ttls": [
-          "5m"
-        ],
-        "cache_key_default": true
-      },
-      "pricing": {
-        "currency": "USD",
-        "updated_at": "2026-10-13",
-        "reference": "https://developers.openai.com/api/docs/pricing.md",
-        "base": {
-          "input": "20",
-          "output": "80",
-          "cache_read": "20",
-          "cache_write": "20"
-        },
-        "requests": {
-          "file_search": "0.0025",
-          "mcp": "0",
-          "web_search": "0.01",
-          "web_search_preview": "0.01"
         }
       }
     },

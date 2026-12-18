@@ -12,12 +12,12 @@ import (
 	"github.com/deepnoodle-ai/dashi/providers/openai/responses"
 )
 
-// miniResult is a gpt-5-mini call that the public OpenAI client served as
+// miniResult is a gpt-5.4-mini call that the public OpenAI client served as
 // asked.
 func miniResult() llm.Result {
 	return llm.Result{
-		Requested: llm.ModelRef{Provider: "openai", Model: "gpt-5-mini"},
-		Served:    llm.ModelRef{Provider: "openai", Model: "gpt-5-mini"},
+		Requested: llm.ModelRef{Provider: "openai", Model: "gpt-5.4-mini"},
+		Served:    llm.ModelRef{Provider: "openai", Model: "gpt-5.4-mini"},
 		Usage:     &llm.Usage{InputTokens: 1000},
 	}
 }
@@ -43,12 +43,12 @@ func costText(client llm.Client, result llm.Result) string {
 func TestCostEstimatesServedCatalogModel(t *testing.T) {
 	openai := openAIClient(t)
 	if got := costText(openai, miniResult()); got !=
-		"0.00025 USD (list_price_estimate)" {
+		"0.00075 USD (list_price_estimate)" {
 		t.Fatalf("matching model cost = %q", got)
 	}
 	tier := miniResult()
 	tier.ServiceTier = "default"
-	if got := costText(openai, tier); got != "0.00025 USD (list_price_estimate)" {
+	if got := costText(openai, tier); got != "0.00075 USD (list_price_estimate)" {
 		t.Fatalf("default tier cost = %q", got)
 	}
 
@@ -98,7 +98,7 @@ func TestCostRefusesUnqualifiedEstimate(t *testing.T) {
 		want   string
 	}{
 		{"empty served model", func(r *llm.Result) { r.Served = llm.ModelRef{} }, "not the catalog's"},
-		{"different model", func(r *llm.Result) { r.Served.Model = "gpt-5-nano" }, "not the catalog's"},
+		{"different model", func(r *llm.Result) { r.Served.Model = "gpt-6-luna" }, "not the catalog's"},
 		{"different provider", func(r *llm.Result) { r.Served.Provider = "grok" }, "not the catalog's"},
 		{"other requested provider", func(r *llm.Result) { r.Requested.Provider = "grok" }, "not the catalog's"},
 		{"unknown model", func(r *llm.Result) { r.Requested.Model = "unknown-model" }, "no price for model"},
@@ -123,7 +123,7 @@ func TestCostRefusesChangedCatalogEntry(t *testing.T) {
 	original, ok := catalog.Lookup(
 		responses.API,
 		"https://api.openai.com/v1/responses",
-		"gpt-5-mini",
+		"gpt-5.4-mini",
 	)
 	if !ok {
 		t.Fatal("catalog model is missing")
@@ -156,7 +156,7 @@ func TestCostRefusesChangedCatalogEntry(t *testing.T) {
 			client, err := responses.New(responses.Config{
 				Provider: "openai",
 				Endpoint: tc.endpoint,
-				Models:   map[string]llm.ModelInfo{"gpt-5-mini": custom},
+				Models:   map[string]llm.ModelInfo{"gpt-5.4-mini": custom},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -178,7 +178,7 @@ func TestCostKeepsZeroPartialAndReportedCosts(t *testing.T) {
 	partial := miniResult()
 	partial.Usage.Requests = map[string]int{llm.MeterImageGeneration: 1}
 	if got := costText(openai, partial); got !=
-		"at least 0.00025 USD (list_price_estimate; "+
+		"at least 0.00075 USD (list_price_estimate; "+
 			"unpriced provider tool requests: image_generation=1)" {
 		t.Fatalf("partial estimate cost = %q", got)
 	}
