@@ -1,6 +1,7 @@
 package dashi
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -255,7 +256,7 @@ func searchToolsDefinition(listed []tool.Definition) tool.Definition {
 	var b strings.Builder
 	b.WriteString("Load the full definition of a deferred tool before you call it. " +
 		"Pass query (words describing the tool you need) or names (exact tool names). " +
-		"Loaded tools become callable on your next step. Deferred tools:")
+		"The result shows each loaded tool's full definition, and loaded tools become callable on your next step. Deferred tools:")
 	for i, d := range listed {
 		if len(listed) > maxListedTools {
 			if i >= maxListedTools {
@@ -367,6 +368,7 @@ func searchTools(args json.RawMessage, offered []tool.Definition, loaded []strin
 		}
 		lines = append(lines, text+". Try other words or pass names.")
 	}
+	lines = append(lines, loadedDefinitions(deferred, newly)...)
 	out := tool.Outcome{
 		State:  tool.StateSucceeded,
 		Output: new(tool.TextOutput(strings.Join(lines, "\n"))),
@@ -492,4 +494,46 @@ func (s *replayState) trackLoadedResult(modelCall string, result *llm.Result) {
 			}
 		}
 	}
+}
+
+// loadedDefinition is one loaded tool as a search result shows it: the
+// function tool shape of OpenAI's tool_search_output, which the native
+// searches also return as the result of a load.
+type loadedDefinition struct {
+	Type        string          `json:"type"`
+	Name        string          `json:"name"`
+	Description string          `json:"description,omitempty"`
+	Parameters  json.RawMessage `json:"parameters,omitempty"`
+}
+
+// loadedDefinitions returns the named tools' definitions, in order, as a
+// "Definitions:" line and a JSON array. The same definitions go on the wire
+// with the next model call, but a model that expects the result of a load
+// to show the tool reads it here; without it, some models answer as if the
+// parameters and their allowed values were unknown. It returns nil when
+// none of the names is a deferred tool.
+func loadedDefinitions(deferred []tool.Definition, names []string) []string {
+	var defs []loadedDefinition
+	for _, name := range names {
+		i := slices.IndexFunc(deferred, func(d tool.Definition) bool { return d.Name == name })
+		if i < 0 {
+			continue
+		}
+		d := deferred[i]
+		def := loadedDefinition{Type: "function", Name: d.Name, Description: strings.TrimSpace(d.Description)}
+		if json.Valid(d.Schema) {
+			def.Parameters = d.Schema
+		}
+		defs = append(defs, def)
+	}
+	if len(defs) == 0 {
+		return nil
+	}
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if enc.Encode(defs) != nil {
+		return nil
+	}
+	return []string{"Definitions:", strings.TrimSuffix(b.String(), "\n")}
 }
