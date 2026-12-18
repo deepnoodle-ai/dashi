@@ -143,6 +143,12 @@ func (h *taskInputs) prepareStart(ctx context.Context, ref dashi.CallRef, start 
 					name = "parent-evidence"
 				}
 			}
+			if block.Video != nil {
+				source = &block.Video.Source
+			}
+			if block.Audio != nil {
+				source = &block.Audio.Source
+			}
 			if source == nil || source.Ref == nil {
 				continue
 			}

@@ -92,6 +92,12 @@ func (d *attachmentDraft) prepareInput() (*submittedInput, error) {
 			source = &block.Document.Source
 			name = block.Document.Title
 		}
+		if block.Video != nil {
+			source = &block.Video.Source
+		}
+		if block.Audio != nil {
+			source = &block.Audio.Source
+		}
 		if source == nil || len(source.Data) == 0 {
 			return nil, fmt.Errorf("attachment %d has no snapshot", e.number)
 		}
@@ -131,6 +137,12 @@ func (in *submittedInput) publish(ctx context.Context, store *sessionstore.Attac
 		}
 		if block.Document != nil {
 			block.Document.Source = content.Source{MIMEType: s.mime, Ref: &s.ref}
+		}
+		if block.Video != nil {
+			block.Video.Source = content.Source{MIMEType: s.mime, Ref: &s.ref}
+		}
+		if block.Audio != nil {
+			block.Audio.Source = content.Source{MIMEType: s.mime, Ref: &s.ref}
 		}
 	}
 	return nil

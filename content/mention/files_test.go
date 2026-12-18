@@ -87,6 +87,13 @@ func TestSelectedContentAndLimits(t *testing.T) {
 		{"binary.txt", "a\x00b", 10, false}, {"false.png", "ordinary prose", 1024, false},
 		{"real.png", "\x89PNG\r\n\x1a\n" + strings.Repeat("\x00", 32), 1024, true},
 		{"real.pdf", "%PDF-1.7\n", 1024, true},
+		{"real.docx", "PK\x03\x04" + strings.Repeat("\x00", 32), 1024, true},
+		{"false.docx", "not a zip file", 1024, false},
+		{"real.doc", "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + strings.Repeat("\x00", 32), 1024, true},
+		{"false.doc", "not an ole file", 1024, false},
+		{"real.heic", "\x00\x00\x00\x18ftypheic" + strings.Repeat("\x00", 16), 1024, true},
+		{"real.mp4", "\x00\x00\x00\x18ftypisom" + strings.Repeat("\x00", 16), 1024, true},
+		{"false.mp4", "not a video", 1024, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), tt.name)

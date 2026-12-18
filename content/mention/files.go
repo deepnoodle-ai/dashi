@@ -114,14 +114,17 @@ func ReadFileContext(ctx context.Context, path string, opt Options) (File, error
 	}
 	mime := content.DetectMIMEType(data, "")
 	expected := content.DetectMIMEType(nil, canonical)
-	if _, known := knownExtension(canonical); known && mime != expected {
-		return File{}, fmt.Errorf("mention: file signature does not match its extension")
+	if _, known := knownExtension(canonical); known {
+		if !signatureMatches(data, mime, expected) {
+			return File{}, fmt.Errorf("mention: file signature does not match its extension")
+		}
+		mime = expected
 	}
 	limit := o.MaxTextBytes
 	switch {
 	case isImageType(mime):
 		limit = o.MaxImageBytes
-	case mime == "application/pdf":
+	case isBinaryDocumentType(mime), isVideoType(mime):
 		limit = o.MaxFileBytes
 	default:
 		mime = "text/plain"
@@ -153,10 +156,40 @@ func ReadFileContext(ctx context.Context, path string, opt Options) (File, error
 	}
 	source := content.Source{Data: data, MIMEType: mime}
 	block := content.DocumentBlock(source, filepath.Base(canonical))
-	if isImageType(mime) {
+	switch {
+	case isImageType(mime):
 		block = content.ImageBlock(source)
+	case isVideoType(mime):
+		block = content.VideoBlock(source)
 	}
 	return File{block, Attachment{path, mime, int64(len(data))}, canonical, suffix}, nil
+}
+
+var ole2Magic = []byte{0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1}
+
+func signatureMatches(data []byte, sniffed, expected string) bool {
+	if sniffed == expected {
+		return true
+	}
+	switch expected {
+	case "image/heic", "image/heif":
+		return sniffed == "image/heic" || sniffed == "image/heif"
+	case "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+		"application/vnd.openxmlformats-officedocument.wordprocessingml.template",
+		"application/vnd.openxmlformats-officedocument.presentationml.presentation",
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+		"application/vnd.oasis.opendocument.text",
+		"application/vnd.oasis.opendocument.presentation",
+		"application/vnd.oasis.opendocument.spreadsheet":
+		return bytes.HasPrefix(data, []byte("PK\x03\x04")) || bytes.HasPrefix(data, []byte("PK\x05\x06"))
+	case "application/msword", "application/vnd.ms-powerpoint", "application/vnd.ms-excel":
+		return bytes.HasPrefix(data, ole2Magic)
+	case "video/mp4", "video/mov", "video/3gpp":
+		return sniffed == "video/mp4" || sniffed == "video/mov" || sniffed == "video/3gpp"
+	case "video/mpeg", "video/mpg":
+		return sniffed == "video/mpeg"
+	}
+	return false
 }
 
 func readSelected(ctx context.Context, r io.Reader, limit int64) ([]byte, error) {

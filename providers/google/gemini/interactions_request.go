@@ -564,19 +564,19 @@ func (wire interactionsCodec) annotations(citations []content.Citation) ([]json.
 	return out, nil
 }
 
-// functionResult encodes a tool result. Results are text only, sent as a
-// content list: a bare list of parts fails without an error
-// (python-genai#1906).
+// functionResult encodes a tool result as a list of content blocks (text and
+// multimodal media: image, document, audio, video).
 func (wire interactionsCodec) functionResult(
 	result llm.ToolResult,
 	callNames map[string]string,
 ) (map[string]any, error) {
 	blocks := make([]any, 0, len(result.Output.Content))
 	for _, b := range result.Output.Content {
-		if b.Kind != content.KindText || len(b.Text.Citations) != 0 {
-			return nil, wire.unsupported("non-text tool result")
+		block, err := wire.userBlock(b)
+		if err != nil {
+			return nil, err
 		}
-		blocks = append(blocks, map[string]any{"type": "text", "text": b.Text.Text})
+		blocks = append(blocks, block)
 	}
 	step := map[string]any{
 		"type":    "function_result",

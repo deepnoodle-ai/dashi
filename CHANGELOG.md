@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Gemini Helium (`gemini-helium`) and multimodal inputs:** Added `gemini-helium`
+  as Google's default and featured CLI model, added Office/ODF/HEIC/video MIME
+  detection and attachments, and enabled Gemini video, URL, and multimodal tool results.
+
 ## [0.35.0] - 2026-12-18
 
 ### Changed

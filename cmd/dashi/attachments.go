@@ -191,6 +191,14 @@ func (d *attachmentDraft) complete(t attachmentTicket, file mention.File, err er
 			size = int64(len(file.Block.Document.Source.Data))
 			mime = file.Block.Document.Source.MIMEType
 		}
+		if file.Block.Video != nil {
+			size = int64(len(file.Block.Video.Source.Data))
+			mime = file.Block.Video.Source.MIMEType
+		}
+		if file.Block.Audio != nil {
+			size = int64(len(file.Block.Audio.Source.Data))
+			mime = file.Block.Audio.Source.MIMEType
+		}
 		if size <= 0 || size != file.Attachment.Size || mime != file.Attachment.MIMEType || file.CanonicalPath == "" {
 			err = fmt.Errorf("attachment selection returned an invalid snapshot")
 		}
