@@ -289,11 +289,11 @@ var claimSources = []claimSource{
 		support: llm.SupportSupported,
 	},
 	{
-		// Gemini Helium model page: "Modalities: Video (Input only)" and
-		// "AUTO video processing by default" on GenerateContent and the
-		// Interactions API (read 2026-12-18).
-		url:     "https://docs.cloud.google.com/gemini/platform/models/gemini/helium",
-		models:  []string{"gemini-helium"},
+		// Video understanding guide: "All Gemini models can process video
+		// data." (read 2026-12-18). Both generateContent and Interactions
+		// encode content.KindVideo.
+		url:     "https://ai.google.dev/gemini-api/docs/video-understanding#technical-details-video",
+		models:  geminiAll,
 		feature: llm.FeatureVideo,
 		support: llm.SupportSupported,
 	},
