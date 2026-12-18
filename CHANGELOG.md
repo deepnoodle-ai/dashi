@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- **OpenAI GPT-Live 1.2:** `providers/openai/live` now defaults to `gpt-live-1.2`
+  and adds `Options.SpeechEagerness` and `ResponsesDelegation.IncludeInputAudio`.
+  Live video input remains WebRTC-only on OpenAI and unsupported over WebSocket.
+
 ## [0.34.1] - 2026-12-18
 
 ### Fixed

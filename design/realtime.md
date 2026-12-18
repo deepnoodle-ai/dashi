@@ -79,7 +79,7 @@ The app must start a new connection explicitly and reconcile unknown tool effect
 Adapters target `gemini-live-1` (the Gemini API default), `gemini-live-duplex-1`
 (Gemini API only, over Live Interactions WebSocket), `gemini-4-live`,
 `gemini-3.8-live` (the Vertex default), `grok-voice-3.0`, and OpenAI
-`gpt-live-1.1` (default) / `gpt-live-1`. `gemini-live-1`
+`gpt-live-1.2` (default) / `gpt-live-1.1` / `gpt-live-1`. `gemini-live-1`
 rejects `setup.history_config` on `BidiGenerateContent` and seeds history with
 `turnComplete: false`. `gemini-live-duplex-1` connects to
 `wss://generativelanguage.googleapis.com/v1beta/interactions/live` with
@@ -91,20 +91,24 @@ continuous 16 kHz PCM audio (or zero-PCM silence chunks every 100–500 ms durin
 pauses) so full-duplex inference does not stall or hit Google's 60-second idle
 timeout. `providers/openai/live` connects to
 `wss://api.openai.com/v1/live/sessions` with `session.start` (`store: false`,
-optional `input` history and `DeveloperInput`), streams continuous PCM via
-`session.input_audio.append`, sends mid-session `CommandText` as
-`session.thinking.append` (`delegation_id: null`), and sends `session.close` on
-`Close`. It supports client delegation (default; `session.delegation.created`
-surfaces as `EventToolCall` named `delegate`, answered via `session.commentary.append`,
+optional `speech_eagerness`, `input` history, and `DeveloperInput`), streams
+continuous PCM via `session.input_audio.append`, sends mid-session
+`CommandText` as `session.thinking.append` (`delegation_id: null`), and sends
+`session.close` on `Close`. `gpt-live-1.2` live video input is WebRTC-only, so
+`CommandVideo` remains unsupported over WebSocket. It supports client
+delegation (default; `session.delegation.created` surfaces as `EventToolCall`
+named `delegate`, answered via `session.commentary.append`,
 `session.thinking.append`, or `session.instructions.append`) and managed
-Responses delegation via `ConnectWithOptions` (nested `response.output_item.done`
-function calls answered with `response.item.create` + `CommandRespond` /
-`response.create`, with `Info.NeedsResponseAfterTools` true). xAI serves a different model for an id it does not know, so Grok's
+Responses delegation via `ConnectWithOptions` (including `IncludeInputAudio`;
+nested `response.output_item.done` function calls answered with
+`response.item.create` + `CommandRespond` / `response.create`, with
+`Info.NeedsResponseAfterTools` true). xAI serves a different model for an id it does not know, so Grok's
 Info.Model is the model that session.updated names. Gemini manual interruption
 and explicit Respond are unsupported. Grok CommandAudioEnd is unsupported with
 server VAD: mute by ceasing capture and input frames.
 
-Sources: [OpenAI GPT-Live WebSockets](https://developers.openai.com/api/docs/guides/voice-websockets?api=live),
+Sources: [OpenAI GPT-Live-1.2](https://developers.openai.com/api/docs/models/gpt-live-1.2),
+[OpenAI GPT-Live WebSockets](https://developers.openai.com/api/docs/guides/voice-websockets?api=live),
 [OpenAI GPT-Live sessions](https://developers.openai.com/api/docs/guides/live-conversations),
 [OpenAI GPT-Live delegation](https://developers.openai.com/api/docs/guides/live-delegation),
 [Live Interactions API](https://ai.google.dev/gemini-api/docs/live-api/live-interactions),

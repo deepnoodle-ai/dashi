@@ -54,7 +54,7 @@ recipes, which use scripted stand-ins and need no API key.
 | `openai_audio`    | OpenAI    | Audio understanding with `gpt-6.3-astra` (`input_audio`)     |
 | `openai_video`    | OpenAI    | Video understanding with `gpt-6.3-astra` (`video_read`)      |
 | `live_duplex`     | Google    | Full-duplex live voice conversation (`gemini-live-duplex-1`) |
-| `openai_live`     | OpenAI    | Full-duplex live voice conversation (`gpt-live-1.1`)         |
+| `openai_live`     | OpenAI    | Full-duplex live voice conversation (`gpt-live-1.2`)         |
 
 ## Advanced recipes
 

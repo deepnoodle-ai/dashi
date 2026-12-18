@@ -262,7 +262,7 @@ func (s *session) Send(ctx context.Context, c realtime.Command) error {
 		}
 		setRequested = true
 	case realtime.CommandVideo:
-		return realtime.Failf(realtime.ErrorUnsupported, "OpenAI GPT-Live does not accept video frames directly")
+		return realtime.Failf(realtime.ErrorUnsupported, "OpenAI GPT-Live over WebSockets does not accept video frames (video requires WebRTC)")
 	case realtime.CommandAudioEnd:
 		return realtime.Failf(realtime.ErrorUnsupported, "OpenAI GPT-Live expects continuous audio; do not send audio end")
 	case realtime.CommandInterrupt:
