@@ -231,6 +231,14 @@ func TestDashiSearchNamesUnknownAndNoMatch(t *testing.T) {
 		!strings.Contains(text, "Already available; call directly: lookup.") {
 		t.Fatalf("names result %q", text)
 	}
+	// A load shows each loaded tool's definition after the Loaded line, so
+	// a model that reads the result sees the arguments.
+	if first, _, _ := strings.Cut(text, "\n"); first != "Loaded: send_email. These tools are now callable." ||
+		!strings.HasSuffix(text, "No tool is named: nope.\nDefinitions:\n"+
+			`[{"type":"function","name":"send_email","description":"Send an email to a customer.",`+
+			`"parameters":{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}}]`) {
+		t.Fatalf("names result definitions %q", text)
+	}
 	text, _ = toolResultText(t, out.Turn, "s5")
 	if !strings.Contains(text, "Loaded: refund.") || strings.Contains(text, "matched no") {
 		t.Fatalf("names and query on one tool %q", text)
@@ -250,7 +258,7 @@ func TestDashiSearchNamesUnknownAndNoMatch(t *testing.T) {
 		t.Fatalf("empty call %q", text)
 	}
 	text, _ = toolResultText(t, out.Turn, "s4")
-	if !strings.Contains(text, "Already loaded: send_email") {
+	if !strings.Contains(text, "Already loaded: send_email") || strings.Contains(text, "Definitions:") {
 		t.Fatalf("repeat %q", text)
 	}
 	if got := modelStarts(out.Turn)[1].LoadedTools; !slices.Equal(got, []string{"send_email"}) {

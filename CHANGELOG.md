@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`dashi_search_tools` shows what it loads:** a load's result now ends
+  with a `Definitions:` line and a JSON array of each newly loaded tool's
+  name, description, and parameters, as native tool search results carry
+  them. Before, it said only "Loaded: …", and models that did not look in
+  their tool list answered as if a loaded tool's parameters were unknown.
+
 ## [0.34.0] - 2026-12-17
 
 ### Added

@@ -116,8 +116,13 @@ hit scoring at least half the top score loads, at most five, so a query
 with one clear match loads one tool. Neither argument:
 an error result asking for one. The text result lists the newly loaded
 names; a query with no match lists the first 200 unloaded deferred tool
-names, in toolset order, and the count of the rest. The outcome's `Data`
-records the loads.
+names, in toolset order, and the count of the rest. A result that loads
+tools ends with a `Definitions:` line and a JSON array of those tools as
+`{"type":"function","name","description","parameters"}`, the shape of
+OpenAI's `tool_search_output`, as native search results show what they
+load. The same definitions also go on the wire with the next call; the
+copy in the result is for models that do not look there. The outcome's
+`Data` records the loads.
 
 ## Provider adapters
 
