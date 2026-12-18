@@ -1012,3 +1012,75 @@ func TestInteractionsStreamCompletedWithoutStatus(t *testing.T) {
 		t.Fatalf("result = %+v", result)
 	}
 }
+
+func TestInteractionsMultimodalFunctionResultAndVideo(t *testing.T) {
+	client, err := gemini.NewInteractions(gemini.InteractionsConfig{APIKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := client.Prepare(t.Context(), llm.Input{
+		Model: "gemini-helium",
+		Tools: []tool.Definition{{
+			Name:   "load_media",
+			Schema: json.RawMessage(`{"type":"object"}`),
+		}},
+		Messages: []llm.Message{
+			llm.UserMessage(
+				llm.Block(content.VideoBlock(content.Source{URL: "https://www.youtube.com/watch?v=9hE5-98ZeCg"})),
+				llm.Block(content.DocumentBlock(content.Source{Data: []byte("PK\x03\x04xlsx")}, "budget.xlsx")),
+				llm.Text("Analyze these."),
+			),
+			llm.AssistantMessage(llm.Content{
+				Kind:     llm.ContentToolCall,
+				ToolCall: &tool.Call{ID: "call_1", Name: "load_media", Args: json.RawMessage(`{}`)},
+			}),
+			llm.UserMessage(llm.Content{
+				Kind: llm.ContentToolResult,
+				ToolResult: &llm.ToolResult{
+					CallID: "call_1",
+					Output: tool.Output{Content: []content.Block{
+						content.TextBlock("here are the files"),
+						content.ImageBlock(content.Source{Data: []byte("\x89PNG\r\n\x1a\n")}),
+						content.DocumentBlock(content.Source{Data: []byte("PK\x03\x04docx")}, "memo.docx"),
+						content.VideoBlock(content.Source{Data: []byte{0, 0, 0, 24, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'}}),
+					}},
+				},
+			}),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Input []map[string]any `json:"input"`
+	}
+	if err := json.Unmarshal(req.Body(), &body); err != nil {
+		t.Fatal(err)
+	}
+	userContent := body.Input[0]["content"].([]any)
+	yt := userContent[0].(map[string]any)
+	if yt["type"] != "video" || yt["uri"] != "https://www.youtube.com/watch?v=9hE5-98ZeCg" {
+		t.Fatalf("youtube block = %v", yt)
+	}
+	xlsx := userContent[1].(map[string]any)
+	if xlsx["type"] != "document" || xlsx["mime_type"] != "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" {
+		t.Fatalf("xlsx block = %v", xlsx)
+	}
+	fr := body.Input[2]
+	if fr["type"] != "function_result" || fr["call_id"] != "call_1" {
+		t.Fatalf("function_result = %v", fr)
+	}
+	results := fr["result"].([]any)
+	if len(results) != 4 {
+		t.Fatalf("function_result items = %v", results)
+	}
+	if results[1].(map[string]any)["type"] != "image" || results[1].(map[string]any)["mime_type"] != "image/png" {
+		t.Fatalf("image result = %v", results[1])
+	}
+	if results[2].(map[string]any)["type"] != "document" || results[2].(map[string]any)["mime_type"] != "application/vnd.openxmlformats-officedocument.wordprocessingml.document" {
+		t.Fatalf("docx result = %v", results[2])
+	}
+	if results[3].(map[string]any)["type"] != "video" || results[3].(map[string]any)["mime_type"] != "video/mp4" {
+		t.Fatalf("video result = %v", results[3])
+	}
+}

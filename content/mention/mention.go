@@ -107,7 +107,8 @@ type fileKind int
 const (
 	kindText fileKind = iota
 	kindImage
-	kindPDF
+	kindDocument
+	kindVideo
 )
 
 // Expand finds file words in input and reads the files.
@@ -248,8 +249,11 @@ func (e *expander) attach(input string, w *word) (string, bool) {
 		return "", false
 	}
 	label := "[file: " + w.path + "]"
-	if kind == kindImage {
+	switch kind {
+	case kindImage:
 		label = "[image: " + w.path + "]"
+	case kindVideo:
+		label = "[video: " + w.path + "]"
 	}
 	if e.seen[full] {
 		if w.mention {
@@ -295,11 +299,13 @@ func classify(full string, name string) (fileKind, string, bool) {
 	}
 	mimeType := content.DetectMIMEType(header, name)
 	switch {
-	case mimeType == "application/pdf":
-		return kindPDF, mimeType, true
+	case isBinaryDocumentType(mimeType):
+		return kindDocument, mimeType, true
 	case isImageType(mimeType):
 		return kindImage, mimeType, true
-	case strings.HasPrefix(mimeType, "image/"):
+	case isVideoType(mimeType):
+		return kindVideo, mimeType, true
+	case strings.HasPrefix(mimeType, "image/"), strings.HasPrefix(mimeType, "video/"):
 		return kindText, mimeType, false
 	}
 	return kindText, "text/plain", true
@@ -308,7 +314,9 @@ func classify(full string, name string) (fileKind, string, bool) {
 func knownExtension(name string) (string, bool) {
 	ext := strings.ToLower(filepath.Ext(name))
 	switch ext {
-	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf":
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".heif",
+		".pdf", ".docx", ".dotx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".odt", ".odp", ".ods",
+		".mp4", ".mpeg", ".mpg", ".mov", ".avi", ".flv", ".webm", ".wmv", ".3gp", ".3gpp":
 		return ext, true
 	}
 	return ext, false
@@ -324,7 +332,34 @@ func wireSize(kind fileKind, size int64) int64 {
 
 func isImageType(mimeType string) bool {
 	switch mimeType {
-	case "image/png", "image/jpeg", "image/gif", "image/webp":
+	case "image/png", "image/jpeg", "image/gif", "image/webp", "image/heic", "image/heif":
+		return true
+	}
+	return false
+}
+
+func isBinaryDocumentType(mimeType string) bool {
+	switch mimeType {
+	case "application/pdf",
+		"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+		"application/vnd.openxmlformats-officedocument.wordprocessingml.template",
+		"application/msword",
+		"application/vnd.openxmlformats-officedocument.presentationml.presentation",
+		"application/vnd.ms-powerpoint",
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+		"application/vnd.ms-excel",
+		"application/vnd.oasis.opendocument.text",
+		"application/vnd.oasis.opendocument.presentation",
+		"application/vnd.oasis.opendocument.spreadsheet":
+		return true
+	}
+	return false
+}
+
+func isVideoType(mimeType string) bool {
+	switch mimeType {
+	case "video/mp4", "video/mpeg", "video/mpg", "video/mov", "video/avi",
+		"video/x-flv", "video/webm", "video/wmv", "video/3gpp":
 		return true
 	}
 	return false
@@ -356,8 +391,13 @@ func (e *expander) read(
 	switch kind {
 	case kindImage:
 		limit, what = e.opt.MaxImageBytes, "image"
-	case kindPDF:
-		limit, what = e.opt.MaxFileBytes, "PDF"
+	case kindDocument:
+		limit, what = e.opt.MaxFileBytes, "document"
+		if mimeType == "application/pdf" {
+			what = "PDF"
+		}
+	case kindVideo:
+		limit, what = e.opt.MaxFileBytes, "video"
 	}
 	if limit >= 0 && size > limit {
 		e.warn(typed, "%s is over the %s %s limit.", sizeText(size), sizeText(limit), what)
@@ -384,8 +424,10 @@ func (e *expander) read(
 	switch kind {
 	case kindImage:
 		block = content.ImageBlock(source)
-	case kindPDF:
+	case kindDocument:
 		block = content.DocumentBlock(source, name)
+	case kindVideo:
+		block = content.VideoBlock(source)
 	default:
 		if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
 			e.warn(typed, "not text, an image, or a PDF.")

@@ -807,45 +807,7 @@ func (wire codec) encodeContent(
 			}
 			return map[string]any{"text": b.Text.Text}, nil
 		case content.KindImage, content.KindDocument, content.KindAudio, content.KindVideo:
-			var source content.Source
-			switch b.Kind {
-			case content.KindImage:
-				source = b.Image.Source
-				if b.Image.Detail != "" {
-					return nil, wire.unsupported("image detail")
-				}
-			case content.KindDocument:
-				source = b.Document.Source
-			case content.KindAudio:
-				source = b.Audio.Source
-			case content.KindVideo:
-				source = b.Video.Source
-			}
-			switch {
-			case source.Data != nil:
-				return map[string]any{
-					"inlineData": map[string]any{
-						"mimeType": source.MIMEType,
-						"data":     base64.StdEncoding.EncodeToString(source.Data),
-					},
-				}, nil
-			case source.URI != "" || source.URL != "":
-				if source.MIMEType == "" {
-					return nil, wire.unsupported("Gemini file URI requires MIME type")
-				}
-				uri := source.URI
-				if uri == "" {
-					uri = source.URL
-				}
-				return map[string]any{
-					"fileData": map[string]any{
-						"mimeType": source.MIMEType,
-						"fileUri":  uri,
-					},
-				}, nil
-			default:
-				return nil, wire.unsupported("Gemini file ID requires its URI")
-			}
+			return wire.encodeMediaPart(*b, false)
 		}
 	case llm.ContentReasoning:
 		return nil, wire.unsupported("reasoning requires its signed Gemini part")
@@ -878,11 +840,23 @@ func (wire codec) encodeContent(
 			return nil, wire.unsupported("tool result requires an earlier model call")
 		}
 		var output []string
+		var parts []any
 		for _, b := range c.ToolResult.Output.Content {
-			if b.Kind != content.KindText || len(b.Text.Citations) != 0 {
-				return nil, wire.unsupported("non-text tool result")
+			switch b.Kind {
+			case content.KindText:
+				if len(b.Text.Citations) != 0 {
+					return nil, wire.unsupported("citations in tool result")
+				}
+				output = append(output, b.Text.Text)
+			case content.KindImage, content.KindDocument, content.KindAudio, content.KindVideo:
+				part, err := wire.encodeMediaPart(b, true)
+				if err != nil {
+					return nil, err
+				}
+				parts = append(parts, part)
+			default:
+				return nil, wire.unsupported("tool result content kind %q", b.Kind)
 			}
-			output = append(output, b.Text.Text)
 		}
 		key := "output"
 		if c.ToolResult.IsError {
@@ -893,12 +867,72 @@ func (wire codec) encodeContent(
 			"name":     ref.name,
 			"response": map[string]any{key: strings.Join(output, "\n\n")},
 		}
+		if len(parts) > 0 {
+			response["parts"] = parts
+		}
 		if ref.providerHasID {
 			response["id"] = c.ToolResult.CallID
 		}
 		return map[string]any{"functionResponse": response}, nil
 	}
 	return nil, wire.unsupported("content kind %q", c.Kind)
+}
+
+func (wire codec) encodeMediaPart(b content.Block, includeDisplayName bool) (map[string]any, error) {
+	var source content.Source
+	var title string
+	switch b.Kind {
+	case content.KindImage:
+		source = b.Image.Source
+		if b.Image.Detail != "" {
+			return nil, wire.unsupported("image detail")
+		}
+	case content.KindDocument:
+		source = b.Document.Source
+		title = b.Document.Title
+	case content.KindAudio:
+		source = b.Audio.Source
+	case content.KindVideo:
+		source = b.Video.Source
+	default:
+		return nil, wire.unsupported("content kind %q", b.Kind)
+	}
+	switch {
+	case source.Data != nil:
+		inline := map[string]any{
+			"mimeType": source.MIMEType,
+			"data":     base64.StdEncoding.EncodeToString(source.Data),
+		}
+		if includeDisplayName && title != "" {
+			inline["displayName"] = title
+		}
+		return map[string]any{"inlineData": inline}, nil
+	case source.URI != "":
+		if source.MIMEType == "" {
+			return nil, wire.unsupported("Gemini file URI requires MIME type")
+		}
+		fileData := map[string]any{
+			"mimeType": source.MIMEType,
+			"fileUri":  source.URI,
+		}
+		if includeDisplayName && title != "" {
+			fileData["displayName"] = title
+		}
+		return map[string]any{"fileData": fileData}, nil
+	case source.URL != "":
+		fileData := map[string]any{
+			"fileUri": source.URL,
+		}
+		if source.MIMEType != "" {
+			fileData["mimeType"] = source.MIMEType
+		}
+		if includeDisplayName && title != "" {
+			fileData["displayName"] = title
+		}
+		return map[string]any{"fileData": fileData}, nil
+	default:
+		return nil, wire.unsupported("Gemini file ID requires its URI")
+	}
 }
 
 // Only an unsigned, fully understood function call can carry an edited ID.

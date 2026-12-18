@@ -758,3 +758,83 @@ func TestPrepareEncodesVideoBlocks(t *testing.T) {
 		t.Fatalf("file video part = %v", parts[1])
 	}
 }
+
+func TestPrepareMultimodalURLOfficeAndFunctionResponse(t *testing.T) {
+	client, err := New(Config{APIKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := client.Prepare(t.Context(), llm.Input{
+		Model: "gemini-helium",
+		Tools: []tool.Definition{{
+			Name:   "fetch_attachment",
+			Schema: json.RawMessage(`{"type":"object"}`),
+		}},
+		Messages: []llm.Message{
+			llm.UserMessage(
+				llm.Block(content.VideoBlock(content.Source{URL: "https://www.youtube.com/watch?v=9hE5-98ZeCg"})),
+				llm.Block(content.DocumentBlock(content.Source{Data: []byte("PK\x03\x04docx")}, "brief.docx")),
+				llm.Block(content.ImageBlock(content.Source{Data: []byte{0, 0, 0, 24, 'f', 't', 'y', 'p', 'h', 'e', 'i', 'c'}})),
+				llm.Text("Inspect these."),
+			),
+			llm.AssistantMessage(llm.Content{
+				Kind:     llm.ContentToolCall,
+				ToolCall: &tool.Call{ID: "c1", Name: "fetch_attachment", Args: json.RawMessage(`{}`)},
+			}),
+			llm.UserMessage(llm.Content{
+				Kind: llm.ContentToolResult,
+				ToolResult: &llm.ToolResult{
+					CallID: "c1",
+					Output: tool.Output{Content: []content.Block{
+						content.TextBlock("loaded attachment"),
+						content.DocumentBlock(content.Source{Data: []byte("PK\x03\x04pptx")}, "slides.pptx"),
+						content.ImageBlock(content.Source{Data: []byte("\x89PNG\r\n\x1a\n")}),
+					}},
+				},
+			}),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Contents []struct {
+			Parts []map[string]any `json:"parts"`
+		} `json:"contents"`
+	}
+	if err := json.Unmarshal(req.Body(), &body); err != nil {
+		t.Fatal(err)
+	}
+	// Public video URL omits empty mimeType.
+	yt := body.Contents[0].Parts[0]["fileData"].(map[string]any)
+	if yt["fileUri"] != "https://www.youtube.com/watch?v=9hE5-98ZeCg" {
+		t.Fatalf("youtube part = %v", yt)
+	}
+	if _, hasMIME := yt["mimeType"]; hasMIME {
+		t.Fatalf("youtube URL should omit empty mimeType: %v", yt)
+	}
+	// Office document MIME detected from title.
+	docx := body.Contents[0].Parts[1]["inlineData"].(map[string]any)
+	if docx["mimeType"] != "application/vnd.openxmlformats-officedocument.wordprocessingml.document" {
+		t.Fatalf("docx part = %v", docx)
+	}
+	// HEIC image MIME detected from container bytes.
+	heic := body.Contents[0].Parts[2]["inlineData"].(map[string]any)
+	if heic["mimeType"] != "image/heic" {
+		t.Fatalf("heic part = %v", heic)
+	}
+	// Multimodal FunctionResponse carries parts alongside text output.
+	fr := body.Contents[2].Parts[0]["functionResponse"].(map[string]any)
+	frParts := fr["parts"].([]any)
+	if len(frParts) != 2 {
+		t.Fatalf("functionResponse parts = %v", frParts)
+	}
+	pptx := frParts[0].(map[string]any)["inlineData"].(map[string]any)
+	if pptx["mimeType"] != "application/vnd.openxmlformats-officedocument.presentationml.presentation" || pptx["displayName"] != "slides.pptx" {
+		t.Fatalf("pptx functionResponse part = %v", pptx)
+	}
+	png := frParts[1].(map[string]any)["inlineData"].(map[string]any)
+	if png["mimeType"] != "image/png" {
+		t.Fatalf("png functionResponse part = %v", png)
+	}
+}

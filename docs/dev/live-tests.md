@@ -121,7 +121,10 @@ On 2026-12-18, Gemini API final facts (blocking and streaming), agent turns
 Direct probes also confirmed `thinkingLevel: "minimal"` (HTTP 200, 0 thought
 tokens) and `thinkingBudget: 1024` (HTTP 200, 12 thought tokens) on
 `generateContent`, and `thinking_level: "xhigh"` (HTTP 200, 66 thought tokens)
-on `interactions`.
+on `interactions`. Live multimodal checks on both `generateContent` and
+`interactions` passed with a PNG image, `.docx` document, and `.mp4` video in
+user messages and in multimodal tool results (`FunctionResponse` /
+`function_result`).
 
 On 2026-12-02, `TestLiveInteractionsCitedHandoff` (`providers/google/gemini`,
 `DASHI_LIVE_AGENT_TEST=1`, `GEMINI_MODEL=gemini-3.8-flash`, and

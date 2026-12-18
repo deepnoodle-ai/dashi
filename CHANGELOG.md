@@ -8,9 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
-- **Gemini Helium (`gemini-helium`):** Added as Google's default catalog and
-  featured CLI model (1M window, `minimal`–`xhigh` thinking, `$1.50/$7.50/$0.075`
-  per MTok), and enabled `content.KindVideo` on `generateContent`.
+- **Gemini Helium (`gemini-helium`) and multimodal inputs:** Added `gemini-helium`
+  as Google's default and featured CLI model, added Office/ODF/HEIC/video MIME
+  detection and attachments, and enabled Gemini video, URL, and multimodal tool results.
 
 ## [0.35.0] - 2026-12-18
 

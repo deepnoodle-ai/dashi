@@ -689,6 +689,12 @@ func taskDetailFacts(snapshot taskSnapshot) string {
 				if part.Block.Document != nil {
 					source = &part.Block.Document.Source
 				}
+				if part.Block.Video != nil {
+					source = &part.Block.Video.Source
+				}
+				if part.Block.Audio != nil {
+					source = &part.Block.Audio.Source
+				}
 				if source != nil && source.Ref != nil {
 					fmt.Fprintf(&b, "Accepted attachment: %s · %d bytes · SHA256 %s · ref %s (unresolved)\n", source.MIMEType, source.Ref.Size, source.Ref.SHA256, source.Ref.ID)
 				}
