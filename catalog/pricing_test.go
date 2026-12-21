@@ -149,6 +149,33 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 			total: "0.076",
 		},
 		{
+			// 1000×4 + 500×20 + 10000×0.2 + 2000×5 + 1000×8 = 34000.
+			provider: "anthropic",
+			model:    "claude-opus-5-6",
+			usage: llm.Usage{
+				InputTokens:                1000,
+				OutputTokens:               500,
+				CacheReadInputTokens:       10000,
+				CacheCreationInputTokens:   3000,
+				CacheCreation1hInputTokens: 1000,
+			},
+			total: "0.034",
+		},
+		{
+			// Sonnet 5.5's rates.
+			provider: "anthropic",
+			model:    "claude-sonnet-5-6",
+			usage: llm.Usage{
+				InputTokens:                1000,
+				OutputTokens:               500,
+				CacheReadInputTokens:       10000,
+				CacheCreationInputTokens:   3000,
+				CacheCreation1hInputTokens: 1000,
+				Requests:                   map[string]int{"web_search": 2},
+			},
+			total: "0.037",
+		},
+		{
 			// 1000×2 + 500×10 + 10000×0.1 + 2000×2.5 + 1000×4 = 17000,
 			// plus two web searches at 0.01 each. Cache reads are 5% of input
 			// since 2026-10-07.

@@ -325,6 +325,58 @@
       }
     },
     {
+      "model": "claude-opus-5-6",
+      "apis": [
+        "anthropic.messages"
+      ],
+      "note": "Forced tool choice (any or a named tool) is rejected; auto and none work, so tool_choice support is left unknown. Thinking cannot be disabled, and effort defaults to medium. A request that sends thinking blocks back after system, tools, or earlier messages change fails Anthropic's prefix check with a 400. Requires 30-day data retention. Fast-mode prices are omitted: Dashi's Messages client does not request fast mode. Documented 2026-12-21: https://platform.claude.com/docs/en/models/opus-5-6/migration-guide.",
+      "qualified_at": "2026-12-21",
+      "capabilities": {
+        "features": {
+          "text": "supported",
+          "image": "supported",
+          "document": "supported",
+          "citations": "supported",
+          "task_budget": "supported",
+          "tool_search": "supported",
+          "tools": "supported",
+          "temperature": "unsupported",
+          "reasoning_effort": "supported",
+          "reasoning_budget": "unsupported",
+          "max_tokens": "supported",
+          "prompt_cache": "supported",
+          "reasoning_summary": "supported",
+          "assistant_prefill": "unsupported"
+        },
+        "max_output_tokens": 128000,
+        "context_window": 1000000,
+        "reasoning_by_default": true,
+        "reasoning_efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "pricing": {
+        "currency": "USD",
+        "updated_at": "2026-12-21",
+        "reference": "https://platform.claude.com/docs/en/about-claude/pricing.md",
+        "base": {
+          "input": "4",
+          "output": "20",
+          "cache_read": "0.2",
+          "cache_write": "5",
+          "cache_write_1h": "8"
+        },
+        "requests": {
+          "web_fetch": "0",
+          "web_search": "0.01"
+        }
+      }
+    },
+    {
       "model": "claude-opus-5-5",
       "apis": [
         "anthropic.messages"
@@ -422,6 +474,58 @@
           "cache_read": "0.5",
           "cache_write": "6.25",
           "cache_write_1h": "10"
+        },
+        "requests": {
+          "web_fetch": "0",
+          "web_search": "0.01"
+        }
+      }
+    },
+    {
+      "model": "claude-sonnet-5-6",
+      "apis": [
+        "anthropic.messages"
+      ],
+      "note": "Forced tool choice (any or a named tool) is rejected; auto and none work, so tool_choice support is left unknown. Thinking cannot be disabled, and effort defaults to medium. A request that sends thinking blocks back after system, tools, or earlier messages change fails Anthropic's prefix check with a 400. Fast-mode prices are omitted: Dashi's Messages client does not request fast mode. Documented 2026-12-21: https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide.",
+      "qualified_at": "2026-12-21",
+      "capabilities": {
+        "features": {
+          "text": "supported",
+          "image": "supported",
+          "document": "supported",
+          "citations": "supported",
+          "task_budget": "supported",
+          "tool_search": "supported",
+          "tools": "supported",
+          "temperature": "unsupported",
+          "reasoning_effort": "supported",
+          "reasoning_budget": "unsupported",
+          "max_tokens": "supported",
+          "prompt_cache": "supported",
+          "reasoning_summary": "supported",
+          "assistant_prefill": "unsupported"
+        },
+        "max_output_tokens": 128000,
+        "context_window": 1000000,
+        "reasoning_by_default": true,
+        "reasoning_efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "pricing": {
+        "currency": "USD",
+        "updated_at": "2026-12-21",
+        "reference": "https://platform.claude.com/docs/en/about-claude/pricing.md",
+        "base": {
+          "input": "2",
+          "output": "10",
+          "cache_read": "0.1",
+          "cache_write": "2.5",
+          "cache_write_1h": "4"
         },
         "requests": {
           "web_fetch": "0",

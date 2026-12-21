@@ -31,6 +31,11 @@ func TestClassifyStopReason(t *testing.T) {
 			want:   StopContextLimit,
 		},
 		{
+			name:   "schema_enforcement_failed",
+			reason: "schema_enforcement_failed",
+			want:   StopIncomplete,
+		},
+		{
 			name:   "model_context_window_exceeded",
 			reason: "model_context_window_exceeded",
 			want:   StopContextLimit,

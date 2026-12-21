@@ -60,6 +60,8 @@ var stopKinds = map[string]StopKind{
 	"model_context_window_exceeded": StopContextLimit,
 	"refusal":                       StopRefusal,
 	"pause_turn":                    StopPause,
+	// Output that never matched its JSON schema: it may be cut off.
+	"schema_enforcement_failed": StopIncomplete,
 
 	// Chat Completions (OpenAI, Mistral, OpenRouter, DeepInfra). The adapter
 	// reports tool_calls and function_call as tool_use.
