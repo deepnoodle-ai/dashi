@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-21
+
 ### Added
 
 - **Claude Opus 5.6 and Sonnet 5.6:** Cataloged `claude-opus-5-6` and `claude-sonnet-5-6`, now featured
