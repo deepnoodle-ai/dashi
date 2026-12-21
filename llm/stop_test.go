@@ -33,7 +33,7 @@ func TestClassifyStopReason(t *testing.T) {
 		{
 			name:   "schema_enforcement_failed",
 			reason: "schema_enforcement_failed",
-			want:   StopIncomplete,
+			want:   StopOther,
 		},
 		{
 			name:   "model_context_window_exceeded",

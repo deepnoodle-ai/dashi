@@ -60,8 +60,8 @@ var stopKinds = map[string]StopKind{
 	"model_context_window_exceeded": StopContextLimit,
 	"refusal":                       StopRefusal,
 	"pause_turn":                    StopPause,
-	// Output that never matched its JSON schema: it may be cut off.
-	"schema_enforcement_failed": StopIncomplete,
+	// Anthropic's schema_enforcement_failed stays StopOther, so structured
+	// output records why it failed and BeforeFinish can ask again.
 
 	// Chat Completions (OpenAI, Mistral, OpenRouter, DeepInfra). The adapter
 	// reports tool_calls and function_call as tool_use.

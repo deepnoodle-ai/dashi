@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 
 - **Claude Opus 5.6 and Sonnet 5.6:** Cataloged `claude-opus-5-6` and `claude-sonnet-5-6`, now featured
-  in the CLI in place of the 5.5 models. `schema_enforcement_failed` stops are `StopIncomplete`.
+  in the CLI in place of the 5.5 models.
 
 ### Changed
 

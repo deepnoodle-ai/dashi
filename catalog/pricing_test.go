@@ -162,7 +162,8 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 			total: "0.034",
 		},
 		{
-			// Sonnet 5.5's rates.
+			// 1000×2 + 500×10 + 10000×0.1 + 2000×2.5 + 1000×4 = 17000,
+			// plus two web searches at 0.01 each.
 			provider: "anthropic",
 			model:    "claude-sonnet-5-6",
 			usage: llm.Usage{
