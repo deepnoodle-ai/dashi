@@ -66,6 +66,10 @@ const (
 		"haiku-5-5/migration-guide"
 	anthropicSonnet55Migration = "https://platform.claude.com/docs/en/models/" +
 		"sonnet-5-5/migration-guide"
+	anthropicOpus56Migration = "https://platform.claude.com/docs/en/models/" +
+		"opus-5-6/migration-guide"
+	anthropicSonnet56Migration = "https://platform.claude.com/docs/en/models/" +
+		"sonnet-5-6/migration-guide"
 	anthropicToolUse = "https://platform.claude.com/docs/en/agents-and-tools/" +
 		"tool-use/overview"
 	anthropicHaiku45 = "https://platform.claude.com/docs/en/models/" +
@@ -104,8 +108,10 @@ var (
 		"claude-mythos-5-1",
 		"claude-fable-5",
 		"claude-mythos-5",
+		"claude-opus-5-6",
 		"claude-opus-5-5",
 		"claude-opus-5",
+		"claude-sonnet-5-6",
 		"claude-sonnet-5-5",
 		"claude-sonnet-5",
 		"claude-haiku-5-5",
@@ -125,8 +131,10 @@ var (
 		"claude-mythos-5-1",
 		"claude-fable-5",
 		"claude-mythos-5",
+		"claude-opus-5-6",
 		"claude-opus-5-5",
 		"claude-opus-5",
+		"claude-sonnet-5-6",
 		"claude-sonnet-5-5",
 		"claude-sonnet-5",
 		"claude-haiku-5-5",
@@ -144,6 +152,35 @@ var (
 )
 
 var claimSources = []claimSource{
+	{
+		// "Omit temperature, top_p, and top_k."
+		url:     anthropicOpus56Migration,
+		models:  []string{"claude-opus-5-6"},
+		feature: llm.FeatureTemperature,
+		support: llm.SupportUnsupported,
+	},
+	{
+		// "Don't end messages with a prefilled assistant turn."
+		url:     anthropicOpus56Migration,
+		models:  []string{"claude-opus-5-6"},
+		feature: llm.FeatureAssistantPrefill,
+		support: llm.SupportUnsupported,
+	},
+	{
+		// "returns a 400 error if the request body has temperature, top_p, or
+		// top_k, even at their default values."
+		url:     anthropicSonnet56Migration,
+		models:  []string{"claude-sonnet-5-6"},
+		feature: llm.FeatureTemperature,
+		support: llm.SupportUnsupported,
+	},
+	{
+		// "rejects a prefilled last assistant turn with a 400 error."
+		url:     anthropicSonnet56Migration,
+		models:  []string{"claude-sonnet-5-6"},
+		feature: llm.FeatureAssistantPrefill,
+		support: llm.SupportUnsupported,
+	},
 	{
 		// "All current models support text and image input ... vision,
 		// and tool use."
@@ -184,8 +221,10 @@ var claimSources = []claimSource{
 			"claude-mythos-5-1",
 			"claude-fable-5",
 			"claude-mythos-5",
+			"claude-opus-5-6",
 			"claude-opus-5-5",
 			"claude-opus-5",
+			"claude-sonnet-5-6",
 			"claude-sonnet-5-5",
 			"claude-haiku-5-5",
 			"claude-opus-4-8",
@@ -210,8 +249,10 @@ var claimSources = []claimSource{
 			"claude-mythos-5-1",
 			"claude-fable-5",
 			"claude-mythos-5",
+			"claude-opus-5-6",
 			"claude-opus-5-5",
 			"claude-opus-5",
+			"claude-sonnet-5-6",
 			"claude-sonnet-5-5",
 			"claude-sonnet-5",
 			"claude-haiku-5-5",
@@ -1174,8 +1215,10 @@ var anthropicContextWindows = map[string]int{
 	"claude-mythos-5-1":         1_000_000,
 	"claude-fable-5":            1_000_000,
 	"claude-mythos-5":           1_000_000,
+	"claude-opus-5-6":           1_000_000,
 	"claude-opus-5-5":           1_000_000,
 	"claude-opus-5":             1_000_000,
+	"claude-sonnet-5-6":         1_000_000,
 	"claude-sonnet-5-5":         1_000_000,
 	"claude-sonnet-5":           1_000_000,
 	"claude-haiku-5-5":          1_000_000,
@@ -1485,7 +1528,9 @@ var reasoningByDefaultSources = []struct {
 	models []string
 }{
 	{anthropicThinkingByModel, []string{
-		"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5",
+		"claude-opus-5-6",
+		"claude-opus-5-5", "claude-sonnet-5-6",
+		"claude-sonnet-5-5", "claude-haiku-5-5",
 		"claude-fable-5-2", "claude-mythos-5-2", "claude-fable-5-1",
 		"claude-mythos-5-1",
 		"claude-fable-5", "claude-mythos-5", "claude-opus-5",

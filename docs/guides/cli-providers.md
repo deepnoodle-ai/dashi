@@ -47,7 +47,7 @@ user file.
 ```json
 {
   "featured_models": {
-    "anthropic": ["claude-opus-5-5", "claude-sonnet-5-5"],
+    "anthropic": ["claude-opus-5-6", "claude-sonnet-5-6"],
     "openai": ["gpt-6-luna"]
   }
 }
