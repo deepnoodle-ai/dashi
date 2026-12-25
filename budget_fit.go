@@ -15,6 +15,9 @@ import (
 // would have no room for input.
 func (r *runtime) boundedOutput(s *replayState) int {
 	info, _ := r.runner.Client.ModelInfo(r.agent.Model)
+	if info.Capabilities.Features[llm.FeatureMaxTokens] == llm.SupportUnsupported {
+		return 0
+	}
 	limit := info.Capabilities.MaxOutputTokens
 	allowance := limit
 	if window := s.ActiveCompactionWindow; window > 0 {

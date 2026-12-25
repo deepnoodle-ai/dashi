@@ -381,11 +381,15 @@ func TestMaxTokensCancelAfterUndispatchedContinue(t *testing.T) {
 // limitClient is a scriptedClient whose model has a known output limit.
 type limitClient struct {
 	scriptedClient
-	limit int
+	limit   int
+	support llm.Support
 }
 
 func (c *limitClient) ModelInfo(string) (llm.ModelInfo, bool) {
-	return llm.ModelInfo{Capabilities: llm.Capabilities{MaxOutputTokens: c.limit}}, true
+	return llm.ModelInfo{Capabilities: llm.Capabilities{
+		MaxOutputTokens: c.limit,
+		Features:        map[llm.Feature]llm.Support{llm.FeatureMaxTokens: c.support},
+	}}, true
 }
 
 // An unset MaxTokens means the model's full output limit, except where the
@@ -413,6 +417,32 @@ func TestBoundedOutput(t *testing.T) {
 		if got := r.boundedOutput(s); got != tc.want {
 			t.Errorf("%s: %d, want %d", tc.name, got, tc.want)
 		}
+	}
+}
+
+// A model that rejects an output limit is not sent one.
+func TestBoundedOutputSkipsAModelWithoutALimitSetting(t *testing.T) {
+	client := &limitClient{limit: 128_000, support: llm.SupportUnsupported}
+	r := &runtime{runner: Runner{Client: client}}
+	if got := r.boundedOutput(&replayState{ActiveCompactionWindow: 200_000}); got != 0 {
+		t.Fatalf("max tokens = %d, want none", got)
+	}
+}
+
+// A reply cut off before it has anything to show must not lead to the same
+// request again.
+func TestReplyCutOffWithNothingToShow(t *testing.T) {
+	cut := callResult("call-1", "lookup")
+	cut.Stop = llm.Stop{Kind: llm.StopOutputLimit, Raw: "max_tokens"}
+	client := &scriptedClient{results: []llm.Result{cut, final("done")}}
+	rec := NewMemoryRecorder()
+	first, err := start(t, client, nil, rec, Hooks{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := (Runner{Client: client, Recorder: rec}).Run(t.Context(), first.Turn, Continue{CommandID: "again"})
+	if err != nil || second.Stop.Kind != StopCompleted || !hasMaxTokensReminder(client.inputs[1].Messages) {
+		t.Fatalf("stop=%+v err=%v messages=%+v", second.Stop, err, client.inputs[1].Messages)
 	}
 }
 
