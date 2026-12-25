@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	cloud.google.com/go/auth v0.24.4
-	github.com/deepnoodle-ai/dashi v0.37.0
+	github.com/deepnoodle-ai/dashi v0.38.0
 	google.golang.org/genai v1.77.0
 )
 
