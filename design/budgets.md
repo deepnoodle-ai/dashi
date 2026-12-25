@@ -118,8 +118,8 @@ It never lowers `MaxTokens` to fit a cost shortfall. Then, if `MaxCost` is set:
   Reason: "no price for model acme-7b; the $0.50 cost cap cannot be enforced;
   supply this model's prices to run capped turns."
 - **No finite output allowance:** the turn stops `limited` before dispatch and
-  asks for a finite effective `MaxTokens`. Preparation fills an unset value
-  with `llm.DefaultMaxTokens`, so this arises only when that default is
+  asks for a finite effective `MaxTokens`. Under a cost cap the runner fills an
+  unset value with at most `llm.DefaultMaxTokens`, so this arises only when that default is
   skipped: the model rejects an output limit, or strict policy lacks evidence
   of support.
 - **Provider tool requests with no count bound:** the turn stops `limited`

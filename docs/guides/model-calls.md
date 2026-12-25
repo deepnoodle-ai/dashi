@@ -115,9 +115,11 @@ effort level the API lacks, a temperature above its range, or `MaxTokens` above
 the model's output limit, preparation sends the nearest accepted value instead.
 An effort is never lowered to `none`, and `extra-high`, `extra_high`, and
 `extra high` are treated as `xhigh` when fitting. An unset `MaxTokens` becomes
-`llm.DefaultMaxTokens` (32,768), or the model's documented output limit when
-smaller, for every provider; this default is recorded as an `Adjustment` but is
-not a warning.
+the model's documented output limit, or `llm.DefaultMaxTokens` (32,768) when
+that is unknown, for every provider; this default is recorded as an
+`Adjustment` but is not a warning. An agent turn uses less when a
+[cost cap](budgets.md) or [active compaction](compaction.md) reserves the
+allowance in advance.
 Each such change is a typed `Adjustment` and appears as an `llm.Warning` on the
 `Request`, its snapshot, and the `Result`, so an application can pass warnings
 on in its own responses. Requests fail only where no safe substitute exists,

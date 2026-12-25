@@ -95,6 +95,14 @@ func (r *runtime) classify(result llm.Result) (RunResult, bool) {
 	if err := validateModelResult(result, r.agent); err != nil {
 		return r.stop(StopFailed, err.Error()), false
 	}
+	// A reply cut off at a token limit was going to hold more, so the calls
+	// in it that did finish are not run either.
+	switch result.Stop.Kind {
+	case llm.StopOutputLimit:
+		return r.stop(StopLimited, StopReasonMaxTokens), false
+	case llm.StopContextLimit:
+		return r.stop(StopLimited, string(LimitContextWindow)), false
+	}
 	calls := 0
 	providerTool := 0
 	useful := false
@@ -145,10 +153,6 @@ func (r *runtime) classify(result llm.Result) (RunResult, bool) {
 		return RunResult{}, true
 	case llm.StopRefusal:
 		return r.stop(StopRefused, result.Stop.Raw), false
-	case llm.StopOutputLimit:
-		return r.stop(StopLimited, StopReasonMaxTokens), false
-	case llm.StopContextLimit:
-		return r.stop(StopLimited, string(LimitContextWindow)), false
 	case llm.StopFinished, llm.StopOther:
 		return r.finishText(result, useful)
 	default:

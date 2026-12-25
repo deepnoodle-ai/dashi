@@ -262,6 +262,10 @@ func turnMessagesState(t Turn, history []llm.Message, compact bool, state *repla
 			// in history.
 			content := make([]llm.Content, 0, len(m.Content))
 			for _, part := range m.Content {
+				part, ok := finishedPart(part)
+				if !ok {
+					continue
+				}
 				if part.Kind == llm.ContentProviderToolApprovalRequest {
 					if step.Model.Result.Stop.Kind != llm.StopToolUse &&
 						step.Model.Result.Stop.Kind != llm.StopFinished {
@@ -428,6 +432,23 @@ func maxTokensReminder() llm.Message {
 
 const maxTokensText = "Your last reply was cut off at its max_tokens " +
 	"limit. Continue from where it stopped."
+
+// finishedPart returns what a later request may carry of one part of a
+// reply. A reply cut off at a token limit can end inside a part. Its text is
+// kept, without the provider's incomplete data; any other unfinished part,
+// such as half a tool call, is dropped.
+func finishedPart(part llm.Content) (llm.Content, bool) {
+	if part.Opaque != nil && part.Opaque.Partial {
+		return part, false
+	}
+	if part.Replay != nil && part.Replay.Partial {
+		if part.Block == nil || part.Block.Text == nil {
+			return part, false
+		}
+		return llm.Text(part.Block.Text.Text), true
+	}
+	return part, true
+}
 
 // steeredPartial shows a call an urgent steer cut short: its partial
 // text as one assistant message, then a reminder that the user interrupted

@@ -159,8 +159,8 @@ func TestStrictPolicyDefaultsMaxTokensForCatalogModels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("strict policy rejected a catalog model: %v", err)
 	}
-	if got := prep.Effective().MaxTokens; got != llm.DefaultMaxTokens {
-		t.Fatalf("max tokens = %d, want %d", got, llm.DefaultMaxTokens)
+	if got := prep.Effective().MaxTokens; got != 128_000 {
+		t.Fatalf("max tokens = %d, want the model's own limit", got)
 	}
 }
 

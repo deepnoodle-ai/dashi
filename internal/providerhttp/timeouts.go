@@ -85,8 +85,9 @@ func Complete(provider string, body io.ReadCloser) error {
 }
 
 // defaultTotal bounds a call whose timeouts leave Total nil and whose
-// http.Client Dashi built.
-const defaultTotal = 5 * time.Minute
+// http.Client Dashi built. It leaves time for a long reply at a model's full
+// output size.
+const defaultTotal = 15 * time.Minute
 
 // callTotal resolves the total bound for one call. An explicit Total wins.
 // Otherwise a client Dashi built gets the default, and a supplied client keeps
@@ -172,7 +173,7 @@ func bound(
 // dispatch, for providers whose HTTP calls go through an SDK. Under Retry,
 // the Send's Total timer replaces its own. supplied reports
 // that the application supplied the http.Client: with a nil Total, that
-// client keeps its own total behavior instead of the five-minute default.
+// client keeps its own total behavior instead of the fifteen-minute default.
 // stream applies StreamIdle to body reads. Callers report a timeout with
 // ReadFailure when TimeoutReason finds one, and call Complete or Expired with
 // the response body after a successful decode.

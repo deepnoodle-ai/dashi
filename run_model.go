@@ -252,6 +252,9 @@ func (r *runtime) modelPurpose(s *replayState, purpose ModelPurpose, plan *Conte
 			)
 		}
 	}
+	if input.Settings.MaxTokens == 0 {
+		input.Settings.MaxTokens = r.boundedOutput(s)
+	}
 	if purpose == ModelPurposeCompaction {
 		input.System += activeSummaryInstructions(s, input.Settings.MaxTokens)
 	}

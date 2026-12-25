@@ -301,10 +301,10 @@ func TestFitDefaultsUnsetMaxTokens(t *testing.T) {
 			want:   8192,
 		},
 		{
-			name:   "larger model limit keeps the default",
+			name:   "raised to a larger model limit",
 			limit:  128_000,
 			policy: CapabilityAdjust,
-			want:   DefaultMaxTokens,
+			want:   128_000,
 		},
 		{
 			name:    "known support under strict",

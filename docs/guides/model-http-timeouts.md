@@ -32,7 +32,7 @@ each request sent. `Total` spans the whole `Send`: every request, its response
 body, and the waits between resends. Zero phase durations disable those
 bounds, and negative values fail construction.
 
-With `Total == nil`, Dashi uses its existing five-minute default when
+With `Total == nil`, Dashi uses a fifteen-minute default when
 `Config.Client` is nil. A supplied `http.Client` keeps its own `Timeout`
 instead, which applies to each request sent. A positive `Total` adds a Dashi
 bound; an explicit zero removes the Dashi default but cannot disable a

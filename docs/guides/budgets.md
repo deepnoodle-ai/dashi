@@ -29,9 +29,10 @@ start := dashi.Start{
 Dashi lowers the next request's output allowance to the remaining output tokens
 and records a warning. The total-token cap is checked after each call. For a
 cost cap, the prepared request must carry model prices and a finite effective
-output allowance. An unset `MaxTokens` becomes `llm.DefaultMaxTokens` (32,768,
-or the model's smaller documented limit), so the default settings are bounded on
-every provider. Before `BeforeSend`, Dashi prices the call's worst case: its
+output allowance. Under a cost cap an unset `MaxTokens` becomes
+`llm.DefaultMaxTokens` (32,768, or the model's smaller documented limit), not
+the model's full output limit, which a small cap could rarely afford; set
+`MaxTokens` for longer replies. Before `BeforeSend`, Dashi prices the call's worst case: its
 estimated input at the highest input-side rate plus the full output allowance.
 The input estimate (`llm.EstimatedInputTokens`) is realistic, not a bound:
 about four bytes of request body per text token, a fixed amount per image,

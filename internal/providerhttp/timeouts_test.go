@@ -247,7 +247,7 @@ func TestTimeoutTransportTotalMatchesPost(t *testing.T) {
 		supplied bool
 		want     time.Duration
 	}{
-		{"zero value, built client", nil, false, 5 * time.Minute},
+		{"zero value, built client", nil, false, 15 * time.Minute},
 		{"zero value, supplied client", nil, true, 0},
 		{"explicit zero", &zero, false, 0},
 		{"explicit total, supplied client", &one, true, time.Second},
