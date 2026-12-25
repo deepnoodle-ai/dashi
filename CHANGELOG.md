@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-25
+
 ### Changed
 
 - **Full model output by default:** An unset `Settings.MaxTokens` now allows the
