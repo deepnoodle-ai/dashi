@@ -75,7 +75,7 @@ type Config struct {
 	Models           map[string]llm.ModelInfo
 	CapabilityPolicy llm.CapabilityPolicy
 	// Timeouts bounds this client's HTTP model calls. The zero value bounds
-	// each call to five minutes unless Client is set; an explicit zero Total
+	// each call to fifteen minutes unless Client is set; an explicit zero Total
 	// removes that bound.
 	Timeouts llm.HTTPTimeouts
 	// Retries controls how a failed model call is sent again within one
@@ -501,14 +501,8 @@ func limits(
 	input llm.Input,
 	client providerhttp.Client,
 ) llm.Capabilities {
-	maxTokens := input.Settings.MaxTokens
-	if maxTokens == 0 {
-		maxTokens = llm.DefaultMaxTokens
-	}
 	info, _ := client.ModelInfo(input.Model)
-	if limit := info.Capabilities.MaxOutputTokens; limit > 0 {
-		maxTokens = min(maxTokens, limit)
-	}
+	maxTokens := info.Capabilities.OutputAllowance(input.Settings.MaxTokens)
 	api := apiLimits
 	api.MaxReasoningBudget = max(maxTokens-1, 1)
 	return api

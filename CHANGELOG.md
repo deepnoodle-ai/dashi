@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Full model output by default:** An unset `Settings.MaxTokens` now allows the
+  model's whole documented output (128,000 tokens on current Claude and OpenAI
+  models), not 32,768. `llm.DefaultMaxTokens` applies when the limit is unknown
+  and to turns with a cost cap; active compaction limits it to a quarter of its
+  window, but at least 32,768.
+- **Default HTTP timeout:** A model call may take 15 minutes by default, not 5.
+
+### Fixed
+
+- **Anthropic replies cut off inside a block:** A streamed reply that reaches its
+  output limit in the middle of a tool call now ends as an output limit, not as
+  the protocol error "message stopped with open blocks". A turn stops `limited`
+  with reason `max_tokens`, runs none of that reply's tool calls, and can
+  `Continue`.
+
 ## [0.37.0] - 2026-12-21
 
 ### Added

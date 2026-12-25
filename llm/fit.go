@@ -32,8 +32,8 @@ var effortAliases = map[string]string{
 }
 
 // Fit brings settings within known limits before a provider encodes them.
-// It first fills an unset MaxTokens with DefaultMaxTokens, lowered to a known
-// MaxOutputTokens, and records that as an AdjustmentDefault. The default is
+// It first fills an unset MaxTokens with the model's known MaxOutputTokens, or
+// DefaultMaxTokens, and records that as an AdjustmentDefault. The default is
 // skipped when the model is known to reject an output limit, and under
 // CapabilityStrict when support for one is unknown, because strict never
 // sends a value of unknown support that the caller did not ask for.
@@ -75,13 +75,11 @@ func (c Capabilities) Fit(
 			"max_tokens is unset; using the default %d",
 			DefaultMaxTokens,
 		)
-		if limit := c.MaxOutputTokens; limit > 0 && limit < s.MaxTokens {
+		if limit := c.MaxOutputTokens; limit > 0 {
 			s.MaxTokens = limit
 			reason = fmt.Sprintf(
-				"max_tokens is unset; using the model's output limit %d, "+
-					"below the default %d",
+				"max_tokens is unset; using the model's output limit %d",
 				limit,
-				DefaultMaxTokens,
 			)
 		}
 		f.fill(SettingMaxTokens, s.MaxTokens, reason)
@@ -464,6 +462,22 @@ func (c Capabilities) fitReasoning(
 			bounds,
 		),
 	)
+}
+
+// OutputAllowance returns the output limit a call sends for the requested
+// MaxTokens: the requested value within the model's known limit, or, when it
+// is zero, that limit, or DefaultMaxTokens when the limit is unknown.
+func (c Capabilities) OutputAllowance(requested int) int {
+	limit := c.MaxOutputTokens
+	switch {
+	case requested > 0 && limit > 0:
+		return min(requested, limit)
+	case requested > 0:
+		return requested
+	case limit > 0:
+		return limit
+	}
+	return DefaultMaxTokens
 }
 
 // acceptsDefaultMaxTokens reports whether Fit may fill an unset MaxTokens.

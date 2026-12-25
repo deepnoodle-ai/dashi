@@ -71,6 +71,47 @@ func TestStreamToolCallWithNoArguments(t *testing.T) {
 	}
 }
 
+// A reply cut off at a token limit ends inside the block it was writing, with
+// no stop for that block. It is an output limit, not a broken stream.
+func TestStreamCutOffInsideABlock(t *testing.T) {
+	const (
+		begin    = `{"type":"message_start","message":{"id":"m","type":"message","model":"fixture","content":[]}}`
+		callOpen = `{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"call","name":"act","input":{}}}`
+		half     = `{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"n\":"}}`
+		textOpen = `{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`
+		text     = `{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"half an ans"}}`
+		stop     = `{"type":"message_stop"}`
+	)
+	ended := func(reason string) string {
+		return `{"type":"message_delta","delta":{"stop_reason":"` + reason + `"},"usage":{"output_tokens":150}}`
+	}
+	for _, tc := range []struct {
+		name   string
+		events []string
+		kind   llm.StopKind
+	}{
+		{"tool call", []string{begin, callOpen, half, ended("max_tokens"), stop}, llm.StopOutputLimit},
+		{"tool call without arguments yet", []string{begin, callOpen, ended("max_tokens"), stop}, llm.StopOutputLimit},
+		{"text", []string{begin, textOpen, text, ended("max_tokens"), stop}, llm.StopOutputLimit},
+		{"context window", []string{begin, textOpen, text, ended("model_context_window_exceeded"), stop}, llm.StopContextLimit},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result, err := readEvents(t, tc.events...)
+			if err != nil || result.Stop.Kind != tc.kind || len(result.Message.Content) != 1 ||
+				result.Usage == nil || result.Usage.OutputTokens != 150 {
+				t.Fatalf("err = %v, result = %+v", err, result)
+			}
+			part := result.Message.Content[0]
+			if (part.Opaque == nil || !part.Opaque.Partial) && (part.Replay == nil || !part.Replay.Partial) {
+				t.Fatalf("the unfinished block can be replayed: %+v", part)
+			}
+		})
+	}
+	if _, err := readEvents(t, begin, callOpen, half, ended("tool_use"), stop); err == nil {
+		t.Fatal("a reply that was not cut off left a block open")
+	}
+}
+
 func readEvents(t *testing.T, events ...string) (llm.Result, error) {
 	t.Helper()
 	stream := "data: " + strings.Join(events, "\n\ndata: ") + "\n\n"

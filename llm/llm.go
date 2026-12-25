@@ -399,20 +399,21 @@ type ToolChoice struct {
 }
 
 // DefaultMaxTokens is the output allowance preparation sends when
-// Settings.MaxTokens is zero, for every provider. A model with a smaller known
-// MaxOutputTokens gets that limit instead. The default is recorded as an
-// AdjustmentDefault on the prepared request, not as a warning. Budget checks
-// reserve cost against this allowance, so it bounds the worst-case cost of a
-// call whose settings leave MaxTokens unset.
+// Settings.MaxTokens is zero and the model's output limit is not known. A
+// model with a known MaxOutputTokens gets that limit instead, so a long reply
+// is not cut off below what the model can write. The default is recorded as
+// an AdjustmentDefault on the prepared request, not as a warning. Budget
+// checks reserve cost against the allowance, so an agent turn with a cost cap
+// uses at most DefaultMaxTokens unless its settings say otherwise.
 const DefaultMaxTokens = 32_768
 
 // Settings are generation controls for one call. Pointer fields distinguish
 // "not set, use the provider default" from an explicit zero or false.
 type Settings struct {
 	// MaxTokens limits output tokens, including any reasoning tokens the
-	// provider counts as output. Zero selects DefaultMaxTokens during
-	// preparation, lowered to the model's known output limit, so every call
-	// has a finite allowance that a cost cap can bound.
+	// provider counts as output. Zero selects the model's known output
+	// limit during preparation, or DefaultMaxTokens when it is unknown, so
+	// every call has a finite allowance that a cost cap can bound.
 	MaxTokens int `json:"max_tokens,omitempty"`
 
 	// Temperature distinguishes an explicit zero from an omitted sampling

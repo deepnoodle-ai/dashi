@@ -185,22 +185,25 @@ func turnMessagesState(t Turn, history []llm.Message, compact bool, state *repla
 		index++
 	}
 	var lastStop *Stop
+	shownAtStop := 0
 	for _, step := range t.Steps {
 		seq, index = step.Seq, 0
 		switch step.Kind {
 		case StepTurnStopped:
-			lastStop = step.Stop
+			lastStop, shownAtStop = step.Stop, len(out)
 		case StepTurnContinued:
 			// A Continue after a reply cut off at its max_tokens setting
 			// would otherwise send a request that ends with that reply, an
-			// assistant prefill many models reject. The reminder is derived
+			// assistant prefill many models reject, or, when none of the
+			// reply can be shown, the same request again. A message the host
+			// added since the stop takes its place. The reminder is derived
 			// from the recorded stop, so replay or recovery of the continued
 			// call sends the same request. It is for that call only: once a
 			// dispatched call follows the Continue, or the turn ended, the
 			// reminder is gone, so TurnMessages and BuildHistory never carry it.
 			if lastStop != nil && lastStop.Kind == StopLimited &&
 				lastStop.Reason == StopReasonMaxTokens &&
-				len(out) > 0 && out[len(out)-1].Message.Role == llm.RoleAssistant &&
+				len(out) == shownAtStop &&
 				!ended && lastDispatched <= step.Seq {
 				emit(maxTokensReminder())
 			}
@@ -262,6 +265,10 @@ func turnMessagesState(t Turn, history []llm.Message, compact bool, state *repla
 			// in history.
 			content := make([]llm.Content, 0, len(m.Content))
 			for _, part := range m.Content {
+				part, ok := finishedPart(part)
+				if !ok {
+					continue
+				}
 				if part.Kind == llm.ContentProviderToolApprovalRequest {
 					if step.Model.Result.Stop.Kind != llm.StopToolUse &&
 						step.Model.Result.Stop.Kind != llm.StopFinished {
@@ -427,7 +434,25 @@ func maxTokensReminder() llm.Message {
 }
 
 const maxTokensText = "Your last reply was cut off at its max_tokens " +
-	"limit. Continue from where it stopped."
+	"limit. Continue from where it stopped. If it was writing a tool call, " +
+	"that call did not run: make it again, in smaller parts if you can."
+
+// finishedPart returns what a later request may carry of one part of a
+// reply. A reply cut off at a token limit can end inside a part. Its text is
+// kept, without the provider's incomplete data; any other unfinished part,
+// such as half a tool call, is dropped.
+func finishedPart(part llm.Content) (llm.Content, bool) {
+	if part.Opaque != nil && part.Opaque.Partial {
+		return part, false
+	}
+	if part.Replay != nil && part.Replay.Partial {
+		if part.Block == nil || part.Block.Text == nil {
+			return part, false
+		}
+		return llm.Text(part.Block.Text.Text), true
+	}
+	return part, true
+}
 
 // steeredPartial shows a call an urgent steer cut short: its partial
 // text as one assistant message, then a reminder that the user interrupted

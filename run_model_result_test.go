@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deepnoodle-ai/dashi/content"
 	"github.com/deepnoodle-ai/dashi/llm"
 	"github.com/deepnoodle-ai/dashi/providers/anthropic/messages"
 	"github.com/deepnoodle-ai/dashi/providers/openai/completions"
@@ -374,5 +375,113 @@ func TestMaxTokensCancelAfterUndispatchedContinue(t *testing.T) {
 	all, err := TurnMessages(cancelled.Turn)
 	if err != nil || hasMaxTokensReminder(all) {
 		t.Fatalf("turn messages: %+v err=%v", all, err)
+	}
+}
+
+// limitClient is a scriptedClient whose model has a known output limit.
+type limitClient struct {
+	scriptedClient
+	limit   int
+	support llm.Support
+}
+
+func (c *limitClient) ModelInfo(string) (llm.ModelInfo, bool) {
+	return llm.ModelInfo{Capabilities: llm.Capabilities{
+		MaxOutputTokens: c.limit,
+		Features:        map[llm.Feature]llm.Support{llm.FeatureMaxTokens: c.support},
+	}}, true
+}
+
+// An unset MaxTokens means the model's full output limit, except where the
+// whole allowance is reserved before the reply exists.
+func TestBoundedOutput(t *testing.T) {
+	capped := &Budget{MaxCost: &Money{Amount: 1, Currency: "USD"}}
+	for _, tc := range []struct {
+		name          string
+		limit, window int
+		budget        *Budget
+		want          int
+	}{
+		{name: "full limit", limit: 128_000},
+		{name: "token budget", limit: 128_000, budget: &Budget{MaxOutputTokens: 1}},
+		{name: "unknown limit", window: 1_000_000, budget: capped},
+		{name: "cost cap", limit: 128_000, budget: capped, want: llm.DefaultMaxTokens},
+		{name: "cost cap, small model", limit: 8192, budget: capped},
+		{name: "large window", limit: 128_000, window: 1_000_000},
+		{name: "medium window", limit: 128_000, window: 400_000, want: 100_000},
+		{name: "small window", limit: 64_000, window: 100_000, want: llm.DefaultMaxTokens},
+	} {
+		r := &runtime{runner: Runner{Client: &limitClient{limit: tc.limit}}}
+		s := &replayState{ActiveCompactionWindow: tc.window}
+		s.Budget = tc.budget
+		if got := r.boundedOutput(s); got != tc.want {
+			t.Errorf("%s: %d, want %d", tc.name, got, tc.want)
+		}
+	}
+}
+
+// A model that rejects an output limit is not sent one.
+func TestBoundedOutputSkipsAModelWithoutALimitSetting(t *testing.T) {
+	client := &limitClient{limit: 128_000, support: llm.SupportUnsupported}
+	r := &runtime{runner: Runner{Client: client}}
+	if got := r.boundedOutput(&replayState{ActiveCompactionWindow: 200_000}); got != 0 {
+		t.Fatalf("max tokens = %d, want none", got)
+	}
+}
+
+// A reply cut off before it has anything to show must not lead to the same
+// request again.
+func TestReplyCutOffWithNothingToShow(t *testing.T) {
+	cut := callResult("call-1", "lookup")
+	cut.Stop = llm.Stop{Kind: llm.StopOutputLimit, Raw: "max_tokens"}
+	client := &scriptedClient{results: []llm.Result{cut, final("done")}}
+	rec := NewMemoryRecorder()
+	first, err := start(t, client, nil, rec, Hooks{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := (Runner{Client: client, Recorder: rec}).Run(t.Context(), first.Turn, Continue{CommandID: "again"})
+	if err != nil || second.Stop.Kind != StopCompleted || !hasMaxTokensReminder(client.inputs[1].Messages) {
+		t.Fatalf("stop=%+v err=%v messages=%+v", second.Stop, err, client.inputs[1].Messages)
+	}
+}
+
+// A reply can be cut off inside a tool call, also after calls that finished.
+// None of them run, and Continue sends only what a provider accepts back.
+func TestReplyCutOffInsideAToolCall(t *testing.T) {
+	unfinished := func(kind, raw string) *llm.Opaque {
+		return &llm.Opaque{
+			Version: 1, Partial: true, Type: kind, Unit: llm.OpaqueUnitContentBlock, Raw: []byte(raw),
+			Origin: content.Origin{Provider: "test", API: "test.chat", Model: "fixture", Scope: "fixture"},
+		}
+	}
+	cut := callResult("call-1", "lookup")
+	cut.Stop = llm.Stop{Kind: llm.StopOutputLimit, Raw: "max_tokens"}
+	cut.Message.Content = append([]llm.Content{{
+		Kind:   llm.ContentBlock,
+		Block:  llm.Text("Looking").Block,
+		Replay: unfinished("text", `{"text":"Looking"}`),
+	}}, append(cut.Message.Content, llm.Content{
+		Kind:   llm.ContentOpaque,
+		Opaque: unfinished("tool_use", `{"partial_json":"{"}`),
+	})...)
+	client := &scriptedClient{results: []llm.Result{cut, final("done")}}
+	rec := NewMemoryRecorder()
+	first, err := start(t, client, nil, rec, Hooks{})
+	if err != nil || first.Stop.Kind != StopLimited || first.Stop.Reason != StopReasonMaxTokens ||
+		!first.ReadyToContinue {
+		t.Fatalf("first: stop=%+v err=%v", first.Stop, err)
+	}
+	second, err := (Runner{Client: client, Recorder: rec}).Run(t.Context(), first.Turn, Continue{CommandID: "again"})
+	if err != nil || second.Stop.Kind != StopCompleted {
+		t.Fatalf("second: stop=%+v err=%v", second.Stop, err)
+	}
+	in := client.inputs[1]
+	if err := in.Validate(); err != nil {
+		t.Fatalf("the next request cannot be sent: %v", err)
+	}
+	reply := in.Messages[len(in.Messages)-2]
+	if len(reply.Content) != 1 || reply.Text() != "Looking" || !hasMaxTokensReminder(in.Messages) {
+		t.Fatalf("messages: %+v", in.Messages)
 	}
 }

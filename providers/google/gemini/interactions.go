@@ -67,7 +67,7 @@ type InteractionsConfig struct {
 	// CapabilityStrict rejects both instead.
 	CapabilityPolicy llm.CapabilityPolicy
 	// Timeouts bounds this client's HTTP model calls. The zero value bounds
-	// each call to five minutes unless Client is set; an explicit zero Total
+	// each call to fifteen minutes unless Client is set; an explicit zero Total
 	// removes that bound.
 	Timeouts llm.HTTPTimeouts
 	// Retries controls how a failed model call is sent again within one

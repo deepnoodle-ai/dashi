@@ -738,14 +738,8 @@ var efforts = []string{"low", "medium", "high", "xhigh", "max"}
 // Temperature is rejected alongside thinking; the adjust policy omits it
 // there, and strict keeps the specific error below.
 func (p *Client) limits(r llm.Input) llm.Capabilities {
-	maxTokens := r.Settings.MaxTokens
-	if maxTokens == 0 {
-		maxTokens = llm.DefaultMaxTokens
-	}
 	info, _ := p.client.ModelInfo(r.Model)
-	if limit := info.Capabilities.MaxOutputTokens; limit > 0 {
-		maxTokens = min(maxTokens, limit)
-	}
+	maxTokens := info.Capabilities.OutputAllowance(r.Settings.MaxTokens)
 	api := llm.Capabilities{
 		ReasoningEfforts:   slices.Clone(efforts),
 		MinReasoningBudget: 1024,

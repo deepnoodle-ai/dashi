@@ -7,6 +7,31 @@ import (
 	"github.com/deepnoodle-ai/dashi/money"
 )
 
+// boundedOutput is the output allowance for a call whose settings leave
+// MaxTokens unset, or zero to let preparation choose the model's full output
+// limit. Two things reserve the whole allowance before the reply exists: a cost
+// cap prices it, and active compaction takes it out of the window. At a full
+// 128K a small cap would stop a turn that costs little, and a small window
+// would have no room for input.
+func (r *runtime) boundedOutput(s *replayState) int {
+	info, _ := r.runner.Client.ModelInfo(r.agent.Model)
+	if info.Capabilities.Features[llm.FeatureMaxTokens] == llm.SupportUnsupported {
+		return 0
+	}
+	limit := info.Capabilities.MaxOutputTokens
+	allowance := limit
+	if window := s.ActiveCompactionWindow; window > 0 {
+		allowance = min(allowance, max(window/4, llm.DefaultMaxTokens))
+	}
+	if s.Budget != nil && s.Budget.MaxCost != nil {
+		allowance = min(allowance, llm.DefaultMaxTokens)
+	}
+	if allowance == limit {
+		return 0
+	}
+	return allowance
+}
+
 // nextCallPossible is nextCallFits with a pause also refusing: steering
 // uses it, since a steer not added to the turn stays in the inbox.
 func (r *runtime) nextCallPossible(s *replayState, extraInputTokens int) bool {

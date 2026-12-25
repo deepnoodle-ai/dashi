@@ -366,7 +366,10 @@ func (wire codec) readStream(
 					"stop before start",
 				)
 			}
-			if len(stopped) != len(blocks) {
+			// A reply cut off at a token limit can end inside a block, and
+			// the API then sends no stop for it. That is a complete answer
+			// about an incomplete reply, not a broken stream.
+			if len(stopped) != len(blocks) && !cutOff(envelope) {
 				return build(), providerhttp.Failure(
 					wire.origin.Provider,
 					llm.ErrorProtocol,
@@ -418,4 +421,13 @@ func (wire codec) readStream(
 func appendString(m map[string]any, key, s string) {
 	old, _ := m[key].(string)
 	m[key] = old + s
+}
+
+// cutOff reports whether the message ended at its output limit or at the
+// model's context window.
+func cutOff(envelope map[string]json.RawMessage) bool {
+	var reason string
+	_ = json.Unmarshal(envelope["stop_reason"], &reason)
+	kind := llm.ClassifyStopReason(reason)
+	return kind == llm.StopOutputLimit || kind == llm.StopContextLimit
 }

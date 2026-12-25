@@ -62,9 +62,9 @@ func WorstCaseCost(request Request, pricing Pricing) (Cost, bool) {
 // default policy). It answers a readiness check from model knowledge alone,
 // without preparing a request. It is true when the model has a valid price
 // sheet in exactly currency and accepts an output limit, or does not say:
-// preparation then sends DefaultMaxTokens, lowered to a known
-// MaxOutputTokens, so the output side is finite, and the input side is
-// estimated from the request.
+// preparation then sends the known MaxOutputTokens, or DefaultMaxTokens, so
+// the output side is finite, and the input side is estimated from the
+// request.
 //
 // True says only that ordinary calls are bounded. A specific call can still
 // have no bound:

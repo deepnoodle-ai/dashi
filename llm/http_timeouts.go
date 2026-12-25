@@ -4,7 +4,7 @@ import "time"
 
 // HTTPTimeouts bounds one HTTP model call. Zero phase durations disable those
 // bounds. A nil Total keeps the provider client's existing total behavior;
-// an explicit zero removes only Dashi's default five-minute total bound.
+// an explicit zero removes only Dashi's default fifteen-minute total bound.
 // A supplied http.Client may still have its own shorter Timeout, which
 // applies to each request sent.
 type HTTPTimeouts struct {

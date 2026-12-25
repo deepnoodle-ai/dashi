@@ -54,8 +54,8 @@ a matching decision. Snapshots and model facts always record the resolved
 policy; a record written before the policy existed decodes as strict, which was
 its default then.
 
-`Fit` fills an unset `MaxTokens` with `llm.DefaultMaxTokens` (32,768), lowered
-to the model's known output limit, for every provider. Messages also applies
+`Fit` fills an unset `MaxTokens` with the model's known output limit, or
+`llm.DefaultMaxTokens` (32,768) when it is unknown, for every provider. Messages also applies
 an automatic tool choice when parallel-tool controls require one. Both appear
 in effective settings as `default` decisions, which are not warnings. Under
 strict policy the output-limit default needs evidence of `max_tokens` support.

@@ -85,7 +85,7 @@ func CatalogModelsPrepare(t *testing.T, provider string, client llm.Client) {
 		}
 		want := llm.DefaultMaxTokens
 		if limit := entry.Capabilities.MaxOutputTokens; limit > 0 {
-			want = min(want, limit)
+			want = limit
 		}
 		if got := request.Effective().MaxTokens; got != want {
 			t.Fatalf(
