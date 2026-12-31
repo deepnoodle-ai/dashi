@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Gemini parallel tool calls:** `gemini.New` now sends the results of a turn's
+  parallel calls in one content, with any text after it. Google refuses results
+  that are spread over several contents with "the number of function response
+  parts is equal to the number of function call parts", which ended the turn.
+
 ## [0.38.0] - 2026-12-25
 
 ### Changed

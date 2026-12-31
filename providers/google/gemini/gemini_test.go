@@ -461,8 +461,7 @@ func TestVertexCredentialScopeDefaultsToProject(t *testing.T) {
 	}
 }
 
-// Gemini needs each function call answered before the next model turn. The
-// answers may span several user messages, as Dashi records one per result.
+// Gemini needs each function call answered before the next model turn.
 func TestPrepareRejectsCallsUnansweredBeforeNextModelTurn(t *testing.T) {
 	call := llm.Content{
 		Kind:     llm.ContentToolCall,
@@ -486,18 +485,76 @@ func TestPrepareRejectsCallsUnansweredBeforeNextModelTurn(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "unanswered function calls") {
 		t.Fatalf("model turn before the answer: err = %v", err)
 	}
-	second := call
-	second.ToolCall = &tool.Call{ID: "c2", Name: "search", Args: json.RawMessage(`{}`)}
-	secondResult := result
-	secondResult.ToolResult = &llm.ToolResult{CallID: "c2"}
+}
+
+// Gemini refuses a request unless one content answers all of a turn's parallel
+// calls and holds nothing else. Dashi records one user message per result, and a
+// message can have text beside its result.
+func TestPrepareAnswersParallelCallsInOneContent(t *testing.T) {
+	call := func(id string) llm.Content {
+		return llm.Content{
+			Kind:     llm.ContentToolCall,
+			ToolCall: &tool.Call{ID: id, Name: "search", Args: json.RawMessage(`{}`)},
+		}
+	}
+	result := func(id string) llm.Content {
+		return llm.Content{Kind: llm.ContentToolResult, ToolResult: &llm.ToolResult{CallID: id}}
+	}
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+	input := sampleInput(false)
 	input.Messages = []llm.Message{
 		llm.UserMessage(llm.Text("hi")),
-		llm.AssistantMessage(call, second),
-		llm.UserMessage(result),
-		llm.UserMessage(secondResult),
+		llm.AssistantMessage(call("c1"), call("c2")),
+		llm.UserMessage(result("c1"), llm.Text("one")),
+		llm.UserMessage(result("c2")),
+		llm.UserMessage(llm.Text("two")),
+		llm.AssistantMessage(call("c3")),
+		llm.UserMessage(result("c3")),
 	}
-	if _, err := p.Prepare(t.Context(), input); err != nil {
-		t.Fatalf("answers in separate user messages: %v", err)
+	request, err := newTestClient(t, server).Prepare(t.Context(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Contents []struct {
+			Role  string
+			Parts []struct {
+				Text             string
+				FunctionCall     *struct{ ID string }
+				FunctionResponse *struct{ ID string }
+			}
+		}
+	}
+	if err := json.Unmarshal(request.Body(), &body); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range body.Contents {
+		line := c.Role + ":"
+		for _, p := range c.Parts {
+			switch {
+			case p.FunctionCall != nil:
+				line += " call " + p.FunctionCall.ID
+			case p.FunctionResponse != nil:
+				line += " answer " + p.FunctionResponse.ID
+			default:
+				line += " " + p.Text
+			}
+		}
+		got = append(got, line)
+	}
+	want := []string{
+		"user: hi",
+		"model: call c1 call c2",
+		"user: answer c1 answer c2",
+		"user: one",
+		"user: two",
+		"model: call c3",
+		"user: answer c3",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("contents:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 
