@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.38.1] - 2026-12-30
+
 ### Fixed
 
 - **Gemini parallel tool calls:** `gemini.New` now sends the results of a turn's
