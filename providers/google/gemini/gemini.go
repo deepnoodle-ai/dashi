@@ -676,25 +676,34 @@ func (wire codec) unsupported(format string, args ...any) error {
 	)
 }
 
+// encodeMessages converts history to contents. Dashi records one user message
+// per tool result, but Gemini wants the answers to all of a model turn's calls
+// in the one content that follows it, with nothing else in there. So a turn's
+// results are gathered in that content, and its other user content comes after.
 func (wire codec) encodeMessages(messages []llm.Message) ([]any, error) {
 	if len(messages) == 0 {
 		return nil, wire.unsupported("at least one message is required")
 	}
-	var contents []any
+	var contents, answers, others []any
+	endUserTurn := func() {
+		if len(answers) > 0 {
+			contents = append(contents, map[string]any{"role": "user", "parts": answers})
+		}
+		contents = append(contents, others...)
+		answers, others = nil, nil
+	}
 	callNames := map[string]functionCallRef{}
 	for _, message := range messages {
 		if message.Role != llm.RoleUser && message.Role != llm.RoleAssistant {
 			return nil, wire.unsupported("system or developer history; use Input.System")
 		}
-		role := "user"
 		if message.Role == llm.RoleAssistant {
-			role = "model"
 			// Gemini requires every function call to be answered before
-			// the next model turn. The answers may span several user
-			// messages: Dashi records one per tool result.
+			// the next model turn.
 			if len(callNames) != 0 {
 				return nil, wire.unsupported("history has unanswered function calls")
 			}
+			endUserTurn()
 		}
 		parts := make([]any, 0, len(message.Content))
 		for _, c := range message.Content {
@@ -702,10 +711,20 @@ func (wire codec) encodeMessages(messages []llm.Message) ([]any, error) {
 			if err != nil {
 				return nil, err
 			}
+			if c.Kind == llm.ContentToolResult {
+				answers = append(answers, part)
+				continue
+			}
 			parts = append(parts, part)
 		}
-		contents = append(contents, map[string]any{"role": role, "parts": parts})
+		switch {
+		case message.Role == llm.RoleAssistant:
+			contents = append(contents, map[string]any{"role": "model", "parts": parts})
+		case len(parts) > 0 || len(message.Content) == 0:
+			others = append(others, map[string]any{"role": "user", "parts": parts})
+		}
 	}
+	endUserTurn()
 	if len(callNames) != 0 {
 		return nil, wire.unsupported("history has unanswered function calls")
 	}
