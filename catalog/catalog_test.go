@@ -44,6 +44,12 @@ func TestEveryEntryBindsToEachDocumentedAPI(t *testing.T) {
 				}
 				endpoint := d.resolve(e.Model)
 				info, ok := Lookup(d.API, endpoint, e.Model)
+				if _, priced := e.PricingIn("us"); endpointRegion(endpoint) != "" && !priced {
+					if ok {
+						t.Fatalf("%s %s: undocumented at %s", name, e.Model, endpoint)
+					}
+					continue
+				}
 				if !ok {
 					t.Fatalf(
 						"%s %s: no lookup at %s",

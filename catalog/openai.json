@@ -4,6 +4,7 @@
   "default": "gpt-6-luna",
   "small": "gpt-6-luna",
   "priced_service_tiers": ["", "default"],
+  "regional_surcharge_reference": "https://developers.openai.com/api/docs/pricing.md",
   "destinations": [
     {
       "api": "openai.responses",
@@ -12,6 +13,10 @@
     {
       "api": "openai.completions",
       "endpoint": "https://api.openai.com/v1/chat/completions"
+    },
+    {
+      "api": "openai.responses",
+      "endpoint": "https://us.api.openai.com/v1/responses"
     }
   ],
   "models": [
@@ -50,6 +55,7 @@
           "12h"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-17",
@@ -113,6 +119,7 @@
           "12h"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-03",
@@ -178,6 +185,7 @@
           "12h"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-03",
@@ -244,6 +252,7 @@
           "12h"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-03",
@@ -309,6 +318,7 @@
           "12h"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-03",
@@ -375,6 +385,7 @@
           "12h"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-03",
@@ -441,6 +452,7 @@
           "12h"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-03",
@@ -507,6 +519,7 @@
           "12h"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-03",
@@ -629,6 +642,7 @@
           "12h"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-03",
@@ -696,6 +710,7 @@
           "12h"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-03",
@@ -763,6 +778,7 @@
           "12h"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-03",
@@ -830,6 +846,7 @@
           "12h"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-03",
@@ -1044,6 +1061,7 @@
         ],
         "cache_key_default": true
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-09-09",
@@ -1103,6 +1121,7 @@
         ],
         "cache_key_default": true
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-09-09",
@@ -1166,6 +1185,7 @@
         ],
         "cache_key_default": true
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-09-09",
@@ -1224,6 +1244,7 @@
         ],
         "cache_key_default": true
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-09-09",
@@ -1285,6 +1306,7 @@
         ],
         "cache_key_default": true
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-08-10",
@@ -1336,6 +1358,7 @@
         ],
         "cache_key_default": true
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-08-10",
@@ -1386,6 +1409,7 @@
         ],
         "cache_key_default": true
       },
+      "regional_surcharge_percent": 0,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-08-10",
@@ -1431,6 +1455,7 @@
         ],
         "cache_key_default": true
       },
+      "regional_surcharge_percent": 0,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-08-10",
@@ -1482,6 +1507,7 @@
         ],
         "cache_key_default": true
       },
+      "regional_surcharge_percent": 0,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-08-10",
@@ -1527,6 +1553,7 @@
         ],
         "cache_key_default": true
       },
+      "regional_surcharge_percent": 0,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-08-10",
@@ -1571,6 +1598,7 @@
         ],
         "cache_key_default": true
       },
+      "regional_surcharge_percent": 0,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-09-09",
@@ -1613,6 +1641,7 @@
         ],
         "cache_key_default": true
       },
+      "regional_surcharge_percent": 0,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-08-10",

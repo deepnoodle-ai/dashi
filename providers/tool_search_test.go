@@ -650,11 +650,19 @@ func TestGrokIgnoresConfiguredToolSearch(t *testing.T) {
 	}
 }
 
-// A Responses client for xAI's endpoint under another provider name is
+// A Responses client for an xAI endpoint under another provider name is
 // still Grok: configured tool search is ignored and deferred tools go in
 // full.
 func TestXAIEndpointIgnoresConfiguredToolSearch(t *testing.T) {
-	const endpoint = "https://api.x.ai/v1/responses"
+	for _, endpoint := range []string{grok.DefaultEndpoint, grok.USEndpoint} {
+		t.Run(endpoint, func(t *testing.T) {
+			testXAIIgnoresToolSearch(t, endpoint)
+		})
+	}
+}
+
+func testXAIIgnoresToolSearch(t *testing.T, endpoint string) {
+	t.Helper()
 	claimed := responsesSearchClient(t, "openai", endpoint)
 	info, _ := claimed.ModelInfo("fixture")
 	client := newResponses(t, responses.Config{

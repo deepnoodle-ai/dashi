@@ -98,7 +98,8 @@ that API. `providerhttp.Client.ModelInfo` and the Gemini client consult
 `Config.Models` first, then `Lookup`. So:
 
 - Public endpoints (Anthropic, OpenAI Responses and Chat Completions, Gemini
-  API v1beta, xAI, Meta, Mistral) get catalog facts by default.
+  API v1beta, xAI, Meta, Mistral) get catalog facts by default, as do the U.S.
+  endpoints of OpenAI Responses and xAI.
 - `Config.Models` wins per model; an application overrides a wrong or stale
   entry by supplying its own.
 - Custom endpoints, proxies, Vertex, and local servers get nothing by default,
@@ -128,9 +129,28 @@ rates on every Anthropic sheet ([prompt caching](prompt-cache.md)).
 OpenAI models from GPT-5.6 likewise carry `cache_write_12h`, the 12-hour
 rate (2.5x input), with `Usage.CacheCreation12hInputTokens`.
 
-The regional multiplier is not modeled. Evidence already names the endpoint,
-and a Vertex endpoint names its location, so a regional price is simply a
-different sheet for a different destination. Provider-reported cost still wins:
+**A regional price is a different sheet for a different endpoint.** OpenAI,
+xAI, and Vertex AI add 10% to token rates at regional (data residency)
+endpoints, each for some models only. An entry states
+`regional_surcharge_percent`: 10; 0 for a model that costs the same there; or
+nothing when no page states it. The percentage is per model, never per
+provider, so a new or exempt model is not surcharged by accident. The result
+is a complete sheet, with provider tool prices unchanged, so
+`Pricing.Estimate`, budgets, and worst-case costs need no region argument.
+
+- `Entry.PricingIn(region)` returns that sheet, or none when the regional price
+  is unknown.
+- `Lookup` at a regional destination finds only models with a regional price. A
+  client at OpenAI's or xAI's U.S. endpoint thus gets catalog facts and the
+  right price by default.
+- `Entry.Bind` reads the region from the endpoint's host, including Vertex AI's.
+  It keeps the default price when the regional one is unknown, so an
+  application never loses a price it had. Vertex clients still get no catalog
+  facts by default.
+- Bedrock's `us.` and `global.` profiles are separate model IDs, so each has its
+  own sheet and no surcharge field.
+
+Provider-reported cost still wins:
 the catalog adds no automatic estimation, and `Result.Cost` remains
 provider-reported. Callers ask explicitly with `catalog.Cost`, which returns
 the reported cost or a list-price estimate only when the client's sheet is the

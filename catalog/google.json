@@ -4,6 +4,7 @@
   "default": "gemini-helium",
   "small": "gemini-3.5-flash-lite",
   "priced_service_tiers": [""],
+  "regional_surcharge_reference": "https://cloud.google.com/vertex-ai/generative-ai/pricing",
   "destinations": [
     {
       "api": "google.generate_content",
@@ -45,6 +46,7 @@
           "high"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-02",
@@ -95,6 +97,7 @@
           "xhigh"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-11-19",
@@ -146,6 +149,7 @@
           "xhigh"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-18",
@@ -196,6 +200,7 @@
           "xhigh"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-11-12",
@@ -246,6 +251,7 @@
           "high"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-12-02",
@@ -295,6 +301,7 @@
           "high"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-09-02",
@@ -337,6 +344,7 @@
         "max_output_tokens": 65536,
         "context_window": 1048576
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-09-01",
@@ -387,6 +395,7 @@
           "high"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-09-01",
@@ -429,6 +438,7 @@
         "max_output_tokens": 65536,
         "context_window": 1048576
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-07-21",
@@ -477,6 +487,7 @@
           "high"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-07-21",
@@ -641,6 +652,7 @@
           "high"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-07-21",
@@ -750,6 +762,7 @@
         "max_output_tokens": 65536,
         "context_window": 1048576
       },
+      "regional_surcharge_percent": 0,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-07-21",

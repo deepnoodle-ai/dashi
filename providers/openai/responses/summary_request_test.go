@@ -130,7 +130,7 @@ func TestSummaryUnsupportedAndUnknownRoutes(t *testing.T) {
 			}
 		}
 	}
-	for _, endpoint := range []string{"https://api.x.ai/v1/responses", "https://api.meta.ai/v1/responses"} {
+	for _, endpoint := range []string{xaiEndpoint, xaiUSEndpoint, "https://api.meta.ai/v1/responses"} {
 		client, err := New(Config{Provider: "compat", Endpoint: endpoint})
 		if err != nil {
 			t.Fatal(err)

@@ -151,6 +151,35 @@ with `catalog.Find` and `Entry.Bind` to adopt one. See the
 `catalog.Small(provider)` names an inexpensive one for examples and tests
 (false where the catalog names none).
 
+### U.S. endpoints and regional prices
+
+Some providers charge more at endpoints that keep processing in one region. To
+use OpenAI's or xAI's U.S. endpoint, set only `Endpoint`:
+
+```go
+openai, err := responses.New(responses.Config{Endpoint: responses.USEndpoint})
+xai, err := grok.New(grok.Config{Endpoint: grok.USEndpoint})
+```
+
+The catalog applies there with the regional price, so Spend, budgets, and
+`catalog.Cost` include the surcharge. A model the provider does not list in the
+U.S. has no catalog facts there. OpenAI's endpoint needs a key whose project has
+data residency on.
+
+On Vertex AI, set `Location: "us"` and price the call with the same location:
+
+```go
+entry, _ := catalog.Find("google", "gemini-helium")
+if pricing, ok := entry.PricingIn("us"); ok { // "global" gives the default price
+	cost, ok := pricing.Estimate(result.Usage)
+}
+```
+
+`PricingIn` covers OpenAI, xAI, and Gemini on Vertex AI. It reports false when
+the catalog has no regional price for the model. `Entry.Bind` adds the same
+surcharge at a regional endpoint, but keeps the default price when the catalog
+has no regional one.
+
 ## Gemini on the Interactions API
 
 `gemini.NewInteractions` is a second Gemini client, on Google's Interactions

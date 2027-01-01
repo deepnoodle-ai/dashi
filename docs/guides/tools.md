@@ -80,7 +80,7 @@ sends the same request as before.
 | Destination | `ToolSearch` |
 |---|---|
 | Anthropic Messages: Claude 4.5 and later on the public endpoint (the catalog marks `llm.FeatureToolSearch`) | `provider`: Anthropic's tool search |
-| OpenAI Responses: GPT-5.4 and later on the public endpoint, except `gpt-5.4-nano` and `gpt-5.5-pro` (the catalog marks `llm.FeatureToolSearch`) | `provider`: OpenAI's hosted tool search |
+| OpenAI Responses: GPT-5.4 and later on the public endpoint and `responses.USEndpoint`, except `gpt-5.4-nano` and `gpt-5.5-pro` (the catalog marks `llm.FeatureToolSearch`) | `provider`: OpenAI's hosted tool search |
 | Meta Responses: Muse Wonder, Spark, and Ember on the public endpoint (the catalog marks `llm.FeatureToolSearch`) | `provider`: Meta's hosted tool search |
 | Gemini Interactions (`gemini.NewInteractions`): Gemini 4 Carbon, Neon, Hydrogen, and Argon, Gemini 3.8 Flash, and 3.6 Flash on the Gemini API (the catalog marks `llm.FeatureToolSearch`; preview) | `provider`: Google's tool search |
 | Every other destination: Chat Completions (also for those GPT models), Mistral, OpenRouter, DeepInfra, Ollama, Grok, Bedrock, Gemini `generateContent` (`gemini.New`), Vertex Interactions | `dashi`: the `dashi_search_tools` tool |
