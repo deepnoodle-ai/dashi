@@ -515,7 +515,7 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 			total: "0.058620012",
 		},
 		{
-			// 1001×0.75 + 333×3.75 + 7×0.075 = 2000.025
+			// 1001×1.5 + 333×7.5 + 7×0.15 = 4000.05
 			provider: "google",
 			model:    "gemini-3.8-flash",
 			usage: llm.Usage{
@@ -523,7 +523,42 @@ func TestCatalogEstimatesAreExact(t *testing.T) {
 				OutputTokens:         333,
 				CacheReadInputTokens: 7,
 			},
-			total: "0.002000025",
+			total: "0.00400005",
+		},
+		{
+			// A 256,000-token prompt pays the long-context rates:
+			// 200000×2 + 10000×6 + 56000×0.2 = 471200
+			provider: "grok",
+			model:    "grok-5-beta",
+			usage: llm.Usage{
+				InputTokens:          200_000,
+				OutputTokens:         10_000,
+				CacheReadInputTokens: 56_000,
+			},
+			total: "0.4712",
+		},
+		{
+			// 100000×40 + 20000×200 + 50000×2 + 1000×50 = 8150000
+			provider: "openai",
+			model:    "gpt-6.2-cyber",
+			usage: llm.Usage{
+				InputTokens:              100_000,
+				OutputTokens:             20_000,
+				CacheReadInputTokens:     50_000,
+				CacheCreationInputTokens: 1_000,
+			},
+			total: "8.15",
+		},
+		{
+			// 100000×1.4 + 10000×4.4 + 50000×0.18 = 193000
+			provider: "mistral",
+			model:    "zai-glm-5-4",
+			usage: llm.Usage{
+				InputTokens:          100_000,
+				OutputTokens:         10_000,
+				CacheReadInputTokens: 50_000,
+			},
+			total: "0.193",
 		},
 		{
 			// A 300,000-token prompt pays the long-context rates:

@@ -20,9 +20,10 @@ const defaultRegion = "global"
 // zero, on every token rate. Provider tool prices stay the same, since no
 // provider adds the surcharge to those. False means the catalog knows no price
 // for the model in a region; the default price may then be too low. The catalog
-// has regional prices for OpenAI and xAI models and for Gemini on Vertex AI.
-// These providers use one surcharge for all their regions, so PricingIn does
-// not check that the provider has an endpoint in region.
+// has regional prices for OpenAI, xAI, and Mistral models and for Gemini on
+// Vertex AI. These providers use one surcharge for all their regions, so
+// PricingIn does not check that the provider has an endpoint in region or
+// serves the model there.
 func (e Entry) PricingIn(region string) (llm.Pricing, bool) {
 	if e.Pricing == nil {
 		return llm.Pricing{}, false
@@ -37,26 +38,27 @@ func (e Entry) PricingIn(region string) (llm.Pricing, bool) {
 }
 
 // endpointRegion returns the region whose prices apply at endpoint: a regional
-// host of OpenAI, xAI, or Vertex AI names it. It returns "" for a provider's
-// default endpoint, a proxy, and any other host.
+// host of OpenAI, xAI, Mistral, or Vertex AI names it. It returns "" for a
+// provider's default endpoint, a proxy, and any other host.
 func endpointRegion(endpoint string) string {
 	u, err := url.Parse(endpoint)
 	if err != nil {
 		return ""
 	}
 	host := strings.ToLower(u.Hostname())
-	for _, suffix := range []string{
-		".api.openai.com",
-		".api.grok.com",
-		"-aiplatform.googleapis.com",
+	for _, around := range []struct{ prefix, suffix string }{
+		{"", ".api.openai.com"},
+		{"", ".api.grok.com"},
+		{"api.", ".mistral.ai"},
+		{"", "-aiplatform.googleapis.com"},
+		// Vertex AI's multi-regions, "us" and "eu".
+		{"aiplatform.", ".rep.googleapis.com"},
 	} {
-		if region, ok := strings.CutSuffix(host, suffix); ok {
-			return region
+		rest, ok := strings.CutPrefix(host, around.prefix)
+		if !ok {
+			continue
 		}
-	}
-	// Vertex AI's multi-regions, such as aiplatform.us.rep.googleapis.com.
-	if rest, ok := strings.CutPrefix(host, "aiplatform."); ok {
-		if region, ok := strings.CutSuffix(rest, ".rep.googleapis.com"); ok {
+		if region, ok := strings.CutSuffix(rest, around.suffix); ok {
 			return region
 		}
 	}

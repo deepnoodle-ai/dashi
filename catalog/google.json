@@ -277,7 +277,7 @@
         "google.generate_content",
         "google.interactions"
       ],
-      "note": "Rates billed today. Google lists a scheduled increase to $1.50/$7.50 ($0.15 cache read) on 2027-01-01; revisit then. Public summary request documented 2026-09-30: https://ai.google.dev/gemini-api/docs/generate-content/thinking#thought-summaries.",
+      "note": "Doubled from $0.75/$3.75 ($0.075 cache read) on 2027-01-01, when introductory pricing ended. Public summary request documented 2026-09-30: https://ai.google.dev/gemini-api/docs/generate-content/thinking#thought-summaries.",
       "qualified_at": "2026-09-30",
       "capabilities": {
         "features": {
@@ -304,13 +304,13 @@
       "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-09-02",
+        "updated_at": "2027-01-01",
         "reference": "https://ai.google.dev/gemini-api/docs/pricing",
         "base": {
-          "input": "0.75",
-          "output": "3.75",
-          "cache_read": "0.075",
-          "cache_write": "0.75"
+          "input": "1.5",
+          "output": "7.5",
+          "cache_read": "0.15",
+          "cache_write": "1.5"
         },
         "requests": {
           "code_execution": "0",
@@ -327,7 +327,7 @@
         "google.generate_content"
       ],
       "lifecycle": "deprecated",
-      "note": "Deprecated 2026-10-08; Google announces no shutdown date and routes API requests for gemini-3.7-flash to gemini-3.8-flash, the replacement. The pricing page no longer lists gemini-3.7-flash. Documented 2026-10-13: https://ai.google.dev/gemini-api/docs/deprecations. Public summary request documented 2026-09-30: https://ai.google.dev/gemini-api/docs/generate-content/thinking#thought-summaries.",
+      "note": "Deprecated 2026-10-08; Google announces no shutdown date and routes API requests for gemini-3.7-flash to gemini-3.8-flash, the replacement. The pricing page no longer lists gemini-3.7-flash, so it has the rates of gemini-3.8-flash, which doubled on 2027-01-01; Vertex AI lists the same rates for both. Documented 2026-10-13: https://ai.google.dev/gemini-api/docs/deprecations. Public summary request documented 2026-09-30: https://ai.google.dev/gemini-api/docs/generate-content/thinking#thought-summaries.",
       "qualified_at": "2026-09-30",
       "capabilities": {
         "features": {
@@ -347,13 +347,13 @@
       "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-09-01",
+        "updated_at": "2027-01-01",
         "reference": "https://ai.google.dev/gemini-api/docs/pricing",
         "base": {
-          "input": "0.75",
-          "output": "3.75",
-          "cache_read": "0.075",
-          "cache_write": "0.75"
+          "input": "1.5",
+          "output": "7.5",
+          "cache_read": "0.15",
+          "cache_write": "1.5"
         },
         "requests": {
           "code_execution": "0",
@@ -370,7 +370,7 @@
         "google.generate_content",
         "google.interactions"
       ],
-      "note": "Rates billed today. Google lists a scheduled increase to $1.50/$7.50 ($0.15 cache read) on 2027-01-01; revisit then. Public summary request documented 2026-09-30: https://ai.google.dev/gemini-api/docs/generate-content/thinking#thought-summaries.",
+      "note": "Doubled from $0.75/$3.75 ($0.075 cache read) on 2027-01-01, when introductory pricing ended. Public summary request documented 2026-09-30: https://ai.google.dev/gemini-api/docs/generate-content/thinking#thought-summaries.",
       "qualified_at": "2026-09-30",
       "capabilities": {
         "features": {
@@ -398,13 +398,13 @@
       "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
-        "updated_at": "2026-09-01",
+        "updated_at": "2027-01-01",
         "reference": "https://ai.google.dev/gemini-api/docs/pricing",
         "base": {
-          "input": "0.75",
-          "output": "3.75",
-          "cache_read": "0.075",
-          "cache_write": "0.75"
+          "input": "1.5",
+          "output": "7.5",
+          "cache_read": "0.15",
+          "cache_write": "1.5"
         },
         "requests": {
           "code_execution": "0",

@@ -10,12 +10,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **Regional prices:** `responses.USEndpoint` and `grok.USEndpoint` keep processing
   in the U.S. and are priced with the surcharge. `catalog.Entry.PricingIn(region)`
-  gives a model's regional price, including Gemini on Vertex AI.
+  gives a model's regional price, including Mistral and Gemini on Vertex AI.
+- **Catalog:** `gpt-6.2-cyber` and `grok-5-beta`, both limited access.
 
 ### Changed
 
 - **`Entry.Bind` at a regional endpoint:** the price now includes the surcharge at
-  regional OpenAI, xAI, and Vertex AI hosts. Other endpoints keep the same price.
+  regional OpenAI, xAI, Mistral, and Vertex AI hosts. Other endpoints are unchanged.
+- **Gemini 3.8, 3.7, and 3.6 Flash prices:** now $1.50 input, $7.50 output, and $0.15
+  cached per million tokens. Google doubled them on 2027-01-01.
+- **GLM 5.4 on Mistral:** cached input is now $0.18 per million tokens, was $0.14.
+
+### Fixed
+
+- **OpenAI media errors:** an unreadable image, a corrupt PDF, or a file URL OpenAI
+  cannot download now has the reason `media_rejected`. OpenAI had changed its errors.
 
 ## [0.38.1] - 2026-12-30
 

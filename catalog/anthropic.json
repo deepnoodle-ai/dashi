@@ -914,7 +914,7 @@
       ],
       "lifecycle": "deprecated",
       "snapshot": "claude-opus-4-5-20251101",
-      "note": "Deprecated 2026-11-23; retires 2027-01-22. The recommended replacement is claude-opus-5-5. Documented 2026-12-08: https://platform.claude.com/docs/en/about-claude/model-deprecations. The context window is 200K tokens without the 1M-context beta header, which Dashi's Messages client does not send. Public summary request documented 2026-09-30: https://platform.claude.com/docs/en/build-with-claude/thinking#controlling-thinking-display.",
+      "note": "Deprecated 2026-11-23; retires 2027-01-22. The recommended replacement is claude-opus-5-6 or claude-opus-5-5. Documented 2027-01-01: https://platform.claude.com/docs/en/about-claude/model-deprecations. The context window is 200K tokens without the 1M-context beta header, which Dashi's Messages client does not send. Public summary request documented 2026-09-30: https://platform.claude.com/docs/en/build-with-claude/thinking#controlling-thinking-display.",
       "qualified_at": "2026-09-30",
       "capabilities": {
         "features": {
@@ -963,7 +963,7 @@
         "anthropic.messages"
       ],
       "lifecycle": "deprecated",
-      "note": "Deprecated 2026-11-23; retires 2027-01-22. The recommended replacement is claude-opus-5-5. Documented 2026-12-08: https://platform.claude.com/docs/en/about-claude/model-deprecations. The context window is 200K tokens without the 1M-context beta header, which Dashi's Messages client does not send. Public summary request documented 2026-09-30: https://platform.claude.com/docs/en/build-with-claude/thinking#controlling-thinking-display.",
+      "note": "Deprecated 2026-11-23; retires 2027-01-22. The recommended replacement is claude-opus-5-6 or claude-opus-5-5. Documented 2027-01-01: https://platform.claude.com/docs/en/about-claude/model-deprecations. The context window is 200K tokens without the 1M-context beta header, which Dashi's Messages client does not send. Public summary request documented 2026-09-30: https://platform.claude.com/docs/en/build-with-claude/thinking#controlling-thinking-display.",
       "qualified_at": "2026-09-30",
       "capabilities": {
         "features": {

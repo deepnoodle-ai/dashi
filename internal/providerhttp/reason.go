@@ -192,8 +192,8 @@ func (r Rejection) rejectsRequest() bool {
 			r.Status != http.StatusTooManyRequests)
 }
 
-// openAIMediaCodes are the error codes OpenAI reports for image or audio input
-// it cannot use. Content policy rejections are excluded: they concern what the
+// openAIMediaCodes are the error codes OpenAI reports for image, audio, or file
+// input it cannot use. Content policy rejections are excluded: they concern what the
 // media contains, not whether the provider can accept it.
 var openAIMediaCodes = map[string]bool{
 	"invalid_image":                true,
@@ -210,6 +210,7 @@ var openAIMediaCodes = map[string]bool{
 	"failed_to_download_image":     true,
 	"image_file_not_found":         true,
 	"audio_too_large":              true,
+	"invalid_file":                 true, // live: a corrupt PDF on Responses
 }
 
 // OpenAIReason classifies failures in the error envelope shared by OpenAI's
@@ -230,7 +231,11 @@ func OpenAIReason(r Rejection) llm.ErrorReason {
 		return llm.ReasonContextWindowExceeded
 	case r.HasMedia && ContainsAny(
 		r.Message,
-		// OpenAI Responses reports unusable images as code invalid_value.
+		// OpenAI Responses names some media problems only in the message: the
+		// code is null for an unreadable image and invalid_value for a URL it
+		// cannot download. Live 2027-01-01.
+		"could not parse image",
+		"error while downloading file",
 		"does not represent a valid image",
 		"too many images",
 		"image(s) may be provided", // vLLM

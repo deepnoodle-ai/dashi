@@ -42,7 +42,7 @@ var providers = []string{
 // smallModels holds an inexpensive model for providers the catalog does not
 // know. Model IDs are the provider's own names.
 var smallModels = map[string]string{
-	"openrouter": "openai/gpt-5-nano",
+	"openrouter": "openai/gpt-6-luna",
 	"ollama":     "llama3.2",
 	"deepinfra":  "meta-llama/Llama-3.3-70B-Instruct-Turbo",
 }

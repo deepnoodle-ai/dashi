@@ -126,6 +126,18 @@ on `interactions`. Live multimodal checks on both `generateContent` and
 user messages and in multimodal tool results (`FunctionResponse` /
 `function_result`).
 
+On 2027-01-01, `TestLiveErrorReasons` passed for OpenAI Responses and Chat
+Completions with `gpt-5.4-mini`, and for Grok, Mistral, and OpenRouter. OpenAI
+Responses now reports an unreadable image with a null code and the message
+`could not parse image`, a corrupt PDF as `invalid_file`, and a file URL it
+cannot download as `Error while downloading file`; all three classify as
+`media_rejected`. The DeepInfra key was refused (401), so its new probe model
+is unverified. Anthropic's unsupported-type probe no longer reaches the API,
+because Dashi rejects `image/tiff` first. Plain calls to `gemini-3.8-flash`,
+`gemini-3.7-flash` (served by `gemini-3.8-flash`), and `gemini-3.6-flash`
+estimated at the 2027 rates, and `mistral-5-nano` at `api.eu.mistral.ai`
+estimated at 1.1 times the list price.
+
 On 2026-12-02, `TestLiveInteractionsCitedHandoff` (`providers/google/gemini`,
 `DASHI_LIVE_AGENT_TEST=1`, `GEMINI_MODEL=gemini-3.8-flash`, and
 `ANTHROPIC_API_KEY`) passed: an Interactions answer with Google Search carried
