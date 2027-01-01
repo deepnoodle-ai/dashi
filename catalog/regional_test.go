@@ -67,6 +67,41 @@ var regionalSurchargeSources = []regionalSurchargeSource{
 		models:   []string{"grok-4.7", "grok-4.6"},
 	},
 	{
+		// "Regional inference is billed at 1.1× standard list pricing (a 10%
+		// upcharge) for input tokens, output tokens, cached reads, and cache
+		// writes." The EU endpoint listed every cataloged model on
+		// 2027-01-01 and the U.S. one three of them.
+		provider: "mistral",
+		url:      "https://docs.mistral.ai/inference/regional-inference",
+		checked:  regionalSurchargesChecked,
+		percent:  10,
+		models: []string{
+			"mistral-5-flash",
+			"mistral-5-nano",
+			"mistral-medium-latest",
+			"magistral-medium-latest",
+			"mistral-medium-2604",
+			"mistral-medium-3-5",
+			"mistral-small-latest",
+			"magistral-small-latest",
+			"mistral-small-2603",
+			"mistral-large-4",
+			"mistral-large-4-0",
+			"mistral-large-latest",
+			"zai-glm-5-4",
+			"zai-glm-5-3",
+			"zai-glm-5-3-flash",
+			"deepseek-v4-1-flash-1017",
+			"ministral-14b-latest",
+			"ministral-14b-2512",
+			"ministral-8b-latest",
+			"ministral-8b-2512",
+			"ministral-3b-latest",
+			"ministral-3b-2512",
+			"codestral-latest",
+		},
+	},
+	{
 		// Vertex AI lists a "Non-global" row 10% above the "Global" row, in
 		// effect since 2026-07-01 for "Generally available Gemini 3 and
 		// later" models. The preview models have no such row.
@@ -323,6 +358,8 @@ func TestBindPricesTheEndpointsRegion(t *testing.T) {
 		{"OpenAI U.S.", "openai", "gpt-5.4", "openai.responses", "https://us.api.openai.com/v1/responses", "2.75"},
 		{"OpenAI Europe", "openai", "gpt-5.4", "openai.responses", "https://eu.api.openai.com/v1/responses", "2.75"},
 		{"host in another form", "openai", "gpt-5.4", "openai.responses", "https://US.api.openai.com:443/v1/responses", "2.75"},
+		{"Mistral Europe", "mistral", "mistral-large-4", "openai.completions", "https://api.eu.mistral.ai/v1/chat/completions", "0.77"},
+		{"Mistral global", "mistral", "mistral-large-4", "openai.completions", "https://api.mistral.ai/v1/chat/completions", "0.7"},
 		{"xAI U.S.", "grok", "grok-4.7", "openai.responses", "https://us.api.grok.com/v1/responses", "2.2"},
 		{"another API on a regional host", "openai", "gpt-5.4", "openai.completions", "https://us.api.openai.com/v1/chat/completions", "2.75"},
 		{"proxy", "openai", "gpt-5.4", "openai.responses", "https://proxy.example.test/v1/responses", "2.5"},

@@ -17,6 +17,59 @@
   ],
   "models": [
     {
+      "model": "grok-5-beta",
+      "apis": [
+        "openai.responses"
+      ],
+      "lifecycle": "preview",
+      "note": "Limited to selected enterprise teams; other teams do not see the model. Rates billed today are 50% off the list price of $2/$6 ($0.20 cached input) for the length of the beta, and all rates double from 256K prompt tokens. The 576K context window covers input and output. xAI applies a 128,000-token output limit by default and states no maximum. Not served at xAI's U.S. endpoint. Documented 2027-01-01: https://docs.x.ai/developers/models/grok-5-beta and https://docs.x.ai/developers/grok-5-beta.",
+      "qualified_at": "2027-01-01",
+      "capabilities": {
+        "features": {
+          "text": "supported",
+          "reasoning_effort": "supported",
+          "max_tokens": "supported"
+        },
+        "context_window": 576000,
+        "reasoning_efforts": [
+          "low",
+          "medium",
+          "high",
+          "max"
+        ]
+      },
+      "pricing": {
+        "currency": "USD",
+        "updated_at": "2027-01-01",
+        "reference": "https://docs.x.ai/developers/pricing",
+        "base": {
+          "input": "1",
+          "output": "3",
+          "cache_read": "0.1",
+          "cache_write": "1"
+        },
+        "tiers": [
+          {
+            "min_input_tokens": 256000,
+            "rates": {
+              "input": "2",
+              "output": "6",
+              "cache_read": "0.2",
+              "cache_write": "2"
+            }
+          }
+        ],
+        "requests": {
+          "code_execution": "0.005",
+          "file_search": "0.0025",
+          "mcp": "0",
+          "web_search": "0.005",
+          "x_search_post": "0.005",
+          "x_search_profile": "0.01"
+        }
+      }
+    },
+    {
       "model": "grok-4.7",
       "apis": [
         "openai.responses"

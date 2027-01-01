@@ -524,6 +524,14 @@ var claimSources = []claimSource{
 		support: llm.SupportSupported,
 	},
 	{
+		// "Reasoning efforts (supported): low, medium, high, max".
+		url:     "https://docs.x.ai/developers/models/grok-5-beta",
+		models:  []string{"grok-5-beta"},
+		feature: llm.FeatureReasoningEffort,
+		support: llm.SupportSupported,
+		efforts: []string{"low", "medium", "high", "max"},
+	},
+	{
 		// "Reasoning efforts (supported): low, medium, high, xhigh".
 		url:     "https://docs.x.ai/developers/models/grok-4.7",
 		models:  []string{"grok-4.7"},
@@ -865,11 +873,12 @@ var openAINonReasoning = []string{"gpt-4.1", "gpt-4.1-mini"}
 // features" names function_calling, and structured_output where it names
 // structured_outputs. The pro models from gpt-5.2-pro to gpt-5.4-pro list
 // no structured_outputs, and gpt-5-codex-mini has no model page; their
-// support stays unknown. Pages name file_uploads without saying which file
+// support stays unknown, as does tool support on gpt-6.2-cyber, whose page
+// lists text as its only input. Pages name file_uploads without saying which file
 // types, so document stays unknown. Checked 2026-10-13.
 var openAIFeatures = map[llm.Feature][]string{
-	llm.FeatureImage: openAIModelsExcept("gpt-5-codex-mini"),
-	llm.FeatureTools: openAIModelsExcept("gpt-5-codex-mini"),
+	llm.FeatureImage: openAIModelsExcept("gpt-6.2-cyber", "gpt-5-codex-mini"),
+	llm.FeatureTools: openAIModelsExcept("gpt-6.2-cyber", "gpt-5-codex-mini"),
 	llm.FeatureStructuredOutput: openAIModelsExcept(
 		"gpt-5.2-pro",
 		"gpt-5.4-pro",
@@ -1015,6 +1024,7 @@ var openAIOutputLimits = map[string]int{
 	"gpt-6.1-terra":            128_000,
 	"gpt-6-sol":                128_000,
 	"gpt-6-luna":               128_000,
+	"gpt-6.2-cyber":            128_000,
 	"gpt-6-cyber":              128_000,
 	"gpt-5.6":                  128_000,
 	"gpt-5.6-sol":              128_000,
@@ -1165,6 +1175,7 @@ var openAIContextWindows = map[string]int{
 	"gpt-6.1-terra":            1_050_000,
 	"gpt-6-sol":                1_050_000,
 	"gpt-6-luna":               1_050_000,
+	"gpt-6.2-cyber":            1_050_000,
 	"gpt-6-cyber":              1_050_000,
 	"gpt-5.6":                  1_050_000,
 	"gpt-5.6-sol":              1_050_000,
@@ -1244,6 +1255,7 @@ func anthropicModelPage(model string) string {
 
 // grokContextWindows lists the "Context window" each xAI model page states.
 var grokContextWindows = map[string]int{
+	"grok-5-beta":                  576_000,
 	"grok-4.7":                     500_000,
 	"grok-4.6":                     500_000,
 	"grok-4.5":                     500_000,
@@ -1626,6 +1638,7 @@ var (
 		"gpt-6.1-terra",
 		"gpt-6-sol",
 		"gpt-6-luna",
+		"gpt-6.2-cyber",
 		"gpt-6-cyber",
 		"gpt-5.6",
 		"gpt-5.6-sol",
@@ -1682,6 +1695,7 @@ var (
 	}
 	geminiAll = slices.Concat(gemini3AndLater, gemini25)
 	grokChat  = []string{
+		"grok-5-beta",
 		"grok-4.7",
 		"grok-4.6",
 		"grok-4.5",

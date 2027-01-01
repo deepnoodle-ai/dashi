@@ -1,6 +1,6 @@
 // Command batch_speech synthesizes a short spoken clip, then transcribes it
-// back to text. It makes two paid OpenAI requests; set OPENAI_API_KEY before
-// running it.
+// back to text. It makes two paid ElevenLabs requests; set ELEVENLABS_API_KEY
+// before running it.
 package main
 
 import (
@@ -11,7 +11,7 @@ import (
 	"os/signal"
 	"time"
 
-	openaispeech "github.com/deepnoodle-ai/dashi/providers/openai/speech"
+	elevenlabs "github.com/deepnoodle-ai/dashi/providers/elevenlabs/speech"
 	"github.com/deepnoodle-ai/dashi/speech"
 )
 
@@ -28,7 +28,7 @@ func run(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 
-	client, err := openaispeech.New(openaispeech.Config{})
+	client, err := elevenlabs.New(elevenlabs.Config{})
 	if err != nil {
 		return err
 	}
@@ -36,7 +36,7 @@ func run(ctx context.Context) error {
 	// without its text or audio, so a host can record what it is about to
 	// pay for before sending it.
 	synthesis, err := client.PrepareSynthesis(ctx, speech.SynthesizeInput{
-		Model: "gpt-4o-mini-tts", // OpenAI shuts it down on 2027-01-06
+		Model: "eleven_v4",
 		Text:  "Hello from Dashi.",
 	})
 	if err != nil {
@@ -55,7 +55,7 @@ func run(ctx context.Context) error {
 	}
 
 	transcription, err := client.PrepareTranscription(ctx, speech.TranscribeInput{
-		Model: "gpt-transcribe",
+		Model: "scribe_v3",
 		Audio: generated.Audio,
 	})
 	if err != nil {

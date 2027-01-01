@@ -49,8 +49,8 @@ func TestLiveErrorReasons(t *testing.T) {
 		},
 		"openai-responses": {
 			KeyEnv: "OPENAI_API_KEY",
-			Model:  "gpt-4o-mini",
-			Window: 128_000,
+			Model:  "gpt-5.4-mini",
+			Window: 400_000,
 			Media:  true,
 			New: func() (llm.Client, error) {
 				return responses.New(responses.Config{
@@ -60,8 +60,8 @@ func TestLiveErrorReasons(t *testing.T) {
 		},
 		"openai-completions": {
 			KeyEnv: "OPENAI_API_KEY",
-			Model:  "gpt-4o-mini",
-			Window: 128_000,
+			Model:  "gpt-5.4-mini",
+			Window: 400_000,
 			Media:  true,
 			New: func() (llm.Client, error) {
 				return completions.New(completions.Config{
@@ -97,7 +97,7 @@ func TestLiveErrorReasons(t *testing.T) {
 		},
 		"deepinfra": {
 			KeyEnv: "DEEP_INFRA_API_KEY",
-			Model:  "meta-llama/Meta-Llama-3.1-8B-Instruct",
+			Model:  "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
 			Window: 131_072,
 			New: func() (llm.Client, error) {
 				return deepinfra.New(deepinfra.Config{

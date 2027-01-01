@@ -151,8 +151,8 @@ func CanDeferTools(api string) bool {
 // Config.Models; the catalog cannot know whether that endpoint behaves like
 // the public one.
 //
-// At a regional endpoint of OpenAI, xAI, or Vertex AI the price includes the
-// provider's regional surcharge. An entry without a documented regional price
+// At a regional endpoint of OpenAI, xAI, Mistral, or Vertex AI the price
+// includes the provider's regional surcharge. An entry without a documented regional price
 // keeps its default one there; PricingIn tells the two apart.
 func (e Entry) Bind(api, endpoint string) (llm.ModelInfo, error) {
 	if !slices.Contains(e.APIs, api) {

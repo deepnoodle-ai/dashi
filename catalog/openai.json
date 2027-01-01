@@ -554,6 +554,58 @@
       }
     },
     {
+      "model": "gpt-6.2-cyber",
+      "apis": [
+        "openai.responses"
+      ],
+      "note": "Requires Daybreak Red access and separate model approval. Standard tier. Cache reads are 5% of input. Above 272K input tokens, input, cache read, and cache write rates double and output is 1.5x. Text input only. The model page states reasoning token support but no effort ladder, and its supported features omit tools, so both are left unknown. Dashi does not send access_programs.cyber; without it, OpenAI picks the program from the project's access. Documented 2027-01-01: https://developers.openai.com/api/docs/models/gpt-6.2-cyber.",
+      "qualified_at": "2027-01-01",
+      "capabilities": {
+        "features": {
+          "text": "supported",
+          "structured_output": "supported",
+          "max_tokens": "supported",
+          "prompt_cache": "supported"
+        },
+        "max_output_tokens": 128000,
+        "context_window": 1050000,
+        "cache_ttls": [
+          "30m",
+          "12h"
+        ]
+      },
+      "pricing": {
+        "currency": "USD",
+        "updated_at": "2027-01-01",
+        "reference": "https://developers.openai.com/api/docs/pricing.md",
+        "base": {
+          "input": "40",
+          "output": "200",
+          "cache_read": "2",
+          "cache_write": "50",
+          "cache_write_12h": "100"
+        },
+        "tiers": [
+          {
+            "min_input_tokens": 272001,
+            "rates": {
+              "input": "80",
+              "output": "300",
+              "cache_read": "4",
+              "cache_write": "100",
+              "cache_write_12h": "200"
+            }
+          }
+        ],
+        "requests": {
+          "file_search": "0.0025",
+          "mcp": "0",
+          "web_search": "0.01",
+          "web_search_preview": "0.01"
+        }
+      }
+    },
+    {
       "model": "gpt-6-cyber",
       "apis": [
         "openai.responses"

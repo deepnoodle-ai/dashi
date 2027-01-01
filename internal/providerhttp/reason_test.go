@@ -156,6 +156,27 @@ func TestOpenAIReason(t *testing.T) {
 			want:   llm.ReasonMediaRejected,
 		},
 		{
+			name:   "OpenAI Responses unreadable image (recorded 2027-01-01)",
+			status: 400,
+			media:  true,
+			body:   `{"error":{"code":null,"message":"input_image image_url could not parse image: Format error decoding Gif: Unexpected End of File","param":null,"type":"invalid_request_error"}}`,
+			want:   llm.ReasonMediaRejected,
+		},
+		{
+			name:   "OpenAI Responses corrupt PDF (recorded 2027-01-01)",
+			status: 400,
+			media:  true,
+			body:   `{"error":{"message":"The file you uploaded is badly formatted or corrupted. Please fix the file and try again.","type":"invalid_request_error","param":"input","code":"invalid_file"}}`,
+			want:   llm.ReasonMediaRejected,
+		},
+		{
+			name:   "OpenAI Responses image URL not found (recorded 2027-01-01)",
+			status: 400,
+			media:  true,
+			body:   `{"error":{"code":"invalid_value","message":"Error while downloading file. Upstream status code: 404.","param":"url","type":"invalid_request_error"}}`,
+			want:   llm.ReasonMediaRejected,
+		},
+		{
 			name:   "image phrase with media",
 			status: 400,
 			media:  true,

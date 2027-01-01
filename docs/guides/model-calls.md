@@ -175,10 +175,11 @@ if pricing, ok := entry.PricingIn("us"); ok { // "global" gives the default pric
 }
 ```
 
-`PricingIn` covers OpenAI, xAI, and Gemini on Vertex AI. It reports false when
-the catalog has no regional price for the model. `Entry.Bind` adds the same
-surcharge at a regional endpoint, but keeps the default price when the catalog
-has no regional one.
+`PricingIn` covers OpenAI, xAI, Mistral, and Gemini on Vertex AI. It reports
+false when the catalog has no regional price for the model. `Entry.Bind` adds
+the same surcharge at a regional endpoint, but keeps the default price when the
+catalog has no regional one. Use `Bind` for Mistral's `api.eu.mistral.ai` and
+`api.us.mistral.ai`, and supply the result in `Config.Models`.
 
 ## Gemini on the Interactions API
 

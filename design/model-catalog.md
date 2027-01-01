@@ -130,8 +130,8 @@ OpenAI models from GPT-5.6 likewise carry `cache_write_12h`, the 12-hour
 rate (2.5x input), with `Usage.CacheCreation12hInputTokens`.
 
 **A regional price is a different sheet for a different endpoint.** OpenAI,
-xAI, and Vertex AI add 10% to token rates at regional (data residency)
-endpoints, each for some models only. An entry states
+xAI, Mistral, and Vertex AI add 10% to token rates at regional (data residency)
+endpoints, most of them for some models only. An entry states
 `regional_surcharge_percent`: 10; 0 for a model that costs the same there; or
 nothing when no page states it. The percentage is per model, never per
 provider, so a new or exempt model is not surcharged by accident. The result
@@ -142,7 +142,8 @@ is a complete sheet, with provider tool prices unchanged, so
   is unknown.
 - `Lookup` at a regional destination finds only models with a regional price. A
   client at OpenAI's or xAI's U.S. endpoint thus gets catalog facts and the
-  right price by default.
+  right price by default. Mistral's regional endpoints are not destinations,
+  because the U.S. one serves only a few models; `Bind` an entry to use one.
 - `Entry.Bind` reads the region from the endpoint's host, including Vertex AI's.
   It keeps the default price when the regional one is unknown, so an
   application never loses a price it had. Vertex clients still get no catalog
