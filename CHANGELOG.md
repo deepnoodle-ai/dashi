@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.39.0] - 2027-01-01
+
 ### Added
 
 - **Regional prices:** `responses.USEndpoint` and `grok.USEndpoint` keep processing
