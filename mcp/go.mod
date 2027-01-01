@@ -3,7 +3,7 @@ module github.com/deepnoodle-ai/dashi/mcp
 go 1.27
 
 require (
-	github.com/deepnoodle-ai/dashi v0.38.1
+	github.com/deepnoodle-ai/dashi v0.39.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 )
 
