@@ -45,24 +45,45 @@ const API = "openai.responses"
 
 const openAIEndpoint = "https://api.openai.com/v1/responses"
 
-// xaiEndpoint is xAI's public Responses endpoint.
-const xaiEndpoint = "https://api.x.ai/v1/responses"
+// USEndpoint is OpenAI's U.S. data residency endpoint. Set it as
+// Config.Endpoint to have OpenAI process requests in the United States. The
+// API key's project must have data residency on. OpenAI serves only some
+// models there and adds a surcharge for the newer ones, which the catalog's
+// prices for this endpoint include.
+const USEndpoint = "https://us.api.openai.com/v1/responses"
+
+// xaiEndpoint and xaiUSEndpoint are xAI's public Responses endpoints.
+const (
+	xaiEndpoint   = "https://api.x.ai/v1/responses"
+	xaiUSEndpoint = "https://us.api.grok.com/v1/responses"
+)
+
+// isOpenAI reports whether endpoint is one of OpenAI's own.
+func isOpenAI(endpoint string) bool {
+	return endpoint == openAIEndpoint || endpoint == USEndpoint
+}
+
+// isXAI reports whether endpoint is one of xAI's own.
+func isXAI(endpoint string) bool {
+	return endpoint == xaiEndpoint || endpoint == xaiUSEndpoint
+}
 
 // Config describes one destination using the Responses API format.
 type Config struct {
 	// Provider is the application's stable name for this destination. It
-	// defaults to "openai" for the public endpoint; custom endpoints
-	// require an explicit name. Under the name "openai", any endpoint gets
+	// defaults to "openai" for OpenAI's public endpoint and USEndpoint; custom
+	// endpoints require an explicit name. Under the name "openai", any endpoint gets
 	// the system prompt as the first developer message, not instructions.
 	Provider string
 
 	// APIKey defaults to OPENAI_API_KEY, read only when Provider is "openai"
 	// so the key never reaches another destination. With no key
-	// for the public endpoint, New and Prepare still succeed and Send fails
+	// for the public endpoint or USEndpoint, New and Prepare still succeed and Send fails
 	// before dispatch with an error wrapping llm.ErrNoAPIKey.
 	APIKey string
 
-	// Endpoint defaults to the public API URL.
+	// Endpoint defaults to the public API URL. Use USEndpoint for OpenAI's
+	// U.S. data residency.
 	Endpoint string
 
 	// Client is shared and supplies transport and timeout behavior. Redirects
@@ -77,7 +98,7 @@ type Config struct {
 	// Models supplies evidence for this API and endpoint, keyed by exact model
 	// ID. New validates scope and snapshots these values. An entry replaces
 	// the catalog's for that model; the catalog applies only to the public
-	// endpoint.
+	// endpoint and USEndpoint.
 	Models map[string]llm.ModelInfo
 
 	// CapabilityPolicy defaults to adjust: unknown features are sent and
@@ -104,9 +125,9 @@ func New(config Config) (*Client, error) {
 	if config.Endpoint == "" {
 		config.Endpoint = openAIEndpoint
 	}
-	public := config.Endpoint == openAIEndpoint && config.Client == nil
+	public := isOpenAI(config.Endpoint) && config.Client == nil
 	if config.Provider == "" {
-		if config.Endpoint != openAIEndpoint {
+		if !isOpenAI(config.Endpoint) {
 			return nil, errors.New("responses: custom endpoint requires provider identity")
 		}
 		config.Provider = "openai"
@@ -146,10 +167,10 @@ func New(config Config) (*Client, error) {
 	)
 	// xAI's tool search is for alpha users only (403) and Bedrock
 	// documents none, so their deferred tools always go to Dashi's
-	// search, whatever configured model knowledge claims. xAI's endpoint
-	// counts as Grok under any provider name.
+	// search, whatever configured model knowledge claims. xAI's endpoints
+	// count as Grok under any provider name.
 	if config.Provider != "grok" && config.Provider != "bedrock" &&
-		config.Endpoint != xaiEndpoint {
+		!isXAI(config.Endpoint) {
 		client.CanDefer = canDefer
 	}
 	return &Client{
@@ -208,7 +229,7 @@ func (p *Client) Prepare(
 		)
 	}
 	if len(r.OutputSchema) > 0 {
-		if p.client.Endpoint != openAIEndpoint {
+		if !isOpenAI(p.client.Endpoint) {
 			info, known := p.client.ModelInfo(r.Model)
 			if !known || info.Capabilities.Features[llm.FeatureStructuredOutput] != llm.SupportSupported {
 				return llm.Request{}, wire.unsupported(
@@ -244,7 +265,7 @@ func (p *Client) Prepare(
 	// These public compatible APIs have no qualified summary opt-in mapping.
 	// Custom Responses routes retain the documented protocol with unknown
 	// support unless the application supplies exact destination evidence.
-	if p.client.Endpoint == xaiEndpoint ||
+	if isXAI(p.client.Endpoint) ||
 		p.client.Endpoint == "https://api.meta.ai/v1/responses" {
 		limits.Features = maps.Clone(limits.Features)
 		limits.Features[llm.FeatureReasoningSummary] = llm.SupportUnsupported
@@ -527,9 +548,9 @@ func (p *Client) encodePromptCache(r llm.Input, body map[string]any) {
 }
 
 // sendsPromptCache reports whether cache fields go to this model: always on
-// OpenAI's endpoint, elsewhere only when its ModelInfo states support.
+// OpenAI's endpoints, elsewhere only when its ModelInfo states support.
 func (p *Client) sendsPromptCache(model string) bool {
-	if p.client.Endpoint == openAIEndpoint {
+	if isOpenAI(p.client.Endpoint) {
 		return true
 	}
 	info, _ := p.client.ModelInfo(model)
@@ -611,9 +632,10 @@ func (p *Client) send(
 		media:             providerhttp.HasMedia(prepared.Input()),
 		providerToolTypes: providerToolTypes(prepared.Input().Tools),
 		// xAI explicitly documents this exact route/model event as public
-		// summarized reasoning. Neither a provider name nor the event name
-		// grants other destinations that classification.
-		publicReasoningText: p.client.Endpoint == xaiEndpoint && prepared.Input().Model == "grok-4.7",
+		// summarized reasoning, and its U.S. endpoint as the same API. Neither
+		// a provider name nor the event name grants other destinations that
+		// classification.
+		publicReasoningText: isXAI(p.client.Endpoint) && prepared.Input().Model == "grok-4.7",
 	}
 	maybeSent := false
 	defer func() {

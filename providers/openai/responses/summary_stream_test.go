@@ -108,7 +108,7 @@ func TestUnmodeledReasoningNeverSynthesizesSummary(t *testing.T) {
 }
 
 func TestReasoningTextPublicOnlyOnDocumentedXAIModelRoute(t *testing.T) {
-	for _, endpoint := range []string{"https://api.x.ai/v1/responses", "https://api.openai.com/v1/responses", "https://proxy.test/responses"} {
+	for _, endpoint := range []string{xaiEndpoint, xaiUSEndpoint, openAIEndpoint, USEndpoint, "https://proxy.test/responses"} {
 		for _, model := range []string{"grok-4.7", "other-model"} {
 			transport := summaryTransport(func(r *http.Request) (*http.Response, error) {
 				events := []string{
@@ -136,7 +136,7 @@ func TestReasoningTextPublicOnlyOnDocumentedXAIModelRoute(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := 0
-			if endpoint == "https://api.x.ai/v1/responses" && model == "grok-4.7" {
+			if (endpoint == xaiEndpoint || endpoint == xaiUSEndpoint) && model == "grok-4.7" {
 				want = 1
 			}
 			if len(deltas) != want {

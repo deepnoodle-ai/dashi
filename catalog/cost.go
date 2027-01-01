@@ -14,7 +14,9 @@ import (
 // catalog's list price, but only when that price provably applies to the
 // call; when it does not, or usage is missing, the error says why.
 //
-// The list price applies when all of these hold:
+// For a client at a documented regional endpoint, the list price includes the
+// provider's regional surcharge. The list price applies when all of these
+// hold:
 //   - client's model information for result.Requested.Model is the
 //     unmodified catalog entry for its API and endpoint;
 //   - the provider served that model or the snapshot the entry documents
@@ -73,8 +75,11 @@ func catalogPrice(client llm.Client, result llm.Result, info llm.ModelInfo) bool
 		return false
 	}
 	entry, ok := Find(client.Provider(), model)
-	return ok && reflect.DeepEqual(entry.Pricing, documented.Pricing) &&
-		entry.Serves(result.Served.Model)
+	if !ok || !entry.Serves(result.Served.Model) {
+		return false
+	}
+	bound, err := entry.Bind(evidence.API, evidence.Endpoint)
+	return err == nil && reflect.DeepEqual(bound.Pricing, documented.Pricing)
 }
 
 // pricedServiceTier reports whether the provider's catalog file lists tier

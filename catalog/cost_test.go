@@ -90,6 +90,27 @@ func TestCostEstimatesMetaDefaultTier(t *testing.T) {
 	}
 }
 
+func TestCostAtRegionalEndpoint(t *testing.T) {
+	client, err := responses.New(responses.Config{Endpoint: responses.USEndpoint})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 1,000 input tokens at $0.75 per million plus 10%.
+	if got := costText(client, miniResult()); got != "0.000825 USD (list_price_estimate)" {
+		t.Fatalf("U.S. cost = %q", got)
+	}
+	older := miniResult()
+	older.Requested.Model, older.Served.Model = "gpt-5.2", "gpt-5.2"
+	if got := costText(client, older); got != "0.00175 USD (list_price_estimate)" {
+		t.Fatalf("U.S. cost without a surcharge = %q", got)
+	}
+	unlisted := miniResult()
+	unlisted.Requested.Model, unlisted.Served.Model = "gpt-6-cyber", "gpt-6-cyber"
+	if got := costText(client, unlisted); !strings.Contains(got, "no price for model") {
+		t.Fatalf("cost of a model not served in the U.S. = %q", got)
+	}
+}
+
 func TestCostRefusesUnqualifiedEstimate(t *testing.T) {
 	openai := openAIClient(t)
 	for _, tc := range []struct {

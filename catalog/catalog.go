@@ -55,6 +55,10 @@ const (
 // AutoCache marks a destination documented and qualified as accepting
 // Anthropic's automatic cache point, where the Messages client caches by
 // default. See design/prompt-cache.md.
+//
+// A provider's default endpoint for an API comes before its regional (data
+// residency) ones, whose host names the region. A regional destination serves
+// only the models that have a regional price.
 type Destination struct {
 	API       string `json:"api"`
 	Endpoint  string `json:"endpoint"`
@@ -91,9 +95,14 @@ type Entry struct {
 	// the source does not state are absent, which means unknown.
 	Capabilities llm.Capabilities
 
-	// Pricing is the list-price sheet for the default service tier and
-	// speed, or nil when no price is documented.
+	// Pricing is the list-price sheet for the default endpoint, service tier,
+	// and speed, or nil when no price is documented. PricingIn returns the
+	// sheet for a regional endpoint.
 	Pricing *llm.Pricing
+
+	// regionalSurcharge is nil when no regional price is documented. It is
+	// never modified, so clones share it.
+	regionalSurcharge *surcharge
 
 	// Source is the documentation URL the claims were taken from.
 	Source string
@@ -141,6 +150,10 @@ func CanDeferTools(api string) bool {
 // entry to its own endpoint, such as a proxy, and supply it in a client's
 // Config.Models; the catalog cannot know whether that endpoint behaves like
 // the public one.
+//
+// At a regional endpoint of OpenAI, xAI, or Vertex AI the price includes the
+// provider's regional surcharge. An entry without a documented regional price
+// keeps its default one there; PricingIn tells the two apart.
 func (e Entry) Bind(api, endpoint string) (llm.ModelInfo, error) {
 	if !slices.Contains(e.APIs, api) {
 		return llm.ModelInfo{}, fmt.Errorf(
@@ -163,6 +176,9 @@ func (e Entry) Bind(api, endpoint string) (llm.ModelInfo, error) {
 			QualifiedAt: e.QualifiedAt,
 		},
 	}.Clone()
+	if pricing, ok := e.PricingIn(endpointRegion(endpoint)); ok {
+		info.Pricing = &pricing
+	}
 	if _, listed := info.Capabilities.Features[llm.FeatureToolSearch]; listed && !CanDeferTools(api) {
 		info.Capabilities.Features[llm.FeatureToolSearch] = llm.SupportUnsupported
 	}
@@ -248,9 +264,10 @@ func Destinations(provider string) []Destination {
 
 // Lookup returns bound catalog knowledge for a model at an exact API and
 // endpoint. It finds nothing for an endpoint no catalog file documents, such
-// as a proxy or a regional deployment, because the documentation describes
-// the public API. Provider clients call it when the application supplied no
-// ModelInfo for the model.
+// as a proxy or Vertex AI, because the documentation describes the public
+// API. At a documented regional endpoint it finds only models with a regional
+// price, and returns that price. Provider clients call it when the
+// application supplied no ModelInfo for the model.
 func Lookup(api, endpoint, model string) (llm.ModelInfo, bool) {
 	for _, p := range load() {
 		for _, d := range p.destinations {
@@ -259,6 +276,9 @@ func Lookup(api, endpoint, model string) (llm.ModelInfo, bool) {
 			}
 			i, ok := p.index[model]
 			if !ok {
+				return llm.ModelInfo{}, false
+			}
+			if endpointRegion(endpoint) != "" && p.entries[i].regionalSurcharge == nil {
 				return llm.ModelInfo{}, false
 			}
 			info, err := p.entries[i].Bind(api, endpoint)
@@ -357,15 +377,17 @@ func parseAll() ([]provider, error) {
 // as llm.ModelInfo, so a catalog entry reads like the fact it becomes.
 // PricedServiceTiers lists the llm.Result.ServiceTier values the file's prices
 // describe, where "" is a response that names no tier; without it, Cost
-// estimates nothing for the provider.
+// estimates nothing for the provider. RegionalSurchargeReference is the page
+// that states each model's RegionalSurchargePercent.
 type fileJSON struct {
-	Provider           string        `json:"provider"`
-	Source             string        `json:"source"`
-	Default            string        `json:"default"`
-	Small              string        `json:"small,omitempty"`
-	PricedServiceTiers []string      `json:"priced_service_tiers,omitempty"`
-	Destinations       []Destination `json:"destinations"`
-	Models             []entryJSON   `json:"models"`
+	Provider                   string        `json:"provider"`
+	Source                     string        `json:"source"`
+	Default                    string        `json:"default"`
+	Small                      string        `json:"small,omitempty"`
+	PricedServiceTiers         []string      `json:"priced_service_tiers,omitempty"`
+	RegionalSurchargeReference string        `json:"regional_surcharge_reference,omitempty"`
+	Destinations               []Destination `json:"destinations"`
+	Models                     []entryJSON   `json:"models"`
 }
 
 type entryJSON struct {
@@ -376,7 +398,11 @@ type entryJSON struct {
 	Note         string           `json:"note,omitempty"`
 	QualifiedAt  string           `json:"qualified_at"`
 	Capabilities llm.Capabilities `json:"capabilities"`
-	Pricing      *llm.Pricing     `json:"pricing,omitempty"`
+	// RegionalSurchargePercent is what the provider adds to token rates at
+	// its regional endpoints. Zero means they cost the same as the default
+	// endpoint; absent means no regional price is documented.
+	RegionalSurchargePercent *int         `json:"regional_surcharge_percent,omitempty"`
+	Pricing                  *llm.Pricing `json:"pricing,omitempty"`
 }
 
 func parse(data []byte) (provider, error) {
@@ -404,7 +430,7 @@ func parse(data []byte) (provider, error) {
 		index:              make(map[string]int, len(f.Models)),
 	}
 	for _, m := range f.Models {
-		e, err := m.entry(f.Provider, f.Source)
+		e, err := m.entry(f.Provider, f.Source, f.RegionalSurchargeReference)
 		if err != nil {
 			return provider{}, err
 		}
@@ -455,7 +481,7 @@ func parse(data []byte) (provider, error) {
 	return p, nil
 }
 
-func (m entryJSON) entry(providerName, source string) (Entry, error) {
+func (m entryJSON) entry(providerName, source, surchargeReference string) (Entry, error) {
 	if strings.TrimSpace(m.Model) == "" || len(m.APIs) == 0 {
 		return Entry{}, errors.New("catalog entries require model and apis")
 	}
@@ -481,16 +507,28 @@ func (m entryJSON) entry(providerName, source string) (Entry, error) {
 			m.Model,
 		)
 	}
+	var regional *surcharge
+	if percent := m.RegionalSurchargePercent; percent != nil {
+		if *percent < 0 || *percent > 100 || m.Pricing == nil || surchargeReference == "" {
+			return Entry{}, fmt.Errorf(
+				"model %q: regional_surcharge_percent must be 0 to 100 and requires "+
+					"pricing and the file's regional_surcharge_reference",
+				m.Model,
+			)
+		}
+		regional = &surcharge{percent: *percent, reference: surchargeReference}
+	}
 	return Entry{
-		Provider:     providerName,
-		Model:        m.Model,
-		APIs:         m.APIs,
-		Lifecycle:    m.Lifecycle,
-		Snapshot:     m.Snapshot,
-		Note:         m.Note,
-		Capabilities: m.Capabilities,
-		Pricing:      m.Pricing,
-		Source:       source,
-		QualifiedAt:  date,
+		Provider:          providerName,
+		Model:             m.Model,
+		APIs:              m.APIs,
+		Lifecycle:         m.Lifecycle,
+		Snapshot:          m.Snapshot,
+		Note:              m.Note,
+		Capabilities:      m.Capabilities,
+		Pricing:           m.Pricing,
+		regionalSurcharge: regional,
+		Source:            source,
+		QualifiedAt:       date,
 	}, nil
 }

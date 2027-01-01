@@ -25,10 +25,19 @@ import (
 // DefaultEndpoint is xAI's Responses URL.
 const DefaultEndpoint = "https://api.x.ai/v1/responses"
 
+// USEndpoint is xAI's U.S. Responses URL. Set it as Config.Endpoint to have
+// xAI run the model in the United States; any API key works there. It serves
+// only some models, at a surcharge that the catalog's prices for this endpoint
+// include, and answers 404 for the others. Provider tools may still run
+// elsewhere.
+const USEndpoint = "https://us.api.grok.com/v1/responses"
+
 // Config supplies destination credentials and application-owned model
 // evidence.
 type Config struct {
-	APIKey   string
+	APIKey string
+	// Endpoint defaults to DefaultEndpoint. Use USEndpoint to keep model
+	// processing in the United States.
 	Endpoint string
 	Client   *http.Client
 	// Timeouts bounds this client's HTTP model calls.
@@ -99,14 +108,15 @@ func New(config Config) (*Client, error) {
 		noKey: providerhttp.NoAPIKey(
 			client.Provider(),
 			config.APIKey,
-			config.Endpoint == DefaultEndpoint && config.Client == nil,
+			(config.Endpoint == DefaultEndpoint || config.Endpoint == USEndpoint) &&
+				config.Client == nil,
 			"XAI_API_KEY or GROK_API_KEY",
 		),
 	}, nil
 }
 
 // Send fails before dispatch, with an error wrapping llm.ErrNoAPIKey, when
-// New found no API key for the public endpoint.
+// New found no API key for one of xAI's endpoints.
 func (c *Client) Send(ctx context.Context, call llm.Call) (llm.Result, error) {
 	if c.noKey != nil {
 		return providerhttp.NotSentResult(call.Request), c.noKey

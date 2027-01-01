@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Regional prices:** `responses.USEndpoint` and `grok.USEndpoint` keep processing
+  in the U.S. and are priced with the surcharge. `catalog.Entry.PricingIn(region)`
+  gives a model's regional price, including Gemini on Vertex AI.
+
+### Changed
+
+- **`Entry.Bind` at a regional endpoint:** the price now includes the surcharge at
+  regional OpenAI, xAI, and Vertex AI hosts. Other endpoints keep the same price.
+
 ## [0.38.1] - 2026-12-30
 
 ### Fixed

@@ -4,10 +4,15 @@
   "default": "grok-4.7",
   "small": "grok-4.20-0309-non-reasoning",
   "priced_service_tiers": ["", "default"],
+  "regional_surcharge_reference": "https://docs.x.ai/developers/pricing",
   "destinations": [
     {
       "api": "openai.responses",
       "endpoint": "https://api.x.ai/v1/responses"
+    },
+    {
+      "api": "openai.responses",
+      "endpoint": "https://us.api.grok.com/v1/responses"
     }
   ],
   "models": [
@@ -31,6 +36,7 @@
           "xhigh"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-09-21",
@@ -82,6 +88,7 @@
           "xhigh"
         ]
       },
+      "regional_surcharge_percent": 10,
       "pricing": {
         "currency": "USD",
         "updated_at": "2026-08-12",
