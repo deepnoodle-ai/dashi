@@ -13,7 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Regional prices:** `responses.USEndpoint` and `grok.USEndpoint` keep processing
   in the U.S. and are priced with the surcharge. `catalog.Entry.PricingIn(region)`
   gives a model's regional price, including Mistral and Gemini on Vertex AI.
-- **Catalog:** `gpt-6.2-cyber` and `grok-5-beta`, both limited access.
+- **Catalog:** `gpt-6.2-cyber` and `grok-5-beta`, both limited access. xAI does not
+  serve `grok-5-beta` at `grok.USEndpoint`.
 
 ### Changed
 
